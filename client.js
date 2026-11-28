@@ -2121,12 +2121,24 @@ var require_browser = __commonJS({
 // src/client.jsx
 var client_exports = {};
 __export(client_exports, {
+  COMMIT_COLUMNS: () => COMMIT_COLUMNS,
+  DEFAULT_VISIBLE_COLUMNS: () => DEFAULT_VISIBLE_COLUMNS,
+  DirBrowser: () => DirBrowser,
+  GitDragSplitter: () => DragSplitter,
+  GitView: () => GitView,
   apply: () => apply,
+  clampPercent: () => clampPercent,
+  columnsTemplate: () => columnsTemplate,
   dockBridge: () => dockBridge,
-  inject: () => inject
+  dragToPercent: () => dragToPercent,
+  fmtDateTime: () => fmtDateTime,
+  inject: () => inject,
+  readSessionDir: () => currentSessionDir,
+  splitterStep: () => splitterStep,
+  toggleRepoSelection: () => toggleRepoSelection
 });
 module.exports = __toCommonJS(client_exports);
-var import_react23 = __toESM(require("react"), 1);
+var import_react24 = __toESM(require("react"), 1);
 
 // src/shared.js
 var import_react = __toESM(require("react"), 1);
@@ -15764,8 +15776,1711 @@ var feature12 = {
   View: DshToolsView
 };
 
+// features/git/view.jsx
+var import_react23 = require("react");
+
+// features/git/rpc.js
+async function rpc2(method, body) {
+  const res = await fetch("dsh-dock/git/" + method, {
+    method: body === void 0 ? "GET" : "POST",
+    headers: body === void 0 ? void 0 : { "content-type": "application/json" },
+    body: body === void 0 ? void 0 : JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok && data && data.ok === true) return data.data;
+  if (res.status === 404 || res.status === 405) {
+    throw new Error("\u5BBF\u4E3B\u4FA7\u6CA1\u6709\u300CGit \u7BA1\u7406\u300D\u63A5\u53E3\uFF1A\u5BBF\u4E3B\u8FDB\u7A0B\u53EF\u80FD\u662F\u65E7\u7248\u672C\uFF0C\u6216\u8BE5\u529F\u80FD\u5728\u5BBF\u4E3B\u4FA7\u672A\u542F\u7528\uFF08\u91CD\u542F dsh web\uFF0C\u6216\u628A\u529F\u80FD\u575E\u91CC\u7684\u5F00\u5173\u5173\u6389\u518D\u6253\u5F00\uFF09");
+  }
+  const message = data && data.error && data.error.message;
+  throw new Error(message || "HTTP " + res.status);
+}
+function fmtAgo(iso) {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const diff = Math.max(0, Date.now() - t);
+  const min = Math.floor(diff / 6e4);
+  if (min < 1) return "\u521A\u521A";
+  if (min < 60) return min + " \u5206\u949F\u524D";
+  const hour = Math.floor(min / 60);
+  if (hour < 24) return hour + " \u5C0F\u65F6\u524D";
+  const day = Math.floor(hour / 24);
+  if (day < 30) return day + " \u5929\u524D";
+  const month = Math.floor(day / 30);
+  if (month < 12) return month + " \u4E2A\u6708\u524D";
+  return Math.floor(month / 12) + " \u5E74\u524D";
+}
+function fmtTime4(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const p = (x) => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function fmtDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const p = (x) => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function truncate4(str, max) {
+  if (!str) return "";
+  const s = String(str);
+  return s.length > max ? s.slice(0, max) + "\u2026" : s;
+}
+function shortRefs(refs) {
+  if (!Array.isArray(refs) || refs.length === 0) return [];
+  const out = [];
+  for (const raw of refs) {
+    const ref = String(raw).trim();
+    if (!ref) continue;
+    if (ref.indexOf("HEAD -> ") === 0) {
+      out.push("HEAD");
+      continue;
+    }
+    out.push(ref.replace(/^tag:\s*/, ""));
+  }
+  return out.slice(0, 3);
+}
+function dirOfSessionState(state, sessionId) {
+  if (!state || !sessionId) return "";
+  const projected = state.projectionsBySession && state.projectionsBySession[sessionId] ? state.projectionsBySession[sessionId].values : void 0;
+  if (projected && typeof projected.workingDirectory === "string" && projected.workingDirectory) {
+    return projected.workingDirectory;
+  }
+  const row = state.byId ? state.byId[sessionId] : void 0;
+  if (row) {
+    const rowProjected = row.projectionValues;
+    if (rowProjected && typeof rowProjected.workingDirectory === "string" && rowProjected.workingDirectory) {
+      return rowProjected.workingDirectory;
+    }
+    if (typeof row.cwd === "string" && row.cwd) return row.cwd;
+  }
+  return "";
+}
+function currentSessionDir(ctx, sessionId) {
+  if (!ctx || typeof ctx.get !== "function") return "";
+  try {
+    const sessions = ctx.get("sessions");
+    if (!sessions || typeof sessions.list.getSnapshot !== "function") return "";
+    const state = sessions.list.getSnapshot();
+    if (sessionId) {
+      const direct = dirOfSessionState(state, sessionId);
+      if (direct) return direct;
+    }
+    let fallbackId = "";
+    try {
+      const uiSession = ctx.get("uiSession");
+      const snap = uiSession && uiSession.adapter && uiSession.adapter.current ? uiSession.adapter.current.getSnapshot() : null;
+      fallbackId = snap && snap.props ? snap.props.sessionId : "";
+    } catch {
+      fallbackId = "";
+    }
+    return dirOfSessionState(state, fallbackId);
+  } catch {
+    return "";
+  }
+}
+async function pickDirectory(ctx) {
+  if (!ctx || typeof ctx.get !== "function") return null;
+  let uiw = null;
+  try {
+    uiw = ctx.get("uiWorkspace");
+  } catch {
+    return null;
+  }
+  if (!uiw || typeof uiw.pickDirectory !== "function") return null;
+  try {
+    return await uiw.pickDirectory();
+  } catch {
+    return null;
+  }
+}
+
+// features/git/view.jsx
+var import_jsx_runtime15 = require("react/jsx-runtime");
+function DiffHunk(props) {
+  const h = props.hunk;
+  let oldNo = h.oldStart;
+  let newNo = h.newStart;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hunk-head", children: h.header }),
+    h.lines.map((line, i) => {
+      const isAdd = line.kind === "+";
+      const isDel = line.kind === "-";
+      const oldLabel = isAdd ? "" : String(oldNo++);
+      const newLabel = isDel ? "" : String(newNo++);
+      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-line" + (isAdd ? " add" : isDel ? " del" : ""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ln", children: oldLabel }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ln", children: newLabel }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sign", children: isAdd ? "+" : isDel ? "\u2212" : " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-code", children: line.text || " " })
+      ] }, i);
+    })
+  ] });
+}
+function DiffFile(props) {
+  const f = props.file;
+  const [open, setOpen] = (0, import_react23.useState)(props.defaultOpen !== false);
+  const statusLabel = f.status === "added" ? "\u65B0\u589E" : f.status === "deleted" ? "\u5220\u9664" : f.status === "renamed" ? "\u91CD\u547D\u540D" : "\u4FEE\u6539";
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-file" + (open ? " open" : ""), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-file-head", onClick: () => setOpen((v) => !v), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", children: open ? "\u25BE" : "\u25B8" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-file-path", title: f.path, children: f.path }),
+      f.oldPath && f.oldPath !== f.path ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-file-old", title: f.oldPath, children: [
+        "\u2190 ",
+        f.oldPath
+      ] }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tag " + f.status, children: statusLabel }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+        "+",
+        f.additions
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+        "\u2212",
+        f.deletions
+      ] })
+    ] }),
+    open ? f.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : f.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: f.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) }) : null
+  ] });
+}
+function buildTree(files) {
+  const root = { name: "", path: "", dirs: /* @__PURE__ */ new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const name = parts[i];
+      if (!node.dirs.has(name)) {
+        node.dirs.set(name, { name, path: parts.slice(0, i + 1).join("/"), dirs: /* @__PURE__ */ new Map(), files: [] });
+      }
+      node = node.dirs.get(name);
+    }
+    node.files.push(f);
+  }
+  return root;
+}
+function FileTree(props) {
+  const tree = (0, import_react23.useMemo)(() => buildTree(props.files || []), [props.files]);
+  const [collapsed, setCollapsed] = (0, import_react23.useState)({});
+  const toggle = (path) => setCollapsed((prev) => Object.assign({}, prev, { [path]: !prev[path] }));
+  const render = (node, depth) => {
+    const out = [];
+    for (const dir of node.dirs.values()) {
+      const key = "d:" + dir.path;
+      const isCollapsed = !!collapsed[dir.path];
+      out.push(
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-tree-row dir", style: { paddingLeft: depth * 12 + 6 + "px" }, onClick: () => toggle(dir.path), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", children: isCollapsed ? "\u25B8" : "\u25BE" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tree-name", children: dir.name })
+        ] }, key)
+      );
+      if (!isCollapsed) out.push(...render(dir, depth + 1));
+    }
+    for (const f of node.files) {
+      const selected = props.selected === f.path;
+      out.push(
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-tree-row file" + (selected ? " on" : ""), style: { paddingLeft: depth * 12 + 18 + "px" }, onClick: () => props.onSelect(f.path), title: f.path, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tree-name", children: f.path.split("/").pop() }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+            "+",
+            f.additions
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+            "\u2212",
+            f.deletions
+          ] })
+        ] }, "f:" + f.path)
+      );
+    }
+    return out;
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-tree", children: render(tree, 0) });
+}
+var COMMIT_COLUMNS = [
+  { id: "graph", title: "", width: "12px", fixed: true },
+  { id: "subject", title: "\u8BF4\u660E", width: "minmax(0,1fr)", fixed: true },
+  { id: "refs", title: "\u5F15\u7528", width: "64px" },
+  { id: "author", title: "\u4F5C\u8005", width: "78px" },
+  { id: "date", title: "\u65E5\u671F", width: "56px" },
+  { id: "datetime", title: "\u65E5\u671F\u65F6\u95F4", width: "132px" }
+];
+var DEFAULT_VISIBLE_COLUMNS = ["graph", "subject", "refs", "author", "date"];
+function columnsTemplate(visible) {
+  const set = new Set(Array.isArray(visible) ? visible : []);
+  const parts = COMMIT_COLUMNS.filter((c) => c.fixed || set.has(c.id)).map((c) => c.width);
+  return parts.join(" ");
+}
+function toggleRepoSelection(prev, path, current) {
+  const list = Array.isArray(prev) && prev.length > 0 ? prev : [current].filter(Boolean);
+  if (list.includes(path)) {
+    const next = list.filter((p) => p !== path);
+    return next.length > 0 ? next : list;
+  }
+  return list.concat(path);
+}
+function CommitRow(props) {
+  const c = props.commit;
+  const refs = shortRefs(c.refs);
+  const visible = Array.isArray(props.visibleCols) ? props.visibleCols : null;
+  const show = (id) => visible ? visible.includes(id) : true;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+    "div",
+    {
+      className: "dkg-tr" + (props.active ? " on" : ""),
+      role: "row",
+      tabIndex: -1,
+      onClick: () => props.onSelect(c),
+      onKeyDown: (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          props.onSelect(c);
+        }
+      },
+      title: c.subject,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-td graph", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-graph-line" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-graph-dot" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-td subject", children: [
+          c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: c.__repo.split("/").filter(Boolean).pop() }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-subject", children: c.subject }),
+          refs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-refs", children: refs.map((r) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ref" + (/^(origin|upstream)\//.test(r) ? " remote" : ""), children: r }, r)) }) : null
+        ] }),
+        show("refs") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td refs", children: refs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-muted", children: "\u2014" }) : null }) : null,
+        show("author") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td author", title: c.authorEmail, children: c.author }) : null,
+        show("date") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td date", title: fmtTime4(c.authorDate), children: fmtAgo(c.authorDate) }) : null,
+        show("datetime") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td datetime", title: fmtTime4(c.authorDate), children: fmtDateTime(c.authorDate) }) : null
+      ]
+    }
+  );
+}
+function HistoryPane(props) {
+  const { repo, refs } = props;
+  const repoOptions = Array.isArray(props.repos) ? props.repos : [];
+  const pickedRepos = Array.isArray(props.selectedRepos) && props.selectedRepos.length > 0 ? props.selectedRepos : [repo];
+  const repoKey = pickedRepos.join("\0");
+  const [commits, setCommits] = (0, import_react23.useState)([]);
+  const [loading, setLoading] = (0, import_react23.useState)(false);
+  const [error, setError] = (0, import_react23.useState)("");
+  const [search, setSearch] = (0, import_react23.useState)("");
+  const [author, setAuthor] = (0, import_react23.useState)("");
+  const [path, setPath] = (0, import_react23.useState)(props.initialPath || "");
+  const [branch, setBranch] = (0, import_react23.useState)("");
+  const [limit, setLimit] = (0, import_react23.useState)(100);
+  const [since, setSince] = (0, import_react23.useState)("");
+  const [until, setUntil] = (0, import_react23.useState)("");
+  const [authors, setAuthors] = (0, import_react23.useState)([]);
+  const [authorPick, setAuthorPick] = (0, import_react23.useState)("");
+  const [groups, setGroups] = (0, import_react23.useState)([]);
+  const [visibleCols, setVisibleCols] = (0, import_react23.useState)(DEFAULT_VISIBLE_COLUMNS);
+  const [colMenu, setColMenu] = (0, import_react23.useState)(false);
+  const showCol = (id) => visibleCols.includes(id);
+  const toggleCol = (id) => {
+    const col = COMMIT_COLUMNS.find((c) => c.id === id);
+    if (!col || col.fixed) return;
+    setVisibleCols((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.concat(id));
+  };
+  const [selected, setSelected] = (0, import_react23.useState)(null);
+  const [detail, setDetail] = (0, import_react23.useState)(null);
+  const [detailLoading, setDetailLoading] = (0, import_react23.useState)(false);
+  const [activeFile, setActiveFile] = (0, import_react23.useState)("");
+  const load = (0, import_react23.useCallback)(async () => {
+    if (!repo) return;
+    setLoading(true);
+    setError("");
+    const repoList = repoKey.split("\0").filter(Boolean);
+    if (repoList.length === 0) {
+      setLoading(false);
+      return;
+    }
+    const common = {
+      limit,
+      search: search.trim(),
+      author: authorPick || author.trim(),
+      path: path.trim(),
+      branch: branch || void 0,
+      since: since || void 0,
+      until: until || void 0
+    };
+    try {
+      const data = repoList.length === 1 ? await rpc2("commits", Object.assign({ repo: repoList[0] }, common)) : await rpc2("commits", Object.assign({ repos: repoList }, common));
+      const results = data && data.results || [];
+      const ok = results.filter((r) => r && r.ok !== false);
+      const failed = results.filter((r) => r && r.ok === false);
+      setGroups(ok.map((r) => ({ repo: r.repo, commits: r.commits || [] })));
+      const flat = [];
+      for (const r of ok) {
+        for (const c of r.commits || []) flat.push(Object.assign({ __repo: r.repo }, c));
+      }
+      if (repoList.length > 1) {
+        flat.sort((a, b) => String(b.authorDate).localeCompare(String(a.authorDate)));
+      }
+      setCommits(flat);
+      if (failed.length > 0) setError(failed.map((r) => r.repo + "\uFF1A" + (r.error || "\u8BFB\u53D6\u5931\u8D25")).join("\uFF1B"));
+      if (flat.length > 0) selectCommit(flat[0]);
+      else {
+        setSelected(null);
+        setDetail(null);
+      }
+    } catch (e) {
+      setCommits([]);
+      setGroups([]);
+      setError(e && e.message || String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [repo, repoKey, limit, search, author, authorPick, path, branch, since, until]);
+  const selectCommit = async (c) => {
+    setSelected(c);
+    setDetailLoading(true);
+    setActiveFile("");
+    try {
+      const owner = c.__repo || repo;
+      const data = await rpc2("commit", { repo: owner, sha: c.sha });
+      setDetail(data && data.commit);
+    } catch (e) {
+      setDetail({ error: e && e.message || String(e) });
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+  (0, import_react23.useEffect)(() => {
+    if (!repo) return;
+    const timer = setTimeout(() => {
+      load();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [load]);
+  (0, import_react23.useEffect)(() => {
+    if (!repo) return;
+    let stopped = false;
+    rpc2("authors", { repo }).then((data) => {
+      if (!stopped) setAuthors(data && data.authors || []);
+    }).catch(() => {
+      if (!stopped) setAuthors([]);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [repo]);
+  const onListKeyDown = (ev) => {
+    if (commits.length === 0) return;
+    const index = selected ? commits.findIndex((c) => c.sha === selected.sha) : -1;
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      const next = commits[Math.min(commits.length - 1, index + 1)];
+      if (next) selectCommit(next);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const prev = commits[Math.max(0, index - 1)];
+      if (prev) selectCommit(prev);
+    } else if (ev.key === "Home") {
+      ev.preventDefault();
+      selectCommit(commits[0]);
+    } else if (ev.key === "End") {
+      ev.preventDefault();
+      selectCommit(commits[commits.length - 1]);
+    }
+  };
+  const localBranches = refs && refs.local || [];
+  const remoteBranches = refs && refs.remote || [];
+  const tags = refs && refs.tags || [];
+  const diffFiles = detail && detail.diff && detail.diff.files || [];
+  const shownFiles = activeFile ? diffFiles.filter((f) => f.path === activeFile) : diffFiles;
+  const [mainPct, setMainPct] = (0, import_react23.useState)(50);
+  const [detailPct, setDetailPct] = (0, import_react23.useState)(50);
+  const bodyRef = (0, import_react23.useRef)(null);
+  const detailRef = (0, import_react23.useRef)(null);
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-body", ref: bodyRef, style: { "--dkg-main-pct": mainPct + "%", "--dkg-detail-pct": detailPct + "%", "--dkg-cols": columnsTemplate(visibleCols) }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === "" ? " on" : ""), onClick: () => setBranch(""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon", children: "\u25C8" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: "HEAD\uFF08\u5F53\u524D\u5206\u652F\uFF09" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u672C\u5730" }),
+        localBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon", children: "\u2387" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: b.name })
+        ] }, b.full))
+      ] }),
+      remoteBranches.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u8FDC\u7AEF" }),
+        remoteBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon remote", children: "\u2601" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: b.name })
+        ] }, b.full))
+      ] }) : null,
+      tags.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u6807\u7B7E" }),
+        tags.slice().reverse().map((t) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === t.name ? " on" : ""), onClick: () => setBranch(t.name), title: t.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon tag", children: "\u25C6" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: t.name })
+        ] }, t.full))
+      ] }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-mid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input", value: search, placeholder: "\u641C\u7D22\u5173\u952E\u8BCD\uFF08\u8BF4\u660E / \u54C8\u5E0C\uFF09", onChange: (e) => setSearch(e.target.value) }),
+        authors.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("select", { className: "dkg-select", value: authorPick, onChange: (e) => setAuthorPick(e.target.value), title: "\u6309\u63D0\u4EA4\u4EBA\u7B5B\u9009", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: "", children: "\u5168\u90E8\u63D0\u4EA4\u4EBA" }),
+          authors.map((a) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: a.name, children: [
+            a.name,
+            "\uFF08",
+            a.count,
+            "\uFF09"
+          ] }, a.name))
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", value: author, placeholder: "\u63D0\u4EA4\u4EBA", onChange: (e) => setAuthor(e.target.value) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", value: path, placeholder: "\u8DEF\u5F84", onChange: (e) => setPath(e.target.value) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", type: "date", value: since, onChange: (e) => setSince(e.target.value), title: "\u8D77\u59CB\u65E5\u671F\uFF08\u542B\uFF09" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: "\u2192" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", type: "date", value: until, onChange: (e) => setUntil(e.target.value), title: "\u7ED3\u675F\u65E5\u671F\uFF08\u542B\uFF09" }),
+        repoOptions.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          RepoPicker,
+          {
+            repos: repoOptions,
+            selected: pickedRepos,
+            current: repo,
+            onToggle: props.onToggleRepo,
+            onOnlyCurrent: props.onOnlyCurrent,
+            onSelectAll: props.onSelectAll
+          }
+        ) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("select", { className: "dkg-select", value: limit, onChange: (e) => setLimit(Number(e.target.value)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 50, children: "50" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 100, children: "100" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 200, children: "200" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 500, children: "500" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-colpick", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dkg-icon-btn",
+              onClick: () => setColMenu(!colMenu),
+              title: "\u9009\u62E9\u8981\u663E\u793A\u7684\u5217",
+              children: "\u25A4"
+            }
+          ),
+          colMenu ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-colpick-menu", role: "listbox", "aria-multiselectable": "true", children: COMMIT_COLUMNS.map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+            "button",
+            {
+              type: "button",
+              role: "option",
+              "aria-selected": c.fixed || showCol(c.id),
+              disabled: !!c.fixed,
+              className: "dkg-colpick-row" + (c.fixed || showCol(c.id) ? " on" : "") + (c.fixed ? " locked" : ""),
+              title: c.fixed ? "\u8BE5\u5217\u4E0D\u53EF\u9690\u85CF" : "\u70B9\u51FB\u5207\u6362\u663E\u793A",
+              onClick: () => toggleCol(c.id),
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: c.fixed || showCol(c.id) ? "\u2611" : "\u2610" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: c.title || "\uFF08\u5206\u652F\u56FE\uFF09" })
+              ]
+            },
+            c.id
+          )) }) : null
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-icon-btn", onClick: load, disabled: loading, title: "\u5237\u65B0", children: loading ? "\u2026" : "\u27F3" })
+      ] }),
+      branch ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-filter-tag", children: [
+        "\u5206\u652F\uFF1A",
+        branch,
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setBranch(""), children: "\u6E05\u9664" })
+      ] }) : null,
+      error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-thead", children: COMMIT_COLUMNS.filter((c) => c.fixed || showCol(c.id)).map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-th " + c.id, children: c.title }, c.id)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-commits", tabIndex: 0, onKeyDown: onListKeyDown, role: "grid", "aria-label": "\u63D0\u4EA4\u5217\u8868", children: [
+        commits.length === 0 && !loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u5339\u914D\u7684\u63D0\u4EA4\u3002" }) : null,
+        commits.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitRow, { commit: c, index: i, visibleCols, active: selected && selected.sha === c.sha, onSelect: selectCommit }, c.sha))
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-splitter-slot dkg-splitter-main", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DragSplitter, { value: mainPct, onChange: setMainPct, min: 20, max: 85, containerRef: bodyRef }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail", ref: detailRef, children: [
+      !selected ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u9009\u62E9\u5DE6\u4FA7\u4E00\u6761\u63D0\u4EA4\u67E5\u770B\u8BE6\u60C5\u3002" }) : null,
+      selected && detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
+      detail && detail.error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: detail.error }) : null,
+      detail && !detail.error && !detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-detail-diff", children: diffFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-split", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FileTree, { files: diffFiles, selected: activeFile, onSelect: (p) => setActiveFile(activeFile === p ? "" : p) }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diffs", children: [
+            activeFile ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setActiveFile(""), children: "\u663E\u793A\u5168\u90E8\u6587\u4EF6" }) : null,
+            shownFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || diffFiles.length <= 3 }, f.path)),
+            detail.diff && detail.diff.truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\u663E\u793A\u3002" }) : null
+          ] })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8FD9\u6761\u63D0\u4EA4\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-splitter-slot", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DragSplitter, { value: detailPct, onChange: setDetailPct, min: 15, max: 85, containerRef: detailRef }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-msgbox", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-detail-subject", children: detail.subject }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-meta", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sha", children: detail.sha }),
+            detail.parents && detail.parents.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tag", children: "\u5408\u5E76\u63D0\u4EA4" }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+              detail.author,
+              " <",
+              detail.authorEmail,
+              ">"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: fmtTime4(detail.authorDate) }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+              "+",
+              detail.additions
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+              "\u2212",
+              detail.deletions
+            ] })
+          ] }),
+          detail.body ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("pre", { className: "dkg-detail-msg", children: detail.body }) : null
+        ] })
+      ] }) : null
+    ] })
+  ] });
+}
+function WorktreePane(props) {
+  const { repo, status, onRefresh } = props;
+  const [checked, setChecked] = (0, import_react23.useState)({});
+  const [message, setMessage] = (0, import_react23.useState)("");
+  const [busy, setBusy] = (0, import_react23.useState)("");
+  const [error, setError] = (0, import_react23.useState)("");
+  const [preview, setPreview] = (0, import_react23.useState)(null);
+  const [previewLoading, setPreviewLoading] = (0, import_react23.useState)(false);
+  const [result, setResult] = (0, import_react23.useState)(null);
+  const [activeFile, setActiveFile] = (0, import_react23.useState)("");
+  const entries = status && status.entries || [];
+  const staged = entries.filter((e) => e.staged);
+  const unstaged = entries.filter((e) => !e.staged && !e.untracked);
+  const untracked = entries.filter((e) => e.untracked);
+  const toggle = (path) => setChecked((prev) => Object.assign({}, prev, { [path]: !prev[path] }));
+  const toggleAll = (list) => {
+    const allOn = list.length > 0 && list.every((e) => checked[e.path]);
+    const next = Object.assign({}, checked);
+    for (const e of list) next[e.path] = !allOn;
+    setChecked(next);
+  };
+  const doStage = async (paths, unstage) => {
+    if (paths.length === 0) return;
+    setBusy(unstage ? "\u53D6\u6D88\u6682\u5B58\u2026" : "\u6682\u5B58\u4E2D\u2026");
+    setError("");
+    try {
+      await rpc2("stage", { repo, paths, unstage: unstage === true, confirm: true });
+      setChecked({});
+      await onRefresh();
+    } catch (e) {
+      setError(e && e.message || String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const loadPreview = async () => {
+    setPreviewLoading(true);
+    setError("");
+    setActiveFile("");
+    try {
+      const data = await rpc2("diff", { repo, staged: true });
+      setPreview(data);
+    } catch (e) {
+      setError(e && e.message || String(e));
+      setPreview(null);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+  const doCommit = async () => {
+    if (!message.trim()) {
+      setError("\u8BF7\u5148\u586B\u5199\u63D0\u4EA4\u8BF4\u660E");
+      return;
+    }
+    if (staged.length === 0) {
+      setError("\u6682\u5B58\u533A\u4E3A\u7A7A\uFF0C\u5148\u52FE\u9009\u8981\u63D0\u4EA4\u7684\u6587\u4EF6");
+      return;
+    }
+    setBusy("\u63D0\u4EA4\u4E2D\u2026");
+    setError("");
+    try {
+      const data = await rpc2("create-commit", { repo, message: message.trim(), confirm: true });
+      setResult(data && data.commit);
+      setMessage("");
+      setPreview(null);
+      setChecked({});
+      await onRefresh();
+    } catch (e) {
+      setError(e && e.message || String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const doPush = async () => {
+    setBusy("\u63A8\u9001\u4E2D\u2026");
+    setError("");
+    try {
+      const data = await rpc2("push", { repo, confirm: true });
+      setResult({ pushed: true, output: data && data.output });
+      await onRefresh();
+    } catch (e) {
+      setError(e && e.message || String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const previewFiles = preview && preview.files || [];
+  const shownPreview = activeFile ? previewFiles.filter((f) => f.path === activeFile) : previewFiles;
+  const group = (title, list, stagedGroup) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-group", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: list.length > 0 && list.every((e) => checked[e.path]), onChange: () => toggleAll(list) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: title }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: list.length })
+      ] }),
+      list.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: () => {
+        const paths = list.filter((e) => checked[e.path]).map((e) => e.path);
+        doStage(paths.length > 0 ? paths : list.map((e) => e.path), stagedGroup);
+      }, children: stagedGroup ? "\u5168\u90E8\u53D6\u6D88\u6682\u5B58" : "\u5168\u90E8\u6682\u5B58" }) : null
+    ] }),
+    list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note dkg-wt-empty", children: "\u65E0" }) : list.map((e) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-wt-item" + (checked[e.path] ? " on" : ""), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: !!checked[e.path], onChange: () => toggle(e.path) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-wt-code", children: [
+        e.index,
+        e.worktree
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", title: e.origPath ? e.origPath + " \u2192 " + e.path : e.path, children: e.path }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-actions", children: stagedGroup ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: (ev) => {
+        ev.preventDefault();
+        doStage([e.path], true);
+      }, children: "\u53D6\u6D88\u6682\u5B58" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: (ev) => {
+        ev.preventDefault();
+        doStage([e.path], false);
+      }, children: "\u6682\u5B58" }) })
+    ] }, e.path))
+  ] });
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-files", children: [
+      group("\u5DF2\u6682\u5B58", staged, true),
+      group("\u672A\u6682\u5B58", unstaged, false),
+      group("\u672A\u8DDF\u8E2A", untracked, false),
+      entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DE5\u4F5C\u533A\u5E72\u51C0\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u6539\u52A8\u3002" }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-commit", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        "textarea",
+        {
+          className: "dkg-textarea",
+          rows: 4,
+          value: message,
+          placeholder: "\u63D0\u4EA4\u8BF4\u660E\uFF08\u7B2C\u4E00\u884C\u662F\u6807\u9898\uFF0C\u7A7A\u4E00\u884C\u540E\u53EF\u5199\u6B63\u6587\uFF09",
+          onChange: (e) => setMessage(e.target.value)
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: loadPreview, disabled: !!busy || staged.length === 0, children: previewLoading ? "\u8BFB\u53D6\u4E2D\u2026" : "\u9884\u89C8\u53D8\u66F4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn primary", onClick: doCommit, disabled: !!busy || staged.length === 0 || !message.trim(), children: "\u63D0\u4EA4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: doPush, disabled: !!busy || status && status.ahead === 0, title: status && status.ahead === 0 ? "\u6CA1\u6709\u5F85\u63A8\u9001\u7684\u63D0\u4EA4" : "\u63A8\u9001\u5230\u8FDC\u7AEF", children: status && status.ahead > 0 ? "\u63A8\u9001 " + status.ahead + " \u4E2A\u63D0\u4EA4" : "\u63A8\u9001" })
+      ] }),
+      busy ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: busy }) : null,
+      error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
+      result && result.pushed ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+        "\u63A8\u9001\u5B8C\u6210",
+        result.output ? "\uFF1A" + truncate4(result.output, 200) : ""
+      ] }) : null,
+      result && result.subject ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+        "\u5DF2\u63D0\u4EA4 ",
+        result.shortSha,
+        "\uFF1A",
+        truncate4(result.subject, 80)
+      ] }) : null,
+      preview ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+            "\u63D0\u4EA4\u9884\u89C8\uFF1A",
+            previewFiles.length,
+            " \u4E2A\u6587\u4EF6"
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => {
+            setPreview(null);
+            setActiveFile("");
+          }, children: "\u6536\u8D77" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-split", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FileTree, { files: previewFiles, selected: activeFile, onSelect: (p) => setActiveFile(activeFile === p ? "" : p) }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diffs", children: shownPreview.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || previewFiles.length <= 3 }, f.path)) })
+        ] })
+      ] }) : null
+    ] })
+  ] });
+}
+function clampPercent(value, min, max) {
+  const lo = typeof min === "number" ? min : 15;
+  const hi = typeof max === "number" ? max : 85;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return lo;
+  return Math.min(hi, Math.max(lo, Math.round(n)));
+}
+function splitterStep(key, value, min, max) {
+  const lo = typeof min === "number" ? min : 15;
+  const hi = typeof max === "number" ? max : 85;
+  if (key === "ArrowUp") return clampPercent(value + 2, lo, hi);
+  if (key === "ArrowDown") return clampPercent(value - 2, lo, hi);
+  if (key === "Home") return lo;
+  if (key === "End") return hi;
+  return null;
+}
+function dragToPercent(startValue, deltaY, containerHeight, min, max) {
+  const lo = typeof min === "number" ? min : 15;
+  const hi = typeof max === "number" ? max : 85;
+  if (!(containerHeight > 0)) return clampPercent(startValue, lo, hi);
+  const deltaPct = deltaY / containerHeight * 100;
+  return clampPercent(startValue - deltaPct, lo, hi);
+}
+function RepoPicker(props) {
+  const { repos, selected, current, onToggle, onOnlyCurrent, onSelectAll } = props;
+  const [open, setOpen] = (0, import_react23.useState)(false);
+  const rootRef = (0, import_react23.useRef)(null);
+  (0, import_react23.useEffect)(() => {
+    if (!open) return;
+    const onDown = (ev) => {
+      const root = rootRef.current;
+      if (root && ev.target && !root.contains(ev.target)) setOpen(false);
+    };
+    const onKey = (ev) => {
+      if (ev.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const picked = selected.length > 0 ? selected : [current];
+  const onlyCurrent = picked.length === 1 && picked[0] === current;
+  const label = onlyCurrent ? "\u5F53\u524D\u4ED3\u5E93" : picked.length + " \u4E2A\u4ED3\u5E93";
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick", ref: rootRef, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+      "button",
+      {
+        type: "button",
+        className: "dkg-repopick-btn" + (picked.length > 1 ? " on" : ""),
+        onClick: () => setOpen(!open),
+        title: picked.join("\n"),
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+            "\u4ED3\u5E93\uFF1A",
+            label
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", "aria-hidden": "true", children: open ? "\u25B4" : "\u25BE" })
+        ]
+      }
+    ),
+    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-menu", role: "listbox", "aria-multiselectable": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-all", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "dkg-repopick-allbtn",
+            onClick: () => onSelectAll(repos.map((r) => r.path)),
+            title: "\u52FE\u9009\u5168\u90E8\u4ED3\u5E93",
+            children: "\u2611 \u5168\u9009"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "dkg-repopick-allbtn",
+            onClick: () => onSelectAll([current]),
+            title: "\u53EA\u4FDD\u7559\u5F53\u524D\u4ED3\u5E93",
+            children: "\u2610 \u53D6\u6D88\u5168\u9009"
+          }
+        )
+      ] }),
+      repos.map((r) => {
+        const checked = picked.includes(r.path);
+        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+          "button",
+          {
+            type: "button",
+            role: "option",
+            "aria-selected": checked,
+            className: "dkg-repopick-row" + (checked ? " on" : ""),
+            title: r.path,
+            onClick: () => onToggle(r.path),
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: checked ? "\u2611" : "\u2610" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: r.isRoot ? r.name + "\uFF08\u5F53\u524D\u76EE\u5F55\uFF09" : r.relPath }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-hint", children: [
+                r.branch,
+                r.dirty > 0 ? " \xB7 " + r.dirty : ""
+              ] })
+            ]
+          },
+          r.path
+        );
+      }),
+      picked.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-repopick-foot", onClick: onOnlyCurrent, children: "\u53EA\u770B\u5F53\u524D\u4ED3\u5E93" }) : null
+    ] }) : null
+  ] });
+}
+function DragSplitter(props) {
+  const { value, onChange } = props;
+  const min = typeof props.min === "number" ? props.min : 15;
+  const max = typeof props.max === "number" ? props.max : 85;
+  const [dragging, setDragging] = (0, import_react23.useState)(false);
+  const boxRef = (0, import_react23.useRef)(null);
+  const session = (0, import_react23.useRef)(null);
+  const frame = (0, import_react23.useRef)(0);
+  const pendingY = (0, import_react23.useRef)(0);
+  const latestValue = (0, import_react23.useRef)(value);
+  latestValue.current = value;
+  const resolveContainer = () => {
+    const given = props.containerRef && props.containerRef.current;
+    if (given) return given;
+    let node = boxRef.current;
+    while (node && node.parentElement) {
+      node = node.parentElement;
+      if (node.getBoundingClientRect().height > 60) return node;
+    }
+    return null;
+  };
+  const begin = (clientY) => {
+    const container = resolveContainer();
+    if (!container) return;
+    const rect2 = container.getBoundingClientRect();
+    if (rect2.height <= 0) return;
+    session.current = {
+      top: rect2.top,
+      height: rect2.height,
+      startY: clientY,
+      startValue: clampPercent(latestValue.current, min, max)
+    };
+    setDragging(true);
+  };
+  const apply2 = () => {
+    frame.current = 0;
+    const s = session.current;
+    if (!s) return;
+    onChange(dragToPercent(s.startValue, pendingY.current - s.startY, s.height, min, max));
+  };
+  const moveTo = (clientY) => {
+    pendingY.current = clientY;
+    if (frame.current) return;
+    if (typeof requestAnimationFrame === "function") {
+      frame.current = requestAnimationFrame(apply2);
+    } else {
+      apply2();
+    }
+  };
+  const end = () => {
+    session.current = null;
+    if (frame.current && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    }
+    setDragging(false);
+  };
+  (0, import_react23.useEffect)(() => {
+    if (!dragging) return;
+    const onMouseMove = (ev) => moveTo(ev.clientY);
+    const onTouchMove = (ev) => {
+      const t = ev.touches && ev.touches[0];
+      if (!t) return;
+      if (typeof ev.preventDefault === "function" && ev.cancelable !== false) ev.preventDefault();
+      moveTo(t.clientY);
+    };
+    const onUp = () => end();
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    document.addEventListener("touchend", onUp);
+    document.addEventListener("touchcancel", onUp);
+    window.addEventListener("blur", onUp);
+    document.body.classList.add("dkg-resizing");
+    return () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", onUp);
+      document.removeEventListener("touchcancel", onUp);
+      window.removeEventListener("blur", onUp);
+      document.body.classList.remove("dkg-resizing");
+      if (frame.current && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+      }
+    };
+  }, [dragging, onChange, min, max]);
+  const onKeyDown = (ev) => {
+    const next = splitterStep(ev.key, value, min, max);
+    if (next === null) return;
+    ev.preventDefault();
+    onChange(next);
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    "div",
+    {
+      ref: boxRef,
+      className: "dkg-splitter" + (dragging ? " dragging" : ""),
+      role: "separator",
+      "aria-orientation": "horizontal",
+      "aria-valuenow": value,
+      "aria-valuemin": min,
+      "aria-valuemax": max,
+      tabIndex: 0,
+      title: "\u62D6\u52A8\u8C03\u6574\u9AD8\u5EA6\uFF08\u4E5F\u53EF\u7528\u65B9\u5411\u952E\uFF09",
+      onMouseDown: (ev) => {
+        ev.preventDefault();
+        begin(ev.clientY);
+      },
+      onTouchStart: (ev) => {
+        const t = ev.touches && ev.touches[0];
+        if (t) begin(t.clientY);
+      },
+      onKeyDown,
+      onDoubleClick: () => onChange(50),
+      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-splitter-grip", "aria-hidden": "true" })
+    }
+  );
+}
+function DirBrowser(props) {
+  const ctx = props.ctx;
+  const [listing, setListing] = (0, import_react23.useState)(null);
+  const [loading, setLoading] = (0, import_react23.useState)(false);
+  const [error, setError] = (0, import_react23.useState)("");
+  const [showHidden, setShowHidden] = (0, import_react23.useState)(false);
+  const [input, setInput] = (0, import_react23.useState)(props.startPath || "");
+  const load = (0, import_react23.useCallback)(async (path) => {
+    setLoading(true);
+    setError("");
+    try {
+      const uiw = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
+      if (!uiw || typeof uiw.listDirectory !== "function") {
+        throw new Error("\u5F53\u524D\u73AF\u5883\u6CA1\u6709\u76EE\u5F55\u6D4F\u89C8\u80FD\u529B\uFF08uiWorkspace.listDirectory \u4E0D\u53EF\u7528\uFF09");
+      }
+      const data = await uiw.listDirectory(path || void 0);
+      setListing(data);
+      setInput(data && data.path ? data.path : "");
+    } catch (e) {
+      setError(e && e.message || String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [ctx]);
+  (0, import_react23.useEffect)(() => {
+    load(props.startPath || "");
+  }, [load, props.startPath]);
+  const entries = (listing && listing.entries || []).filter((e) => showHidden || !e.hidden);
+  const crumbs = listing && listing.crumbs || [];
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-picker-title", children: "\u9009\u62E9\u76EE\u5F55" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: props.onClose, children: "\u5173\u95ED" })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-crumbs", children: crumbs.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      "button",
+      {
+        type: "button",
+        className: "dkg-crumb" + (i === crumbs.length - 1 ? " on" : ""),
+        title: c.path,
+        onClick: () => load(c.path),
+        children: i === 0 ? c.name || "/" : c.name
+      },
+      c.path
+    )) }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        "input",
+        {
+          className: "dkg-input",
+          value: input,
+          placeholder: "\u7EDD\u5BF9\u8DEF\u5F84",
+          spellCheck: false,
+          onChange: (e) => setInput(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === "Enter") load(input.trim());
+          }
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => load(input.trim()), disabled: loading, children: "\u524D\u5F80" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: showHidden, onChange: (e) => setShowHidden(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u9690\u85CF\u9879" })
+      ] })
+    ] }),
+    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-list", children: [
+      loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
+      !loading && entries.length === 0 && !error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8FD9\u4E2A\u76EE\u5F55\u4E0B\u6CA1\u6709\u5B50\u76EE\u5F55\u3002" }) : null,
+      entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+        "button",
+        {
+          type: "button",
+          className: "dkg-picker-row",
+          title: entry.path,
+          onClick: () => load(entry.path),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-folder", children: "\u25B8" }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: entry.name })
+          ]
+        },
+        entry.path
+      )),
+      listing && listing.truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u76EE\u5F55\u8FC7\u591A\uFF0C\u53EA\u663E\u793A\u4E86\u524D\u9762\u4E00\u90E8\u5206\u3002" }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-foot", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", title: listing && listing.path, children: listing && listing.path ? truncate4(listing.path, 60) : "" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "dkg-btn primary",
+          disabled: !listing || loading,
+          onClick: () => {
+            if (listing && listing.path) props.onPick(listing.path);
+          },
+          children: "\u9009\u8FD9\u4E2A\u76EE\u5F55"
+        }
+      )
+    ] })
+  ] });
+}
+function GitView(props) {
+  const ctx = props && props.ctx;
+  const [dir, setDir] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
+  const [includeSubdirs, setIncludeSubdirs] = (0, import_react23.useState)(true);
+  const [repos, setRepos] = (0, import_react23.useState)([]);
+  const [selectedRepos, setSelectedRepos] = (0, import_react23.useState)([]);
+  const setAllRepos = (paths) => {
+    const list = Array.isArray(paths) ? paths.filter(Boolean) : [];
+    setSelectedRepos(list.length > 0 ? list : [repo]);
+  };
+  const toggleRepo = (path) => setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
+  const [repo, setRepo] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
+  const [refs, setRefs] = (0, import_react23.useState)(null);
+  const [status, setStatus] = (0, import_react23.useState)(null);
+  const [tab, setTab] = (0, import_react23.useState)("history");
+  const [loading, setLoading] = (0, import_react23.useState)(false);
+  const [error, setError] = (0, import_react23.useState)("");
+  const [note, setError2] = (0, import_react23.useState)("");
+  const booted = (0, import_react23.useRef)(false);
+  (0, import_react23.useEffect)(() => {
+    if (booted.current) return;
+    booted.current = true;
+    let stopped = false;
+    rpc2("info").then((info) => {
+      if (stopped) return;
+      const given = props && props.repo;
+      const sessionDir = currentSessionDir(ctx, props && props.sessionId);
+      const start = given || sessionDir || info && info.defaultDir || "";
+      setDir(start);
+      if (given) setRepo(given);
+      if (!given && !sessionDir) {
+        setError("\u6CA1\u80FD\u8BFB\u5230\u5F53\u524D\u4F1A\u8BDD\u7684\u5DE5\u4F5C\u76EE\u5F55\uFF0C\u5148\u663E\u793A\u5BBF\u4E3B\u8FDB\u7A0B\u7684\u76EE\u5F55\u3002\u53EF\u4EE5\u5728\u4E0A\u65B9\u624B\u52A8\u586B\u5199\u4ED3\u5E93\u8DEF\u5F84\uFF0C\u6216\u70B9\u300C\u9009\u62E9\u76EE\u5F55\u2026\u300D\u3002");
+      }
+      if (info && info.available === false) {
+        setError("\u672C\u673A\u6CA1\u6709\u53EF\u7528\u7684 git \u547D\u4EE4\uFF08PATH \u91CC\u627E\u4E0D\u5230 git\uFF09\uFF0C\u65E0\u6CD5\u8BFB\u53D6\u63D0\u4EA4\u8BB0\u5F55\u3002");
+      }
+    }).catch((e) => {
+      if (!stopped) setError(e && e.message || String(e));
+    });
+    return () => {
+      stopped = true;
+    };
+  }, []);
+  const resolveAndSet = (0, import_react23.useCallback)(async (target) => {
+    if (!target) return;
+    setLoading(true);
+    setError("");
+    try {
+      const resolved = await rpc2("resolve", { path: target });
+      setRepo(resolved.repo);
+      if (!props || !props.repo) setDir(resolved.repo);
+    } catch (e) {
+      try {
+        const scanned = await rpc2("repos", { dir: target, includeSubdirs: true, depth: 3 });
+        const list = scanned && scanned.repos || [];
+        setRepos(list);
+        if (list.length > 0) {
+          const first = list[0];
+          setRepo(first.path);
+          if (!props || !props.repo) setDir(first.path);
+          return;
+        }
+      } catch {
+      }
+      setRepos([]);
+      setRepo("");
+      setError(e && e.message || String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  (0, import_react23.useEffect)(() => {
+    if (!dir) return;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      if (!stopped) resolveAndSet(dir);
+    }, 200);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [dir, resolveAndSet]);
+  const scanRepos = (0, import_react23.useCallback)(async (target) => {
+    if (!target || !includeSubdirs) {
+      setRepos([]);
+      return;
+    }
+    try {
+      const data = await rpc2("repos", { dir: target, includeSubdirs: true, depth: 3 });
+      setRepos(data && data.repos || []);
+    } catch {
+      setRepos([]);
+    }
+  }, [includeSubdirs]);
+  (0, import_react23.useEffect)(() => {
+    scanRepos(dir);
+  }, [dir, scanRepos]);
+  const refreshRepo = (0, import_react23.useCallback)(async () => {
+    if (!repo) {
+      setRefs(null);
+      setStatus(null);
+      return;
+    }
+    try {
+      const [r, s] = await Promise.all([rpc2("refs", { repo }), rpc2("status", { repo })]);
+      setRefs(r);
+      setStatus(s);
+    } catch (e) {
+      setError(e && e.message || String(e));
+      setRefs(null);
+      setStatus(null);
+    }
+  }, [repo]);
+  (0, import_react23.useEffect)(() => {
+    refreshRepo();
+  }, [refreshRepo]);
+  const [picking, setPicking] = (0, import_react23.useState)(false);
+  const canBrowse = (() => {
+    try {
+      const uiw = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
+      return !!(uiw && typeof uiw.listDirectory === "function");
+    } catch {
+      return false;
+    }
+  })();
+  const pick = async () => {
+    if (canBrowse) {
+      setPicking(true);
+      return;
+    }
+    const chosen = await pickDirectory(ctx);
+    if (chosen) setDir(chosen);
+  };
+  const branch = refs && refs.branch || "";
+  const ahead = status && status.ahead || 0;
+  const behind = status && status.behind || 0;
+  const dirty = status ? status.stagedCount + status.unstagedCount + status.untrackedCount : 0;
+  const compact = props && props.compact === true;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg" + (compact ? " dkg-compact" : ""), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input", value: dir, placeholder: "\u4ED3\u5E93\u6216\u7236\u76EE\u5F55\u7684\u7EDD\u5BF9\u8DEF\u5F84", spellCheck: false, onChange: (e) => setDir(e.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => resolveAndSet(dir), disabled: !dir || loading, children: loading ? "\u2026" : "\u6253\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: pick, title: canBrowse ? "\u6D4F\u89C8\u76EE\u5F55\uFF08\u670D\u52A1\u5668\u53EF\u7528\uFF09" : "\u6253\u5F00\u7CFB\u7EDF\u76EE\u5F55\u5BF9\u8BDD\u6846", children: picking ? "\u6D4F\u89C8\u4E2D\u2026" : "\u9009\u62E9\u76EE\u5F55\u2026" })
+    ] }),
+    picking ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      DirBrowser,
+      {
+        ctx,
+        startPath: dir,
+        onClose: () => setPicking(false),
+        onPick: (chosen) => {
+          setPicking(false);
+          setDir(chosen);
+          resolveAndSet(chosen);
+        }
+      }
+    ) : null,
+    !compact ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: includeSubdirs, onChange: (e) => setIncludeSubdirs(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u5305\u542B\u5B50\u76EE\u5F55\u4ED3\u5E93" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: loading ? "\u6B63\u5728\u89E3\u6790\u2026" : repos.length > 0 ? repos.length + " \u4E2A\u4ED3\u5E93" : "" })
+    ] }) : null,
+    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
+    repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tabbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-name", title: repo, children: repo }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-badge", children: branch || "(\u5206\u79BB HEAD)" }),
+        behind > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge warn", children: [
+          "\u843D\u540E ",
+          behind
+        ] }) : null,
+        ahead > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge ok", children: [
+          "\u5F85\u63A8\u9001 ",
+          ahead
+        ] }) : null,
+        dirty > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge", children: [
+          dirty,
+          " \u5904\u6539\u52A8"
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tabs", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-tab" + (tab === "history" ? " on" : ""), onClick: () => setTab("history"), children: "\u5386\u53F2" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-tab" + (tab === "worktree" ? " on" : ""), onClick: () => setTab("worktree"), children: [
+            "\u5DE5\u4F5C\u533A",
+            dirty > 0 ? " (" + dirty + ")" : ""
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: refreshRepo, children: "\u5237\u65B0" })
+      ] }),
+      tab === "history" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        HistoryPane,
+        {
+          repo,
+          repos,
+          selectedRepos: selectedRepos.length > 0 ? selectedRepos : [repo],
+          currentRepo: repo,
+          onToggleRepo: toggleRepo,
+          onOnlyCurrent: () => setSelectedRepos([repo]),
+          onSelectAll: setAllRepos,
+          refs,
+          initialPath: props && props.initialPath
+        }
+      ) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(WorktreePane, { repo, status, onRefresh: refreshRepo })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6B63\u5728\u89E3\u6790\u76EE\u5F55\u6240\u5728\u7684\u4ED3\u5E93\u2026\uFF08\u4E5F\u53EF\u4EE5\u5728\u4E0A\u9762\u586B\u4E00\u4E2A\u7EDD\u5BF9\u8DEF\u5F84\u540E\u70B9\u300C\u6253\u5F00\u300D\uFF09" })
+  ] });
+}
+var GIT_TAB_ID = "dsh-dock.git";
+var GIT_TAB_KIND = "dsh-dock-git";
+var GIT_ICON_KEY = "dsh-dock.git";
+var GIT_PANEL_NAME = "Git\u4ED3\u5E93\u64CD\u4F5C";
+var dockCtx = null;
+function GitTabBody(props) {
+  const tab = props.useTabInfo();
+  const params = tab && tab.tab && tab.tab.navigation && tab.tab.navigation.params || {};
+  const repo = typeof params.repo === "string" ? params.repo : "";
+  const path = typeof params.path === "string" ? params.path : "";
+  const [target, setTarget] = (0, import_react23.useState)({ repo, path });
+  (0, import_react23.useEffect)(() => {
+    setTarget({ repo, path });
+  }, [repo, path]);
+  const ctx = props.ctx || dockCtx;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(GitView, { ctx, repo: target.repo, initialPath: target.path, sessionId: props.sessionId, compact: true });
+}
+function GitTabTitle(props) {
+  const tab = props.useTabInfo();
+  const params = tab && tab.tab && tab.tab.navigation && tab.tab.navigation.params || {};
+  const repo = typeof params.repo === "string" ? params.repo : "";
+  const name = repo ? repo.split("/").filter(Boolean).pop() : "";
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { title: repo, children: name || GIT_PANEL_NAME });
+}
+var css6 = [
+  ".dkg{display:flex;flex-direction:column;gap:8px;min-height:0;height:100%;}",
+  ".dkg.dkg-compact{gap:6px;padding:0;}",
+  ".dkg-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}",
+  ".dkg-input{flex:1;min-width:120px;box-sizing:border-box;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:4px 8px;}",
+  ".dkg-input.sm{min-width:70px;flex:0 1 100px;}",
+  ".dkg-input:focus{outline:none;border-color:var(--dk-accent);}",
+  ".dkg-select{flex:none;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:4px 6px;}",
+  ".dkg-btn{flex:none;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:3px 9px;}",
+  ".dkg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-btn:disabled{opacity:.45;cursor:default;}",
+  ".dkg-btn.primary{border-color:var(--dk-accent);color:var(--dk-accent);}",
+  ".dkg-btn.primary:hover:not(:disabled){background:var(--dk-accent-soft);}",
+  ".dkg-link{cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:0;padding:0;}",
+  ".dkg-link:disabled{opacity:.5;cursor:default;}",
+  ".dkg-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer;}",
+  ".dkg-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-note{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6;}",
+  ".dkg-error{border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.6;word-break:break-all;}",
+  ".dkg-ok{border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 8%,transparent);color:var(--dsw-alias-state-success-primary);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.6;word-break:break-all;}",
+  // 子仓库多选下拉
+  ".dkg-repopick{position:relative;flex:0 1 auto;}",
+  ".dkg-repopick-btn{display:flex;align-items:center;gap:4px;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 8px;white-space:nowrap;}",
+  ".dkg-repopick-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dkg-repopick-btn.on{border-color:var(--dk-accent);color:var(--dk-accent);}",
+  ".dkg-caret{font-size:9px;opacity:.8;}",
+  ".dkg-repopick-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:20;min-width:260px;max-width:min(420px,90vw);max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+  ".dkg-repopick-row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:5px;padding:4px 6px;min-width:0;}",
+  ".dkg-repopick-row:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-repopick-row.on{color:var(--dsw-alias-label-primary);}",
+  ".dkg-repopick-all{display:flex;gap:4px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l1);padding:2px 2px 5px;margin-bottom:2px;}",
+  ".dkg-repopick-allbtn{flex:1;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:1px solid var(--dsw-alias-border-l1);border-radius:5px;padding:3px 6px;}",
+  ".dkg-repopick-allbtn:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dk-accent);}",
+  ".dkg-repopick-foot{flex:none;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:0;border-top:1px solid var(--dsw-alias-border-l1);padding:5px 6px;margin-top:2px;text-align:left;}",
+  ".dkg-repopick-foot:hover{text-decoration:underline;}",
+  ".dkg-tabbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--dsw-alias-border-l1);padding-bottom:5px;}",
+  ".dkg-repo-name{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;}",
+  ".dkg-badge{font-size:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:0 8px;color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-badge.ok{color:var(--dsw-alias-state-success-primary);border-color:currentColor;}",
+  ".dkg-badge.warn{color:var(--dk-warn);border-color:currentColor;}",
+  ".dkg-tabs{display:flex;gap:4px;margin-left:auto;}",
+  ".dkg-tab{cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:8px;padding:2px 9px;}",
+  ".dkg-tab.on{color:var(--dk-accent);border-color:currentColor;background:var(--dk-accent-soft);}",
+  // 抽屉里三栏改为上下堆叠，宽度不够时更可用
+  ".dkg-body{display:flex;gap:6px;min-height:0;flex:1;overflow:hidden;}",
+  ".dkg-compact .dkg-body{flex-direction:column;}",
+  ".dkg-side{flex:none;width:150px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:5px;display:flex;flex-direction:column;gap:1px;}",
+  ".dkg-compact .dkg-side{width:auto;max-height:110px;flex-direction:row;flex-wrap:wrap;align-items:center;}",
+  ".dkg-compact .dkg-side-group{flex-direction:row;flex-wrap:wrap;margin-top:0;}",
+  ".dkg-compact .dkg-side-title{display:none;}",
+  ".dkg-compact .dkg-side-item{width:auto;flex:none;max-width:180px;}",
+  ".dkg-side-group{display:flex;flex-direction:column;gap:1px;margin-top:4px;}",
+  ".dkg-side-title{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-tertiary);padding:4px 6px 2px;}",
+  ".dkg-side-item{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 6px;min-width:0;}",
+  ".dkg-side-item:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-side-item.on{color:var(--dk-accent);background:var(--dk-accent-soft);border-color:color-mix(in srgb,var(--dk-accent) 35%,transparent);}",
+  ".dkg-branch-icon{flex:none;font-size:10px;color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-branch-icon.remote{color:var(--dsw-alias-label-secondary);}",
+  ".dkg-branch-icon.tag{color:var(--dk-warn);}",
+  ".dkg-ellipsis{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-mid{flex:1 1 40%;min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;}",
+  ".dkg-compact .dkg-mid{flex:1 1 auto;min-height:80px;overflow:hidden;}",
+  ".dkg-filters{display:flex;flex-direction:column;gap:5px;}",
+  ".dkg-filter-row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}",
+  ".dkg-filter-tag{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dk-accent);}",
+  ".dkg-commits{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:1px;}",
+  ".dkg-commit{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 5px;}",
+  ".dkg-commit:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-commit.on{background:var(--dk-accent-soft);border-color:color-mix(in srgb,var(--dk-accent) 35%,transparent);}",
+  ".dkg-graph{display:flex;align-items:center;justify-content:center;position:relative;height:100%;}",
+  ".dkg-graph::before{content:'';position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--dsw-alias-border-l2);}",
+  ".dkg-graph-dot{position:relative;width:6px;height:6px;border-radius:50%;background:var(--dk-accent);box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-1);}",
+  ".dkg-commit-subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-commit-refs{display:none;}",
+  ".dkg-compact .dkg-commit-refs{display:none;}",
+  ".dkg-commit-meta-line{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--dsw-alias-label-tertiary);overflow:hidden;}",
+  ".dkg-ref{font-size:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:0 6px;color:var(--dsw-alias-label-secondary);}",
+  ".dkg-ref.remote{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-commit-author{font-size:11px;color:var(--dsw-alias-label-secondary);flex:none;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-commit-time{font-size:11px;color:var(--dsw-alias-label-tertiary);flex:none;min-width:58px;text-align:right;}",
+  ".dkg-detail{flex:1 1 46%;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:8px;display:flex;flex-direction:column;gap:4px;}",
+  ".dkg-compact .dkg-detail{flex:none;height:var(--dkg-main-pct,50%);max-height:none;min-height:80px;}",
+  // 拖动分隔条：只在上下堆叠（抽屉）时占位，宽屏三栏下隐藏
+  // 列表↔详情 的分隔条：只在抽屉（上下堆叠）时出现；宽屏三栏时详情在右侧，不需要它
+  ".dkg-splitter-main{display:none;}",
+  ".dkg-compact .dkg-splitter-main{display:block;flex:none;}",
+  // 详情内部（差异↔说明）的分隔条：任何布局都显示
+  // 拖动期间：全局光标改成上下调整，并禁止选中文字
+  // （不禁止的话拖快了会连带选中面板里的文本，出现蓝色选区，视觉上就是「闪」）
+  "body.dkg-resizing{cursor:row-resize !important;user-select:none !important;}",
+  "body.dkg-resizing *{cursor:row-resize !important;user-select:none !important;}",
+  // 拖动期间禁用过渡/动画：任何过渡都会让高度变化「追」不上指针，看起来像抖
+  "body.dkg-resizing *{transition:none !important;animation:none !important;}",
+  ".dkg-splitter{will-change:transform;}",
+  ".dkg-splitter-slot{display:block;flex:none;}",
+  ".dkg-splitter{display:flex;align-items:center;justify-content:center;height:10px;cursor:row-resize;border-radius:4px;background:transparent;touch-action:none;}",
+  ".dkg-splitter:hover,.dkg-splitter.dragging{background:var(--dk-accent-soft);}",
+  ".dkg-splitter:focus-visible{outline:2px solid var(--dk-accent);outline-offset:-2px;}",
+  ".dkg-splitter-grip{display:block;width:36px;height:2px;border-radius:1px;background:var(--dsw-alias-border-l2);}",
+  ".dkg-splitter:hover .dkg-splitter-grip,.dkg-splitter.dragging .dkg-splitter-grip{background:var(--dk-accent);}",
+  // ---- GoLand 风格提交表格 ----
+  ".dkg-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none;}",
+  ".dkg-toolbar .dkg-input{flex:1 1 120px;min-width:80px;}",
+  ".dkg-toolbar .dkg-input.sm{flex:0 1 84px;min-width:60px;}",
+  ".dkg-icon-btn{flex:none;cursor:pointer;font-family:inherit;font-size:13px;line-height:1;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:4px 7px;}",
+  ".dkg-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dkg-icon-btn:disabled{opacity:.5;cursor:default;}",
+  ".dkg-colpick{position:relative;flex:none;}",
+  ".dkg-colpick-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:20;min-width:150px;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+  ".dkg-colpick-row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:5px;padding:4px 6px;}",
+  ".dkg-colpick-row:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-colpick-row.on{color:var(--dsw-alias-label-primary);}",
+  ".dkg-colpick-row.locked{opacity:.55;cursor:default;}",
+  // 表头与行共用同一套列宽：图 14px / 说明 1fr / 引用 88px / 作者 96px / 日期 64px
+  ".dkg-thead,.dkg-tr{display:grid;grid-template-columns:var(--dkg-cols,12px minmax(0,1fr) 64px 78px 56px);align-items:center;gap:5px;}",
+  ".dkg-thead{flex:none;padding:3px 6px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-tertiary);user-select:none;}",
+  ".dkg-th.date,.dkg-td.date{text-align:right;}",
+  ".dkg-th.refs,.dkg-td.refs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-tr{cursor:default;padding:3px 6px;border-radius:4px;font-size:12px;color:var(--dsw-alias-label-primary);border:1px solid transparent;}",
+  ".dkg-tr:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-tr.on{background:var(--dk-accent-soft);border-color:var(--dk-accent);}",
+  ".dkg-td{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-td.subject{display:flex;align-items:center;gap:5px;min-width:0;}",
+  ".dkg-td.author{font-size:11px;color:var(--dsw-alias-label-secondary);}",
+  ".dkg-td.date{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}",
+  ".dkg-td.datetime{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap;}",
+  ".dkg-th.datetime{white-space:nowrap;}",
+  // 抽屉很窄时先牺牲「引用」列：它多数行是空的，说明与时间更要紧
+  ".dkg-muted{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-repo-tag{flex:none;font-size:10px;padding:0 4px;border-radius:3px;background:var(--dk-accent-soft);color:var(--dk-accent);white-space:nowrap;}",
+  ".dkg-chip-check{flex:none;font-size:11px;line-height:1;}",
+  ".dkg-toolbar input[type=date]{flex:0 1 120px;min-width:100px;}",
+  // 分支图：一条竖线 + 一个点，像 IDE 的 Log 图列
+  ".dkg-td.graph{position:relative;display:flex;align-items:center;justify-content:center;height:100%;}",
+  ".dkg-graph-line{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--dsw-alias-border-l2);transform:translateX(-50%);}",
+  ".dkg-graph-dot{position:relative;width:6px;height:6px;border-radius:50%;background:var(--dk-accent);box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-1);}",
+  // 右栏详情：上下分区（上方差异 / 下方说明），可拖动
+  ".dkg-detail-diff{flex:1 1 0;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:6px;}",
+  ".dkg-detail-msgbox{flex:0 0 auto;overflow:auto;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;height:var(--dkg-detail-pct,50%);}",
+  ".dkg-detail .dkg-splitter-slot{display:block;flex:none;}",
+  ".dkg-detail-head{display:flex;flex-direction:column;gap:5px;border-bottom:1px solid var(--dsw-alias-border-l1);padding-bottom:6px;}",
+  ".dkg-detail-subject{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);word-break:break-word;}",
+  ".dkg-detail-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-tertiary);word-break:break-all;}",
+  ".dkg-sha{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dk-accent);}",
+  ".dkg-detail-msg{margin:0;font-size:11px;line-height:1.55;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto;background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:6px 8px;}",
+  ".dkg-detail-split{display:flex;gap:6px;min-height:0;}",
+  ".dkg-compact .dkg-detail-split{flex-direction:column;}",
+  ".dkg-diffs{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;}",
+  ".dkg-tree{flex:none;width:150px;max-height:280px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:3px;display:flex;flex-direction:column;gap:1px;}",
+  ".dkg-compact .dkg-tree{width:auto;max-height:110px;flex-direction:row;flex-wrap:wrap;}",
+  ".dkg-tree-row{display:flex;align-items:center;gap:5px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:transparent;border:0;border-radius:5px;padding:1px 4px;min-width:0;}",
+  ".dkg-tree-row:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-tree-row.file.on{background:var(--dk-accent-soft);color:var(--dk-accent);}",
+  ".dkg-tree-row.dir{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-file{border:1px solid var(--dsw-alias-border-l1);border-radius:6px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);}",
+  ".dkg-file-head{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:0;padding:4px 6px;min-width:0;}",
+  ".dkg-file-head:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-file-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}",
+  ".dkg-file-old{font-size:10px;color:var(--dsw-alias-label-tertiary);max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-caret{flex:none;font-size:9px;color:var(--dsw-alias-label-tertiary);width:10px;}",
+  ".dkg-tag{flex:none;font-size:10px;border-radius:999px;padding:0 6px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);}",
+  ".dkg-tag.added{color:var(--dsw-alias-state-success-primary);border-color:currentColor;}",
+  ".dkg-tag.deleted{color:var(--dsw-alias-state-error-primary);border-color:currentColor;}",
+  ".dkg-add{color:var(--dsw-alias-state-success-primary);flex:none;font-size:11px;}",
+  ".dkg-del{color:var(--dsw-alias-state-error-primary);flex:none;font-size:11px;}",
+  ".dkg-diff{max-height:320px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5;}",
+  ".dkg-hunk-head{color:var(--dk-accent);background:color-mix(in srgb,var(--dk-accent) 8%,transparent);padding:2px 6px;font-size:10px;white-space:pre;}",
+  ".dkg-line{display:flex;align-items:flex-start;gap:0;white-space:pre;}",
+  ".dkg-line.add{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);}",
+  ".dkg-line.del{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}",
+  ".dkg-ln{flex:none;width:34px;text-align:right;padding-right:5px;color:var(--dsw-alias-label-tertiary);user-select:none;}",
+  ".dkg-sign{flex:none;width:10px;color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-code{flex:1;min-width:0;overflow-x:auto;color:var(--dsw-alias-label-primary);}",
+  ".dkg-wt{display:flex;gap:6px;min-height:0;flex:1;overflow:hidden;}",
+  ".dkg-compact .dkg-wt{flex-direction:column;}",
+  ".dkg-wt-files{flex:1 1 48%;min-width:0;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;display:flex;flex-direction:column;gap:6px;}",
+  ".dkg-compact .dkg-wt-files{max-height:44%;}",
+  ".dkg-wt-group{display:flex;flex-direction:column;gap:1px;}",
+  ".dkg-wt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px;border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:2px;}",
+  ".dkg-wt-empty{padding-left:22px;font-size:11px;}",
+  ".dkg-wt-item{display:flex;align-items:center;gap:6px;padding:2px 5px;border-radius:5px;cursor:pointer;font-size:12px;min-width:0;color:var(--dsw-alias-label-secondary);}",
+  ".dkg-wt-item:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-wt-item.on{background:var(--dk-accent-soft);}",
+  ".dkg-wt-code{flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--dk-warn);width:20px;}",
+  ".dkg-wt-actions{flex:none;}",
+  ".dkg-wt-commit{flex:1 1 52%;min-width:0;display:flex;flex-direction:column;gap:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;overflow:auto;}",
+  ".dkg-textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:6px 8px;resize:vertical;}",
+  ".dkg-textarea:focus{outline:none;border-color:var(--dk-accent);}",
+  ".dkg-wt-actions{display:flex;gap:5px;flex-wrap:wrap;}",
+  ".dkg-preview{border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;display:flex;flex-direction:column;gap:5px;}",
+  ".dkg-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dsw-alias-label-primary);}",
+  // 目录浏览器
+  ".dkg-picker{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:8px;max-height:340px;overflow:hidden;}",
+  ".dkg-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}",
+  ".dkg-picker-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);}",
+  ".dkg-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;font-size:11px;max-height:48px;overflow:auto;}",
+  ".dkg-crumb{cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:0;padding:1px 4px;border-radius:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-crumb:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-crumb.on{color:var(--dsw-alias-label-primary);font-weight:600;}",
+  ".dkg-picker-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}",
+  ".dkg-picker-list{flex:1;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:1px;}",
+  ".dkg-picker-row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 6px;min-width:0;}",
+  ".dkg-picker-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l1);}",
+  ".dkg-folder{flex:none;font-size:10px;color:var(--dk-warn);}",
+  ".dkg-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;}"
+].join("\n");
+function serviceOf2(scope, name) {
+  if (!scope) return void 0;
+  try {
+    if (typeof scope.get === "function") {
+      const viaGet = scope.get(name);
+      if (viaGet !== void 0) return viaGet;
+    }
+  } catch {
+  }
+  try {
+    return scope[name];
+  } catch {
+    return void 0;
+  }
+}
+function onServices2(ctx, names, run) {
+  if (typeof ctx.inject === "function") {
+    try {
+      ctx.inject(names, (scope) => run(scope));
+      return;
+    } catch (e) {
+    }
+  }
+  run(ctx);
+}
+function gitPanelEnabled() {
+  try {
+    const state = stateOf("dshtools");
+    if (!state || state.enabled !== true) return false;
+    return valueOf("interface", "gitPanel") === true;
+  } catch {
+    return false;
+  }
+}
+async function resolveTarget(path) {
+  try {
+    const data = await rpc2("resolve", { path });
+    return data && data.repo ? data : null;
+  } catch {
+    return null;
+  }
+}
+function openGit(ctx, target) {
+  try {
+    const sidebar = serviceOf2(ctx, "sidebarRight");
+    if (!sidebar) return false;
+    const params = {};
+    if (target && target.repo) params.repo = target.repo;
+    if (target && target.path) params.path = target.path;
+    if (target && target.sessionId && typeof sidebar.openTabIn === "function") {
+      sidebar.openTabIn(target.sessionId, GIT_TAB_KIND, { params });
+    } else if (typeof sidebar.openTab === "function") {
+      sidebar.openTab(GIT_TAB_KIND, { params });
+    } else {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+function installClient2(ctx) {
+  if (!ctx || typeof ctx !== "object") return;
+  dockCtx = ctx;
+  try {
+    ensureLoaded();
+  } catch {
+  }
+  onServices2(ctx, ["sidebarRightTabs", "slots"], (scope) => {
+    const tabs = serviceOf2(scope, "sidebarRightTabs");
+    const slots = serviceOf2(scope, "slots");
+    if (!tabs || typeof tabs.register !== "function") return;
+    if (!slots || typeof slots.inject !== "function" || typeof slots.register !== "function") return;
+    const register = () => {
+      const disposers = [];
+      disposers.push(tabs.register({
+        id: GIT_TAB_ID,
+        kind: GIT_TAB_KIND,
+        priority: "extension",
+        // 页签标题与引导卡片统一叫「Git仓库操作」：只写 Git 会被当成 Git 客户端/工具入口，
+        // 这个名字说明它是「对仓库做操作」的面板。
+        title: () => GIT_PANEL_NAME,
+        guide: [{
+          id: "git",
+          order: 40,
+          title: () => GIT_PANEL_NAME,
+          description: () => "\u67E5\u770B\u5F53\u524D\u76EE\u5F55\u7684\u63D0\u4EA4\u5386\u53F2\u4E0E\u5DE5\u4F5C\u533A\uFF0C\u652F\u6301\u63D0\u4EA4\u4E0E\u63A8\u9001",
+          icon: GitGuideArtwork
+        }]
+      }));
+      disposers.push(slots.inject("sidebar.right.pane.tab", () => slots.register(
+        { name: "sidebar.right.pane.tab", key: GIT_TAB_ID },
+        GitTabBody
+      )));
+      disposers.push(slots.inject("sidebar.right.pane.tab.title", () => slots.register(
+        { name: "sidebar.right.pane.tab.title", key: GIT_TAB_ID },
+        GitTabTitle
+      )));
+      return () => {
+        for (const dispose of disposers) {
+          try {
+            dispose();
+          } catch {
+          }
+        }
+      };
+    };
+    if (typeof scope.effect === "function") scope.effect(register, "dsh-dock: Git \u62BD\u5C49\u9875\u7B7E");
+    else register();
+  });
+  onServices2(ctx, ["slots"], (scope) => {
+    const slots = serviceOf2(scope, "slots");
+    if (!slots || typeof slots.inject !== "function" || typeof slots.register !== "function") return;
+    const register = () => {
+      const disposers = [];
+      disposers.push(slots.inject("contextMenu.icon", function* () {
+        yield slots.register({ name: "contextMenu.icon", key: GIT_ICON_KEY }, GitHistoryIcon);
+      }));
+      return () => {
+        for (const dispose of disposers) {
+          try {
+            dispose();
+          } catch {
+          }
+        }
+      };
+    };
+    if (typeof scope.effect === "function") scope.effect(register, "dsh-dock: Git \u83DC\u5355\u56FE\u6807");
+    else register();
+  });
+  onServices2(ctx, ["contextMenus", "sidebarRight"], (scope) => {
+    const menus = serviceOf2(scope, "contextMenus");
+    if (!menus || typeof menus.register !== "function") return;
+    const makeResolve = (kind) => async (target, signal) => {
+      if (!gitPanelEnabled()) return [];
+      const resolved = await resolveTarget(target.path);
+      if (signal && typeof signal.throwIfAborted === "function") signal.throwIfAborted();
+      if (!resolved) return [];
+      return [{
+        id: "git-history",
+        label: kind === "directory" ? "\u67E5\u770B Git \u5386\u53F2" : "\u67E5\u770B\u8BE5\u6587\u4EF6\u7684 Git \u5386\u53F2",
+        icon: { key: GIT_ICON_KEY },
+        // run 绝不抛错：抛了 ui-context-menu 只会弹「操作失败，请重试」，把真实原因盖掉。
+        // 打不开时自己用菜单的通知通道说清楚原因。
+        run: () => {
+          const ok = openGit(scope, {
+            repo: resolved.repo,
+            path: resolved.relPath === "." ? "" : resolved.relPath,
+            sessionId: target.sessionId
+          });
+          if (!ok) {
+            try {
+              menus.notify("Git \u9762\u677F\u672A\u5C31\u7EEA\uFF1A\u8BF7\u786E\u8BA4\u300CDSH\u529F\u80FD \u2192 \u754C\u9762\u589E\u5F3A \u2192 Git \u7BA1\u7406\u9762\u677F\u300D\u5DF2\u6253\u5F00\uFF0C\u5E76\u91CD\u542F\u8FC7 dsh web", false);
+            } catch {
+            }
+          }
+        }
+      }];
+    };
+    const register = () => {
+      const disposers = [
+        menus.register({ id: "dsh-dock.git.directory", target: "directory", order: 220, resolve: makeResolve("directory") }),
+        menus.register({ id: "dsh-dock.git.file", target: "file", order: 220, resolve: makeResolve("file") })
+      ];
+      return () => {
+        for (const dispose of disposers) {
+          try {
+            dispose();
+          } catch {
+          }
+        }
+      };
+    };
+    if (typeof scope.effect === "function") scope.effect(register, "dsh-dock: Git \u53F3\u952E\u5165\u53E3");
+    else register();
+  });
+}
+function GitGuideArtwork({ size = 36, className } = {}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("svg", { width: size, height: size, className, "aria-hidden": "true", viewBox: "0 0 36 36", fill: "none", xmlns: "http://www.w3.org/2000/svg", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "11", cy: "8", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "11", cy: "28", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "25", cy: "18", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M11 11v14", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M14 8h4a4 4 0 0 1 4 4v2M14 28h4a4 4 0 0 0 4-4v-2", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" })
+  ] });
+}
+function GitHistoryIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("svg", { width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "4", cy: "3.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "4", cy: "12.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "12", cy: "8", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M4 5.1v5.8M5.6 3.5h2.6a2.2 2.2 0 0 1 2.2 2.2v.7M5.6 12.5h2.6a2.2 2.2 0 0 0 2.2-2.2v-.7", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
+  ] });
+}
+
 // src/client.jsx
-var DOCK_VERSION = "0.24.0";
+var DOCK_VERSION = "0.25.0";
 var BUILTIN_FEATURES = [feature, feature2, feature3, feature11, feature4, feature5, feature6, feature7, feature8, feature9, feature10, feature12];
 var PLANNED_FEATURES = [];
 var PLANNED_NOTES = {};
@@ -15986,6 +17701,7 @@ function cancelInitialCssSchedule() {
 function fullDockCss() {
   const parts = [SHELL_CSS];
   for (const f of BUILTIN_FEATURES) if (f.css) parts.push(f.css);
+  if (css6) parts.push(css6);
   for (const f of externalDefs) if (f.css) parts.push(f.css);
   return parts.join("\n");
 }
@@ -16009,8 +17725,8 @@ function ensureCss() {
   }
 }
 function useExternalVersion() {
-  const [, bump] = import_react23.default.useReducer((n) => n + 1, 0);
-  import_react23.default.useEffect(() => {
+  const [, bump] = import_react24.default.useReducer((n) => n + 1, 0);
+  import_react24.default.useEffect(() => {
     externalListeners.add(bump);
     return () => {
       externalListeners.delete(bump);
@@ -16020,25 +17736,25 @@ function useExternalVersion() {
 var lastGeom = { x: null, y: null, w: null, h: null };
 function DockIcon(props) {
   const size = props && props.size || 16;
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "svg",
     { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.3, "aria-hidden": true },
-    import_react23.default.createElement("rect", { x: 2.5, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react23.default.createElement("rect", { x: 9, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react23.default.createElement("rect", { x: 2.5, y: 9, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react23.default.createElement("rect", { x: 9, y: 9, width: 4.4, height: 4.4, rx: 1.2 })
+    import_react24.default.createElement("rect", { x: 2.5, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react24.default.createElement("rect", { x: 9, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react24.default.createElement("rect", { x: 2.5, y: 9, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react24.default.createElement("rect", { x: 9, y: 9, width: 4.4, height: 4.4, rx: 1.2 })
   );
 }
 function DockWorkspace() {
-  const [nav, setNav] = import_react23.default.useState({ open: panelNav.open, active: panelNav.active, params: panelNav.params });
-  import_react23.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open, active: panelNav.active, params: panelNav.params })), []);
+  const [nav, setNav] = import_react24.default.useState({ open: panelNav.open, active: panelNav.active, params: panelNav.params });
+  import_react24.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open, active: panelNav.active, params: panelNav.params })), []);
   const active = nav.active;
   const navParams = nav.params;
   const setActive = navigatePanel;
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
-  const contentRef = import_react23.default.useRef(null);
-  import_react23.default.useEffect(() => {
+  const contentRef = import_react24.default.useRef(null);
+  import_react24.default.useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [active]);
   const MODULES = allModules();
@@ -16046,26 +17762,26 @@ function DockWorkspace() {
   const mod = isHome ? null : MODULES.find((m) => m.id === active) || MODULES[0];
   const st = mod ? stateOf(mod.id) : null;
   const View = mod ? mod.View : null;
-  const viewNode = mod && View ? import_react23.default.createElement(
+  const viewNode = mod && View ? import_react24.default.createElement(
     "div",
     { className: "dockm-view" },
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       FeatureBoundary,
       { key: mod.id, label: mod.name },
-      import_react23.default.createElement(View, { ctx: ctxRef.current, feature: mod, params: navParams })
+      import_react24.default.createElement(View, { ctx: ctxRef.current, feature: mod, params: navParams })
     )
   ) : null;
   const enabledCount = MODULES.filter((m) => {
     const s = stateOf(m.id);
     return !!(s && s.enabled);
   }).length;
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "div",
     { className: "dockm-body" },
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       "nav",
       { className: "dockm-nav", "aria-label": "\u529F\u80FD\u6A21\u5757" },
-      import_react23.default.createElement(
+      import_react24.default.createElement(
         "button",
         {
           type: "button",
@@ -16073,10 +17789,10 @@ function DockWorkspace() {
           className: "dockm-nav-item" + (isHome ? " on" : ""),
           onClick: () => setActive("home")
         },
-        import_react23.default.createElement("span", { className: "dockm-navhome" }, import_react23.default.createElement(DockIcon, null)),
-        import_react23.default.createElement("span", null, "\u9996\u9875")
+        import_react24.default.createElement("span", { className: "dockm-navhome" }, import_react24.default.createElement(DockIcon, null)),
+        import_react24.default.createElement("span", null, "\u9996\u9875")
       ),
-      MODULES.map((m) => import_react23.default.createElement(
+      MODULES.map((m) => import_react24.default.createElement(
         "button",
         {
           type: "button",
@@ -16084,42 +17800,42 @@ function DockWorkspace() {
           className: "dockm-nav-item" + (m.id === active ? " on" : ""),
           onClick: () => setActive(m.id)
         },
-        import_react23.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
-        import_react23.default.createElement("span", null, m.name),
-        m.planned ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
-        m.external ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8") : null
+        import_react24.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
+        import_react24.default.createElement("span", null, m.name),
+        m.planned ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
+        m.external ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8") : null
       ))
     ),
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       "div",
       { className: "dockm-content", ref: contentRef },
-      import_react23.default.createElement(
+      import_react24.default.createElement(
         "div",
         { className: "dockm-content-head" },
-        import_react23.default.createElement(
+        import_react24.default.createElement(
           "div",
           { className: "dockm-name" },
-          isHome ? import_react23.default.createElement("span", { className: "dockm-navhome" }, import_react23.default.createElement(DockIcon, null)) : import_react23.default.createElement("span", { className: "dockm-dot", style: { background: mod.accent } }),
+          isHome ? import_react24.default.createElement("span", { className: "dockm-navhome" }, import_react24.default.createElement(DockIcon, null)) : import_react24.default.createElement("span", { className: "dockm-dot", style: { background: mod.accent } }),
           isHome ? "\u9996\u9875" : mod.name,
-          !isHome && mod.planned ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
-          !isHome && mod.external ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8\u5305" + (mod.package ? " \xB7 " + mod.package : "")) : null
+          !isHome && mod.planned ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
+          !isHome && mod.external ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8\u5305" + (mod.package ? " \xB7 " + mod.package : "")) : null
         ),
-        import_react23.default.createElement(
+        import_react24.default.createElement(
           "div",
           { className: "dockm-desc" },
           isHome ? "\u6240\u6709\u5B50\u529F\u80FD\u603B\u63FD\uFF1A\u8FD0\u884C\u72B6\u6001\u3001\u6982\u8981\u4E0E\u5FEB\u6377\u5F00\u5173\uFF0C\u70B9\u51FB\u5361\u7247\u8FDB\u5165\u5BF9\u5E94\u529F\u80FD\u9875\u3002" : mod.description
         )
       ),
-      isHome ? import_react23.default.createElement("div", { className: "dockm-view" }, import_react23.default.createElement(HomeView, { ctx: ctxRef.current, onOpen: setActive, onToggle: force })) : mod.planned ? import_react23.default.createElement("div", { className: "dockm-note" }, PLANNED_NOTES[mod.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st && st.enabled && viewNode ? viewNode : st && st.error ? import_react23.default.createElement("div", { className: "dockm-note dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : import_react23.default.createElement("div", { className: "dockm-note" }, "\u8BE5\u529F\u80FD\u5F53\u524D\u4E3A\u505C\u7528\u72B6\u6001\uFF08\u5F00\u5173\u5DF2\u6301\u4E45\u5316\uFF0C\u91CD\u542F\u540E\u4FDD\u6301\uFF09"),
-      import_react23.default.createElement(
+      isHome ? import_react24.default.createElement("div", { className: "dockm-view" }, import_react24.default.createElement(HomeView, { ctx: ctxRef.current, onOpen: setActive, onToggle: force })) : mod.planned ? import_react24.default.createElement("div", { className: "dockm-note" }, PLANNED_NOTES[mod.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st && st.enabled && viewNode ? viewNode : st && st.error ? import_react24.default.createElement("div", { className: "dockm-note dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : import_react24.default.createElement("div", { className: "dockm-note" }, "\u8BE5\u529F\u80FD\u5F53\u524D\u4E3A\u505C\u7528\u72B6\u6001\uFF08\u5F00\u5173\u5DF2\u6301\u4E45\u5316\uFF0C\u91CD\u542F\u540E\u4FDD\u6301\uFF09"),
+      import_react24.default.createElement(
         "div",
         { className: "dockm-foot" },
-        import_react23.default.createElement("span", null, isHome ? "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u5171 " + MODULES.length + " \u4E2A\u529F\u80FD\u6A21\u5757\uFF0C" + enabledCount + " \u4E2A\u5DF2\u542F\u7528" : "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u65B0\u529F\u80FD\u6309\u8DEF\u7EBF\u56FE\u8FFD\u52A0"),
-        !isHome && mod && !mod.planned && st ? import_react23.default.createElement(
+        import_react24.default.createElement("span", null, isHome ? "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u5171 " + MODULES.length + " \u4E2A\u529F\u80FD\u6A21\u5757\uFF0C" + enabledCount + " \u4E2A\u5DF2\u542F\u7528" : "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u65B0\u529F\u80FD\u6309\u8DEF\u7EBF\u56FE\u8FFD\u52A0"),
+        !isHome && mod && !mod.planned && st ? import_react24.default.createElement(
           "span",
           { className: "dockm-foot-sw" },
-          import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (st.enabled ? " on" : "") }, st.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u505C\u7528"),
-          import_react23.default.createElement("button", {
+          import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (st.enabled ? " on" : "") }, st.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u505C\u7528"),
+          import_react24.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (st.enabled ? " on" : ""),
             role: "switch",
@@ -16132,11 +17848,11 @@ function DockWorkspace() {
             }
           })
         ) : null,
-        !isHome && mod && typeof mod.Chip === "function" ? import_react23.default.createElement(
+        !isHome && mod && typeof mod.Chip === "function" ? import_react24.default.createElement(
           "span",
           { className: "dockm-foot-sw" },
-          import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(mod.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
-          import_react23.default.createElement("button", {
+          import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(mod.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
+          import_react24.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (chipShown(mod.id) ? " on" : ""),
             role: "switch",
@@ -16154,12 +17870,12 @@ function DockWorkspace() {
   );
 }
 function DockModal() {
-  const [nav, setNav] = import_react23.default.useState({ open: panelNav.open });
-  import_react23.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open })), []);
+  const [nav, setNav] = import_react24.default.useState({ open: panelNav.open });
+  import_react24.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open })), []);
   const open = nav.open || typeof document === "undefined";
-  const [win, setWin] = import_react23.default.useState(() => ({ mode: "normal", x: null, y: null, w: null, h: null }));
-  const dlgRef = import_react23.default.useRef(null);
-  import_react23.default.useEffect(() => {
+  const [win, setWin] = import_react24.default.useState(() => ({ mode: "normal", x: null, y: null, w: null, h: null }));
+  const dlgRef = import_react24.default.useRef(null);
+  import_react24.default.useEffect(() => {
     if (lastGeom.w) setWin({ mode: "normal", x: lastGeom.x, y: lastGeom.y, w: lastGeom.w, h: lastGeom.h });
   }, []);
   function beginDrag(e, type) {
@@ -16199,10 +17915,10 @@ function DockModal() {
     width: win.w != null ? win.w : void 0,
     height: win.mode === "min" ? "auto" : win.h != null ? win.h : void 0
   } : null;
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "div",
     { className: "dockm-backdrop", onClick: () => setPanelOpen(false) },
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       "div",
       {
         className: "dockm-dialog" + (win.mode === "max" ? " dockm-max" : "") + (win.mode === "min" ? " dockm-min" : ""),
@@ -16210,59 +17926,59 @@ function DockModal() {
         ref: dlgRef,
         onClick: (e) => e.stopPropagation()
       },
-      import_react23.default.createElement(
+      import_react24.default.createElement(
         "div",
         {
           className: "dockm-head",
           onPointerDown: (e) => beginDrag(e, "move"),
           onDoubleClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" }))
         },
-        import_react23.default.createElement(DockIcon, null),
-        import_react23.default.createElement("span", { className: "dockm-title" }, "\u529F\u80FD\u575E"),
-        import_react23.default.createElement("span", { className: "dockm-sub" }, "dsh-dock \xB7 \u4E5F\u53EF\u5728 \u8BBE\u7F6E \u2192 \u529F\u80FD\u575E \u6253\u5F00\u7BA1\u7406\u9875"),
-        import_react23.default.createElement(
+        import_react24.default.createElement(DockIcon, null),
+        import_react24.default.createElement("span", { className: "dockm-title" }, "\u529F\u80FD\u575E"),
+        import_react24.default.createElement("span", { className: "dockm-sub" }, "dsh-dock \xB7 \u4E5F\u53EF\u5728 \u8BBE\u7F6E \u2192 \u529F\u80FD\u575E \u6253\u5F00\u7BA1\u7406\u9875"),
+        import_react24.default.createElement(
           "span",
           { className: "dockm-ctrls" },
-          import_react23.default.createElement("button", {
+          import_react24.default.createElement("button", {
             type: "button",
             className: "dockm-win",
             title: win.mode === "min" ? "\u8FD8\u539F" : "\u6700\u5C0F\u5316",
             onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "min" ? "normal" : "min" }))
           }, "\u2581"),
-          import_react23.default.createElement("button", {
+          import_react24.default.createElement("button", {
             type: "button",
             className: "dockm-win",
             title: win.mode === "max" ? "\u8FD8\u539F" : "\u6700\u5927\u5316",
             onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" }))
           }, win.mode === "max" ? "\u2750" : "\u25A2"),
-          import_react23.default.createElement("button", { type: "button", className: "dockm-close", "aria-label": "\u5173\u95ED", title: "\u5173\u95ED", onClick: () => setPanelOpen(false) }, "\u2715")
+          import_react24.default.createElement("button", { type: "button", className: "dockm-close", "aria-label": "\u5173\u95ED", title: "\u5173\u95ED", onClick: () => setPanelOpen(false) }, "\u2715")
         )
       ),
-      import_react23.default.createElement(DockWorkspace, null),
-      win.mode === "normal" ? import_react23.default.createElement("div", { className: "dockm-resize", onPointerDown: (e) => beginDrag(e, "size") }) : null
+      import_react24.default.createElement(DockWorkspace, null),
+      win.mode === "normal" ? import_react24.default.createElement("div", { className: "dockm-resize", onPointerDown: (e) => beginDrag(e, "size") }) : null
     )
   );
 }
 function HomeView(props) {
   const ctx = props && props.ctx;
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
   const open = (id) => {
     if (props && typeof props.onOpen === "function") props.onOpen(id);
   };
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "div",
     { className: "dockh-grid" },
     allModules().map((m) => {
       const st = stateOf(m.id);
       const enabled = !!(st && st.enabled);
       const Stat = m.HomeStat;
-      const statNode = m.planned ? import_react23.default.createElement("span", null, PLANNED_NOTES[m.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : enabled && Stat ? import_react23.default.createElement(
+      const statNode = m.planned ? import_react24.default.createElement("span", null, PLANNED_NOTES[m.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : enabled && Stat ? import_react24.default.createElement(
         FeatureBoundary,
         { key: m.id, label: m.name },
-        import_react23.default.createElement(Stat, { ctx })
-      ) : import_react23.default.createElement("span", null, "\u5DF2\u505C\u7528\uFF0C\u542F\u7528\u540E\u5728\u6B64\u5C55\u793A\u8FD0\u884C\u6982\u8981");
-      return import_react23.default.createElement(
+        import_react24.default.createElement(Stat, { ctx })
+      ) : import_react24.default.createElement("span", null, "\u5DF2\u505C\u7528\uFF0C\u542F\u7528\u540E\u5728\u6B64\u5C55\u793A\u8FD0\u884C\u6982\u8981");
+      return import_react24.default.createElement(
         "div",
         {
           key: m.id,
@@ -16277,21 +17993,21 @@ function HomeView(props) {
             }
           }
         },
-        import_react23.default.createElement(
+        import_react24.default.createElement(
           "div",
           { className: "dockh-head" },
-          import_react23.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
-          import_react23.default.createElement("span", { className: "dockh-name" }, m.name),
-          m.external ? import_react23.default.createElement("span", { className: "dockh-badge", title: m.package || void 0 }, "\u5916\u90E8") : null,
+          import_react24.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
+          import_react24.default.createElement("span", { className: "dockh-name" }, m.name),
+          m.external ? import_react24.default.createElement("span", { className: "dockh-badge", title: m.package || void 0 }, "\u5916\u90E8") : null,
           // 状态标识：圆点 + 文字（纯展示，与开关视觉区分）
-          import_react23.default.createElement(
+          import_react24.default.createElement(
             "span",
             { className: "dockh-status" + (m.planned ? " plan" : enabled ? "" : " off") },
-            import_react23.default.createElement("span", { className: "dockh-sdot" }),
-            import_react23.default.createElement("span", null, m.planned ? "\u89C4\u5212\u4E2D" : enabled ? "\u8FD0\u884C\u4E2D" : "\u5DF2\u505C\u7528")
+            import_react24.default.createElement("span", { className: "dockh-sdot" }),
+            import_react24.default.createElement("span", null, m.planned ? "\u89C4\u5212\u4E2D" : enabled ? "\u8FD0\u884C\u4E2D" : "\u5DF2\u505C\u7528")
           ),
           // 启停开关（规划中的功能不显示）
-          m.planned ? null : import_react23.default.createElement("button", {
+          m.planned ? null : import_react24.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (enabled ? " on" : ""),
             role: "switch",
@@ -16306,12 +18022,12 @@ function HomeView(props) {
             }
           })
         ),
-        import_react23.default.createElement("div", { className: "dockh-desc" }, m.description),
-        import_react23.default.createElement("div", { className: "dockh-stat" }, statNode),
-        import_react23.default.createElement(
+        import_react24.default.createElement("div", { className: "dockh-desc" }, m.description),
+        import_react24.default.createElement("div", { className: "dockh-stat" }, statNode),
+        import_react24.default.createElement(
           "div",
           { className: "dockh-foot" },
-          import_react23.default.createElement("span", { className: "dockh-go" }, "\u67E5\u770B\u8BE6\u60C5 \u2192")
+          import_react24.default.createElement("span", { className: "dockh-go" }, "\u67E5\u770B\u8BE6\u60C5 \u2192")
         )
       );
     })
@@ -16319,16 +18035,16 @@ function HomeView(props) {
 }
 function DockPanel(props) {
   const ctx = ctxRef.current;
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
   const toggle = (id) => {
     toggleFeature(id);
     force();
   };
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "div",
     { className: "dock-root" },
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       "div",
       { className: "dock-intro" },
       "\u529F\u80FD\u575E\uFF08dsh-dock\uFF09\xB7 \u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u4E00\u4E2A\u9762\u677F\u91CC\u7BA1\u7406\u3002v0.4.0 \u8D77\u6BCF\u4E2A\u529F\u80FD\u662F\u72EC\u7ACB\u6A21\u5757\uFF08features/<id>/\uFF09\uFF0C",
@@ -16337,25 +18053,25 @@ function DockPanel(props) {
     allModules().map((f) => {
       const st = stateOf(f.id);
       const View = f.View;
-      const viewNode = !f.planned && st.enabled && View ? import_react23.default.createElement(
+      const viewNode = !f.planned && st.enabled && View ? import_react24.default.createElement(
         "div",
         { className: "dock-body" },
-        import_react23.default.createElement(
+        import_react24.default.createElement(
           FeatureBoundary,
           { key: f.id, label: f.name },
-          import_react23.default.createElement(View, { ctx, feature: f, params: props && props.params })
+          import_react24.default.createElement(View, { ctx, feature: f, params: props && props.params })
         )
       ) : null;
-      return import_react23.default.createElement(
+      return import_react24.default.createElement(
         "div",
         { className: "dock-card", key: f.id },
-        import_react23.default.createElement(
+        import_react24.default.createElement(
           "div",
           { className: "dock-card-head" },
-          import_react23.default.createElement("span", { className: "dock-dot" + (st.error ? " err" : st.enabled ? " on" : "") }),
-          import_react23.default.createElement("span", { className: "dock-name" }, f.name),
-          import_react23.default.createElement("span", { className: "dock-desc" }, f.description + (f.external ? "\uFF08\u6765\u81EA\u5916\u90E8\u5305" + (f.package ? " " + f.package : "") + "\uFF09" : "")),
-          f.planned ? import_react23.default.createElement("span", { className: "dock-badge" }, "\u89C4\u5212\u4E2D") : import_react23.default.createElement("button", {
+          import_react24.default.createElement("span", { className: "dock-dot" + (st.error ? " err" : st.enabled ? " on" : "") }),
+          import_react24.default.createElement("span", { className: "dock-name" }, f.name),
+          import_react24.default.createElement("span", { className: "dock-desc" }, f.description + (f.external ? "\uFF08\u6765\u81EA\u5916\u90E8\u5305" + (f.package ? " " + f.package : "") + "\uFF09" : "")),
+          f.planned ? import_react24.default.createElement("span", { className: "dock-badge" }, "\u89C4\u5212\u4E2D") : import_react24.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (st.enabled ? " on" : ""),
             role: "switch",
@@ -16364,11 +18080,11 @@ function DockPanel(props) {
             title: st.enabled ? "\u505C\u7528\u300C" + f.name + "\u300D" : "\u542F\u7528\u300C" + f.name + "\u300D",
             onClick: () => toggle(f.id)
           }),
-          !f.planned && typeof f.Chip === "function" ? import_react23.default.createElement(
+          !f.planned && typeof f.Chip === "function" ? import_react24.default.createElement(
             "span",
             { className: "dockm-foot-sw" },
-            import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(f.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
-            import_react23.default.createElement("button", {
+            import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(f.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
+            import_react24.default.createElement("button", {
               type: "button",
               className: "dock-sw" + (chipShown(f.id) ? " on" : ""),
               role: "switch",
@@ -16382,7 +18098,7 @@ function DockPanel(props) {
             })
           ) : null
         ),
-        f.planned ? import_react23.default.createElement("div", { className: "dock-body" }, PLANNED_NOTES[f.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st.error ? import_react23.default.createElement("div", { className: "dock-body dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : null,
+        f.planned ? import_react24.default.createElement("div", { className: "dock-body" }, PLANNED_NOTES[f.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st.error ? import_react24.default.createElement("div", { className: "dock-body dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : null,
         viewNode
       );
     })
@@ -16390,7 +18106,7 @@ function DockPanel(props) {
 }
 function DockPage() {
   const ctx = ctxRef.current;
-  const [wide, setWide] = import_react23.default.useState(false);
+  const [wide, setWide] = import_react24.default.useState(false);
   const toggleWide = () => {
     try {
       const layout = ctx && typeof ctx.get === "function" ? ctx.get("layout") : null;
@@ -16401,20 +18117,20 @@ function DockPage() {
     } catch (e) {
     }
   };
-  return import_react23.default.createElement(
+  return import_react24.default.createElement(
     "div",
     { className: "dockm-page" + (wide ? " dockm-page-wide" : "") },
-    import_react23.default.createElement(
+    import_react24.default.createElement(
       "div",
       { className: "dockm-page-head" },
-      import_react23.default.createElement("span", { className: "dockm-page-icon" }, import_react23.default.createElement(DockIcon, { size: 20 })),
-      import_react23.default.createElement(
+      import_react24.default.createElement("span", { className: "dockm-page-icon" }, import_react24.default.createElement(DockIcon, { size: 20 })),
+      import_react24.default.createElement(
         "div",
         { className: "dockm-page-titles" },
-        import_react23.default.createElement("div", { className: "dockm-page-title" }, "\u529F\u80FD\u575E"),
-        import_react23.default.createElement("div", { className: "dockm-page-sub" }, "\u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u91CC\u7BA1\u7406\u3002\u4FA7\u680F\u56FE\u6807\u53EF\u5728\u300C\u66F4\u591A\u300D\u83DC\u5355\u91CC Pin \u5230\u9876\u90E8\uFF0C\u6216\u53D6\u6D88\u56FA\u5B9A\u6536\u8FDB\u66F4\u591A\u3002")
+        import_react24.default.createElement("div", { className: "dockm-page-title" }, "\u529F\u80FD\u575E"),
+        import_react24.default.createElement("div", { className: "dockm-page-sub" }, "\u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u91CC\u7BA1\u7406\u3002\u4FA7\u680F\u56FE\u6807\u53EF\u5728\u300C\u66F4\u591A\u300D\u83DC\u5355\u91CC Pin \u5230\u9876\u90E8\uFF0C\u6216\u53D6\u6D88\u56FA\u5B9A\u6536\u8FDB\u66F4\u591A\u3002")
       ),
-      import_react23.default.createElement("button", {
+      import_react24.default.createElement("button", {
         type: "button",
         className: "dockm-page-wide-btn",
         title: wide ? "\u8FD8\u539F\u4FA7\u680F\u5BBD\u5EA6" : "\u6536\u8D77\u5DE6\u4FA7\u680F\uFF0C\u5168\u5C4F\u663E\u793A\u529F\u80FD\u575E",
@@ -16422,19 +18138,19 @@ function DockPage() {
         onClick: toggleWide
       }, wide ? "\u2750 \u8FD8\u539F" : "\u25A2 \u5168\u5C4F")
     ),
-    import_react23.default.createElement("div", { className: "dockm-page-body" }, import_react23.default.createElement(DockWorkspace, null))
+    import_react24.default.createElement("div", { className: "dockm-page-body" }, import_react24.default.createElement(DockWorkspace, null))
   );
 }
 function DockChips(props) {
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
-  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || !chipShown(f.id) || typeof f.Chip !== "function") continue;
-    items.push(import_react23.default.createElement(
+    items.push(import_react24.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react23.default.createElement(f.Chip, {
+      import_react24.default.createElement(f.Chip, {
         ctx: props.ctx,
         feature: f,
         session: props.session,
@@ -16444,38 +18160,38 @@ function DockChips(props) {
     ));
   }
   if (items.length === 0) return null;
-  return import_react23.default.createElement("div", { className: "dockchip-row" }, items);
+  return import_react24.default.createElement("div", { className: "dockchip-row" }, items);
 }
 function FeatureOverlays() {
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
-  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || typeof f.Overlay !== "function") continue;
-    items.push(import_react23.default.createElement(
+    items.push(import_react24.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react23.default.createElement(f.Overlay, { ctx: ctxRef.current, feature: f })
+      import_react24.default.createElement(f.Overlay, { ctx: ctxRef.current, feature: f })
     ));
   }
   if (items.length === 0) return null;
-  return import_react23.default.createElement(import_react23.default.Fragment, null, items);
+  return import_react24.default.createElement(import_react24.default.Fragment, null, items);
 }
 function FeatureTurnTail(props) {
-  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
-  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || typeof f.TurnTail !== "function") continue;
-    items.push(import_react23.default.createElement(
+    items.push(import_react24.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react23.default.createElement(f.TurnTail, Object.assign({}, props, { ctx: ctxRef.current, feature: f }))
+      import_react24.default.createElement(f.TurnTail, Object.assign({}, props, { ctx: ctxRef.current, feature: f }))
     ));
   }
   if (items.length === 0) return null;
-  return import_react23.default.createElement(import_react23.default.Fragment, null, items);
+  return import_react24.default.createElement(import_react24.default.Fragment, null, items);
 }
 var ctxRef = { current: null };
 function apply(ctx) {
@@ -16486,33 +18202,34 @@ function apply(ctx) {
   if (slots === void 0) return;
   slots.inject("sidebar.panellist", () => slots.register(
     { name: "sidebar.panellist", id: "dsh-dock", order: 30, label: "\u529F\u80FD\u575E" },
-    (props) => import_react23.default.createElement(DockIcon, { size: props && props.size || 18 })
+    (props) => import_react24.default.createElement(DockIcon, { size: props && props.size || 18 })
   ));
   slots.inject("main", () => slots.register(
     { name: "main", key: "dsh-dock", label: "\u529F\u80FD\u575E" },
-    () => import_react23.default.createElement(DockPage, null)
+    () => import_react24.default.createElement(DockPage, null)
   ));
   slots.inject("shell.overlay", () => slots.register(
     { name: "shell.overlay", id: "dsh-dock-panel", order: 21, label: "\u529F\u80FD\u575E\u9762\u677F" },
-    () => import_react23.default.createElement(DockModal, null)
+    () => import_react24.default.createElement(DockModal, null)
   ));
   slots.inject("shell.overlay", () => slots.register(
     { name: "shell.overlay", id: "dsh-dock-feature-overlays", order: 22, label: "\u529F\u80FD\u575E\u5168\u5C40\u6D6E\u5C42" },
-    () => import_react23.default.createElement(FeatureOverlays, null)
+    () => import_react24.default.createElement(FeatureOverlays, null)
   ));
   slots.inject("settings.section", () => slots.register(
     { name: "settings.section", id: "dsh-dock", order: 90, label: "\u529F\u80FD\u575E" },
-    (props) => import_react23.default.createElement(DockPanel, props)
+    (props) => import_react24.default.createElement(DockPanel, props)
   ));
   slots.inject("conversation.input.left", () => slots.register(
     { name: "conversation.input.left", id: "dsh-dock-chips", order: 10, label: "\u529F\u80FD\u575E" },
-    (zone) => import_react23.default.createElement(DockChips, Object.assign({}, zone, { ctx: ctxRef.current }))
+    (zone) => import_react24.default.createElement(DockChips, Object.assign({}, zone, { ctx: ctxRef.current }))
   ));
   slots.inject("conversation.chat.turnTail", () => slots.register(
     { name: "conversation.chat.turnTail", id: "dsh-dock-turn-tail", order: 40, label: "\u529F\u80FD\u575E" },
-    (owner) => import_react23.default.createElement(FeatureTurnTail, owner)
+    (owner) => import_react24.default.createElement(FeatureTurnTail, owner)
   ));
   installClient(ctx);
+  installClient2(ctx);
 }
 var inject = ["timer"];
 

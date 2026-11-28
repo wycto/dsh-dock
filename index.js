@@ -19,6 +19,7 @@
 //   - modelconfig 模型能力：模型目录的输入模态与思考强度（写回官方配置）
 //   - providerconfig 模型管理：Provider 增删改 + API Key + 拉取上游模型列表
 //   - mobile-relay 远程访问：账号密码登录的远程入口（网关 + 账号 + 浏览模式目录选择器）
+//   - git         Git 管理：仓库提交记录查询（默认当前会话目录，可含子目录仓库）
 import { DockConfig, sendJson, readBody, rejectUntrustedRequest, migrateNotifyConfig, migrateModelsFeatureId, migrateImportedFeatures, migrateImportedSections, bindDockConfig, readDockRoot, mutateDockSection } from './src/host-core.js'
 import { injectWelcomeAck } from './src/welcome-ack.js'
 import { feature as fModels } from './features/modelconfig/host.js'
@@ -33,6 +34,7 @@ import { feature as fTts } from './features/tts/host.js'
 import { feature as fMobileRelay } from './features/mobile-relay/host.js'
 import { feature as fMcpConfig } from './features/mcpconfig/host.js'
 import { feature as fDshTools } from './features/dshtools/host.js'
+import { feature as fGit } from './features/git/host.js'
 
 export const name = 'dsh-dock'
 
@@ -78,6 +80,7 @@ export function apply(ctx, config) {
     fMobileRelay,
     fMcpConfig,
     fDshTools,
+    fGit,
   ]
 
   // 绑定 Config 镜像（替代已移除的 settings.get）；volatile 字段热更时重绑。

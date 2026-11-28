@@ -41,6 +41,19 @@ export const DSH_TOOL_GROUPS = [
       },
     ],
   },
+  {
+    id: 'interface',
+    name: '界面增强',
+    description: '给 DSH 自带界面加入口（右侧抽屉、工作区文件右键等）。',
+    items: [
+      {
+        key: 'gitPanel',
+        name: 'Git仓库操作',
+        description: '打开后：右侧抽屉里多一个「Git仓库操作」页签（默认当前会话目录的仓库，可看提交历史与工作区、提交与推送）；「工作区文件」的目录与文件右键多一条「查看 Git 历史」。不需要系统目录选择弹窗，服务器部署同样可用。',
+        default: false,
+      },
+    ],
+  },
 ]
 
 /** 当前勾选值：清单里的每一项都有值（缺省用 default），未知键忽略。 */

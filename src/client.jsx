@@ -30,9 +30,10 @@ import { feature as fGames } from "../features/games/view.jsx";
 import { feature as fMobileRelay } from "../features/mobile-relay/view.jsx";
 import { feature as fMcpConfig } from "../features/mcpconfig/view.js";
 import { feature as fDshTools, installClient as installDshTools } from "../features/dshtools/view.jsx";
+import { installClient as installGit, css as GIT_CSS, DirBrowser as GitDirBrowser, GitView as GitPanelView } from "../features/git/view.jsx";
 
 const name = "dsh-dock";
-const DOCK_VERSION = "0.24.0";
+const DOCK_VERSION = "0.25.0";
 
 // ---- 内置功能注册表：新功能 = features/<id>/ 加模块 + 这里 import 一行 ----
 const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fRunState, fTts, fGames, fMobileRelay, fDshTools];
@@ -270,6 +271,9 @@ function cancelInitialCssSchedule() {
 function fullDockCss() {
 	const parts = [SHELL_CSS];
 	for (const f of BUILTIN_FEATURES) if (f.css) parts.push(f.css);
+	// Git 面板不再是功能坞里的功能项（改成 DSH功能 的开关 + 抽屉页签），
+	// 但样式仍并入这同一个 <style data-plugin="dsh-dock">：单独注入会被别的插件 claim 走。
+	if (GIT_CSS) parts.push(GIT_CSS);
 	for (const f of externalDefs) if (f.css) parts.push(f.css);
 	return parts.join("\n");
 }
@@ -787,7 +791,19 @@ export function apply(ctx) {
 		(owner) => react.createElement(FeatureTurnTail, owner)));
 	// 【DSH功能】的全局接线（右键菜单等）：模块自带延迟注入，功能开关在菜单解析时判断
 	installDshTools(ctx);
+	installGit(ctx);
 }
 
 export const inject = ["timer"];
 export { dockBridge };
+// 测试探针：目录浏览器单独导出，便于用例直接渲染校验（不参与运行逻辑）
+export { GitDirBrowser as DirBrowser };
+export { GitPanelView as GitView };
+// 测试探针：会话目录读取函数（验证按 sessionId 取值，而非全局当前会话）
+export { currentSessionDir as readSessionDir } from "../features/git/rpc.js";
+// 测试探针：时间格式化（验证列表里的绝对时间精确到秒）
+export { fmtDateTime } from "../features/git/rpc.js";
+// 测试探针：提交表格的列定义与列宽计算（验证「列可勾选」）
+export { COMMIT_COLUMNS, DEFAULT_VISIBLE_COLUMNS, columnsTemplate, toggleRepoSelection } from "../features/git/view.jsx";
+// 测试探针：拖动分隔条（验证上下拖动确实改变高度比例）
+export { DragSplitter as GitDragSplitter, clampPercent, splitterStep, dragToPercent } from "../features/git/view.jsx";

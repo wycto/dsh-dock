@@ -144,7 +144,9 @@ async function main() {
 		assert.equal(post.status, 200)
 		const body2 = jsonOf(post)
 		assert.equal(body2.groups.find((g) => g.id === 'fileContextMenu').items[0].value, false, 'POST 回读立刻反映新值')
-		assert.deepEqual(readDshtoolsValues(ctx), { fileContextMenu: { streamingDownload: false } }, '写回 settings 的 dshtools 段')
+		// 只断言被切换的那一项：分组会随功能增加而变多（例如「界面增强」），
+		// 整段 deepEqual 会把「新增分组」误报成回归。
+		assert.equal(readDshtoolsValues(ctx).fileContextMenu.streamingDownload, false, '写回 settings 的 dshtools 段')
 
 		const get2 = jsonOf(await callRoute(settings, makeReq('/dsh-dock/dshtools')))
 		assert.equal(get2.groups.find((g) => g.id === 'fileContextMenu').items[0].value, false)

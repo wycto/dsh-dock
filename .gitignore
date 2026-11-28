@@ -5,6 +5,7 @@ node_modules/
 .DS_Store
 .idea/
 client.tmp.cjs
+.zcode/
 .mimosa/
 .workbuddy/
 .npm-cache/

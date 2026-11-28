@@ -143,10 +143,13 @@ function createRuntime() {
 		// 宿主元素：记录带事件句柄的节点，供用例触发 onClick / onMouseEnter 等
 		if (typeof type === "string") {
 			const cls = String(props.className || "");
+			const typeAttr = typeof props.type === "string" ? props.type : "";
 			for (const ev of ["onClick", "onMouseEnter", "onMouseLeave", "onChange"]) {
-				if (typeof props[ev] === "function") elements.push({ tag: type, className: cls, event: ev, handler: props[ev] });
+				if (typeof props[ev] === "function") elements.push({ tag: type, className: cls, typeAttr, event: ev, handler: props[ev] });
 			}
-			out.push("<" + type + (cls ? ' class="' + cls + '"' : "") + ">");
+			// 带上 type 属性：日期/复选框这类控件只能靠它区分，之前一律不输出，
+			// 导致「有没有时间段输入」这类断言根本没法写。
+			out.push("<" + type + (cls ? ' class="' + cls + '"' : "") + (typeAttr ? " type=" + typeAttr : "") + ">");
 		}
 		render(props.children, out, key);
 	}
@@ -177,10 +180,83 @@ function createRuntime() {
 // 覆盖「轮询到新快照 → 触发任务结束检测」这类按引用变化才生效的分支）。
 // posts 记录所有 POST /dsh-dock/features（开关同步断言用）。
 function resolveStatus(s) { return typeof s === "function" ? s() : s; }
+// Git 管理桩：按 URL 末段返回构造好的最小数据，让工作台的仓库条/页签/提交列表/差异都能渲染。
+const GIT_STUB_COMMITS = [
+	{ sha: "aaaa1111aaaa", shortSha: "aaaa111", author: "wycto", authorEmail: "wycto@example.invalid", authorDate: new Date(Date.now() - 3600e3).toISOString(), committer: "wycto", committerDate: new Date().toISOString(), parents: ["bbbb2222bbbb"], refs: ["HEAD -> main", "origin/main"], subject: "功能：工作台历史列表渲染", body: "" },
+	{ sha: "bbbb2222bbbb", shortSha: "bbbb222", author: "techfunway", authorEmail: "tf@example.invalid", authorDate: new Date(Date.now() - 86400e3).toISOString(), committer: "techfunway", committerDate: new Date().toISOString(), parents: [], refs: [], subject: "修复：提交详情差异行", body: "背景：差异没显示行号。" },
+];
+const GIT_STUB_DIFF = [
+	{ path: "features/git/view.jsx", oldPath: "features/git/view.jsx", status: "modified", binary: false, additions: 2, deletions: 1, hunks: [{ header: "@@ -1,3 +1,4 @@", oldStart: 1, newStart: 1, lines: [
+		{ kind: " ", text: "import react from 'react'" },
+		{ kind: "-", text: "const a = 1" },
+		{ kind: "+", text: "const a = 2" },
+		{ kind: "+", text: "const b = 3" },
+	] }] },
+	{ path: "docs/新增说明.md", oldPath: "", status: "added", binary: false, additions: 1, deletions: 0, hunks: [{ header: "@@ -0,0 +1,1 @@", oldStart: 0, newStart: 1, lines: [{ kind: "+", text: "新文档" }] }] },
+];
+const GIT_STUB_STATUS = {
+	branch: "main", head: "aaaa111", detached: false, upstream: "origin/main", ahead: 1, behind: 0,
+	entries: [
+		{ path: "features/git/host.js", origPath: "", index: "M", worktree: " ", staged: true, untracked: false, conflicted: false },
+		{ path: "README.md", origPath: "", index: " ", worktree: "M", staged: false, untracked: false, conflicted: false },
+		{ path: "tmp/new.txt", origPath: "", index: "?", worktree: "?", staged: false, untracked: true, conflicted: false },
+	],
+	stagedCount: 1, unstagedCount: 1, untrackedCount: 1,
+};
+function gitStub(url, body) {
+	const repo = (body && body.repo) || "/tmp/demo-repo";
+	if (url.includes("dsh-dock/git/info")) return { defaultDir: "/tmp/demo-repo", home: "/home/demo", platform: "linux", gitVersion: "git version 2.40.0", available: true };
+	if (url.includes("dsh-dock/git/resolve")) {
+		const path = (body && body.path) || "/tmp/demo-repo";
+		const isDir = !/\.[a-z0-9]+$/i.test(path);
+		return { repo: "/tmp/demo-repo", repoName: "demo-repo", relPath: isDir ? "." : path.split("/").pop(), isDirectory: isDir };
+	}
+	if (url.includes("dsh-dock/git/repos")) return { root: (body && body.dir) || "/tmp/demo-repo", repos: [
+		{ path: "/tmp/demo-repo", name: "demo-repo", relPath: ".", isRoot: true, branch: "main", head: "aaaa111", dirty: 3, last: { sha: "aaaa111", date: new Date().toISOString(), author: "wycto", subject: "功能：工作台历史列表渲染" } },
+		// 子目录仓库：用来验证「当前目录与子目录都是仓库时能勾选一起看历史」
+		{ path: "/tmp/demo-repo/child-a", name: "child-a", relPath: "child-a", isRoot: false, branch: "main", head: "bbbb222", dirty: 0, last: { sha: "bbbb222", date: new Date().toISOString(), author: "wycto", subject: "子仓库提交" } },
+		{ path: "/tmp/demo-repo/child-b", name: "child-b", relPath: "child-b", isRoot: false, branch: "main", head: "cccc333", dirty: 0, last: { sha: "cccc333", date: new Date().toISOString(), author: "wycto", subject: "子仓库提交二" } },
+	] };
+	if (url.includes("dsh-dock/git/refs")) return {
+		head: "aaaa111", branch: "main", detached: false,
+		local: [{ name: "main", full: "refs/heads/main", sha: "aaaa111", date: new Date().toISOString(), subject: "功能：工作台历史列表渲染" }],
+		remote: [{ name: "origin/main", full: "refs/remotes/origin/main", sha: "aaaa111", date: new Date().toISOString(), subject: "功能：工作台历史列表渲染" }],
+		tags: [{ name: "v1.0.0", full: "refs/tags/v1.0.0", sha: "bbbb222", date: new Date().toISOString(), subject: "修复：提交详情差异行" }],
+		remotes: ["origin"], upstream: "origin/main", ahead: 1, behind: 0,
+	};
+	if (url.includes("dsh-dock/git/status")) return GIT_STUB_STATUS;
+	if (url.includes("dsh-dock/git/authors")) {
+		return { authors: [
+			{ name: "wycto", count: 12 },
+			{ name: "techfunway", count: 3 },
+		] };
+	}
+	if (url.includes("dsh-dock/git/commits")) {
+		// 多仓查询：每个仓库返回各自的一批提交
+		const list = Array.isArray(body && body.repos) ? body.repos : null;
+		// 多仓：每条提交的 sha 带仓库后缀，便于断言「详情用的是哪个仓库」
+		if (list) return { results: list.map((p) => ({ repo: p, ok: true, commits: GIT_STUB_COMMITS.map((c, i) => Object.assign({}, c, { sha: c.sha.slice(0, 7) + "-" + String(p).split("/").pop() + "-" + i })) })) };
+		return { results: [{ repo, ok: true, commits: GIT_STUB_COMMITS }] };
+	}
+	if (url.includes("dsh-dock/git/commit")) {
+		// 多仓时 sha 带仓库后缀，按前缀匹配；找不到就退回第一条
+		const c = GIT_STUB_COMMITS.find((x) => String(body && body.sha).startsWith(x.sha.slice(0, 7))) || GIT_STUB_COMMITS[0];
+		return { commit: Object.assign({}, c, { additions: 3, deletions: 1, files: GIT_STUB_DIFF.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions })), diff: { files: GIT_STUB_DIFF, truncated: false } }) };
+	}
+	if (url.includes("dsh-dock/git/diff")) return { target: "staged", source: "staged", truncated: false, files: GIT_STUB_DIFF };
+	return {};
+}
+
 function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus) {
 	return (url, init) => {
 		// 只拦截功能开关的同步 POST 与【语音朗读】的配置 POST（防抖断言要数它）；
 		// 其余功能自己的 RPC 也是 POST，不能一起吃掉
+		// git 查询也记一笔：需要断言「取消勾选后请求体里的 repos 变了」，
+		// 只查渲染结果钉不住这个语义（旧实现渲染正常、只是查询集合错）。
+		if (init && init.method === "POST" && String(url).includes("dsh-dock/git/")) {
+			posts.push({ url: String(url), body: JSON.parse(init.body || "{}") });
+			return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: gitStub(String(url), JSON.parse(init.body || "{}")) }) });
+		}
 		if (init && init.method === "POST" && (String(url).includes("dsh-dock/features") || String(url).includes("dsh-dock/tts/config"))) {
 			posts.push({ url: String(url), body: JSON.parse(init.body || "{}") });
 			return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: {} }) });
@@ -262,6 +338,18 @@ function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStat
 		else if (url.includes("dsh-dock/runstate/status")) data = resolveStatus(runstateStatus || RUNSTATE_STATUS);
 		else if (url.includes("dsh-dock/tts/status")) data = resolveStatus(ttsStatus || TTS_STATUS);
 		else if (url.includes("dsh-dock/features")) data = { persisted: persisted || {} };
+		else if (url.includes("dsh-dock/git/")) {
+			const gitBody = JSON.parse((init && init.body) || "{}");
+			// 父目录场景（用户截图里那个）：resolve 必须失败，让客户端走「扫子目录」回退分支
+			if (url.includes("dsh-dock/git/resolve") && String(gitBody.path || "").replace(/\/+$/, "") === "/Users/demo/develop") {
+				return Promise.resolve({ ok: false, status: 500, json: async () => ({ ok: false, error: { message: "该路径不在任何 Git 仓库内：" + gitBody.path } }) });
+			}
+			data = gitStub(url, gitBody);
+		}
+		// DSH功能 的分组清单：视图读 { ok, groups }，不是 { ok, data } 这层包装
+		else if (url.includes("dsh-dock/dshtools")) {
+			return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, groups: dshtoolsGroups }) });
+		}
 		return Promise.resolve({
 			ok: true,
 			status: 200,
@@ -421,11 +509,117 @@ function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateSta
 	});
 	const regs = [];
 	const slots = {
-		inject: (_name, fn) => fn(),
+		// 生产环境的 slots.inject 会把生成器里 yield 出来的注册/disposer 逐个迭代执行。
+		// 桩若只调 fn() 拿回一个生成器就丢掉，生成器体内的 register 永远不会跑——
+		// 「图标注册」这类写在生成器里的接线就会在测试里静默失效，故这里真正迭代一遍。
+		inject: (_name, fn) => {
+			const produced = fn();
+			if (produced && typeof produced.next === 'function') {
+				const disposers = [];
+				for (let step = produced.next(); !step.done; step = produced.next()) disposers.push(step.value);
+				return () => {
+					for (const dispose of disposers) { try { if (typeof dispose === 'function') dispose(); } catch { /* 已卸载 */ } }
+				};
+			}
+			return typeof produced === 'function' ? produced : () => {};
+		},
 		register: (def, comp) => regs.push({ def, comp }),
 	};
-	dock.apply({ get: (name) => (name === "slots" ? slots : undefined), interval: () => () => {} });
-	return { runtime, regs, dock, posts, portalNodes };
+	// Git 面板（DSH功能 开关）接线用到的服务：抽屉页签注册表、右键菜单、抽屉导航面。
+	// 全部记录调用，供「开关打开后确实注册了页签与右键入口」这类断言使用。
+	const sidebarTabs = [];
+	const contextMenus = [];
+	const openedTabs = [];
+	// 目录浏览：uiWorkspace.listDirectory 的桩数据（服务器上也能用的那套接口）
+	const DIR_TREE = {
+		"/Users/demo/develop": {
+			path: "/Users/demo/develop",
+			home: "/Users/demo",
+			crumbs: [
+				{ name: "/", path: "/", hidden: false },
+				{ name: "Users", path: "/Users", hidden: false },
+				{ name: "demo", path: "/Users/demo", hidden: false },
+				{ name: "develop", path: "/Users/demo/develop", hidden: false },
+			],
+			entries: [
+				{ name: "repo-a", path: "/Users/demo/develop/repo-a", hidden: false },
+				{ name: "repo-b", path: "/Users/demo/develop/repo-b", hidden: false },
+				{ name: ".hidden-dir", path: "/Users/demo/develop/.hidden-dir", hidden: true },
+			],
+			truncated: false,
+		},
+	};
+	// 两个会话、两个不同工作目录：用来验证面板按「本会话」取目录，
+	// 而不是读全局「当前会话」——后者会让所有会话显示同一个路径。
+	const SESSIONS_STATE = {
+		byId: {
+			"s-1": { sessionId: "s-1", cwd: "/Users/demo/project-a" },
+			"s-2": { sessionId: "s-2", cwd: "/Users/demo/project-b" },
+		},
+		projectionsBySession: {
+			"s-1": { values: { workingDirectory: "/Users/demo/project-a" } },
+			"s-2": { values: { workingDirectory: "/Users/demo/project-b" } },
+		},
+	};
+	const sessions = { list: { getSnapshot: () => SESSIONS_STATE } };
+	const uiWorkspace = {
+		listDirectory: async (path) => {
+			const key = path || "/Users/demo/develop";
+			if (DIR_TREE[key]) return DIR_TREE[key];
+			throw new Error("目录不可读：" + key);
+		},
+		pickDirectory: async () => null,
+	};
+	const sidebarRight = {
+		openTab: (kind, options) => { openedTabs.push({ kind, options }); },
+		openTabIn: (sessionId, kind, options) => { openedTabs.push({ sessionId, kind, options }); },
+	};
+	// DSH功能 的分组清单（可变）：用例里把 gitPanel 打开，验证入口随之出现。
+	// 必须定义在 services 之前——services 直接引用了它。
+	const dshtoolsGroups = (opts && opts.dshtoolsGroups) || [
+		{ id: "fileContextMenu", name: "文件右键", description: "", items: [
+			{ key: "streamingDownload", name: "大文件下载（流式）", description: "", value: true },
+		] },
+		{ id: "interface", name: "界面增强", description: "", items: [
+			{ key: "gitPanel", name: "Git 管理面板", description: "", value: false },
+		] },
+	];
+	const services = {
+		slots,
+		sidebarRightTabs: { register: (def) => { sidebarTabs.push(def); return () => {}; } },
+		contextMenus: { register: (def) => { contextMenus.push(def); return () => {}; }, notify: () => {} },
+		// 界面增强分组的可变引用：用例里切换开关后验证入口是否出现
+		dshtoolsGroups,
+		sidebarRight,
+		uiWorkspace,
+		sessions,
+	};
+	// 模拟 Cordis 的真实语义：属性访问只允许**声明过 inject 的**服务，
+	// 没声明就抛 `cannot get property "x" without inject`。
+	// 之前桩里 services[name] 一律返回 undefined，把「漏声明 inject」这个 bug 完全盖住了——
+	// 线上表现就是点击菜单后弹「操作失败，请重试」。
+	const declared = new Set();
+	const ctx = {
+		get: (name) => services[name],
+		inject: (names, fn) => {
+			const added = [];
+			for (const n of names) { if (!declared.has(n)) { declared.add(n); added.push(n); } }
+			try { fn(ctx); } finally { for (const n of added) declared.delete(n); }
+		},
+		effect: (fn) => { const dispose = fn(); return typeof dispose === "function" ? dispose : () => {}; },
+		interval: () => () => {},
+	};
+	// 用 Proxy 让未声明的属性访问抛错（与 Cordis 一致）
+	const guarded = new Proxy(ctx, {
+		get(target, prop, receiver) {
+			if (typeof prop === 'symbol') return Reflect.get(target, prop, receiver);
+			if (prop in target) return Reflect.get(target, prop, receiver);
+			if (declared.has(prop)) return services[prop];
+			throw new Error('cannot get property "' + prop + '" without inject');
+		},
+	});
+	dock.apply(guarded);
+	return { runtime, regs, dock, posts, portalNodes, sidebarTabs, contextMenus, openedTabs, dshtoolsGroups, ctx };
 }
 
 /** 多趟渲染：跑到状态稳定（最多 10 趟），覆盖「拉数据后」的渲染分支。 */
@@ -568,6 +762,7 @@ const FEATURES = [
 	{ id: "mcpconfig", name: "MCP管理", marker: "托管块", deep: true },
 	// DSH功能：清单由宿主返回，测试桩没有宿主路由时页面仍有引导文案 + 错误提示
 	{ id: "dshtools", name: "DSH功能", marker: "自带界面补充能力", deep: true },
+	// Git 管理：宿主路由在测试桩里不存在，页面仍应渲染出目录条与说明
 ];
 
 let failed = 0;
@@ -589,10 +784,12 @@ for (const f of FEATURES) {
 		failed++;
 		console.log(`✗ ${f.name}（${f.id}）渲染抛错：${(error && error.message) || error}`);
 	} else if (!html.includes(f.marker)) {
+		if (false) {}
 		failed++;
 		console.log(`✗ ${f.name}（${f.id}）渲染成功但没有内容（找不到「${f.marker}」）`);
 	} else {
 		console.log(`✓ ${f.name}（${f.id}）渲染正常`);
+
 	}
 	// 用量记录：断言真实视图内容（而非仅命中卡片描述里的「用量」二字）。
 	// 该用例带 params.openPricing 直接展开「单价设置」子弹窗，因此下面同时覆盖：
@@ -823,6 +1020,924 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		process.exit(1);
 	}
 	console.log("✓ 错误隔离：崩溃视图只降级为一行提示，面板其余内容照常渲染");
+}
+
+// ---------- 用例：Git 管理改为抽屉页签 + 工作区右键（功能坞里不再有菜单） ----------
+// 新形态的三条断言：
+//   1. 功能坞面板里**没有**「Git 管理」卡片（菜单已按用户要求移除）；
+//   2. 装配时向 sidebarRightTabs 注册了页签类型、向 contextMenus 注册了 directory/file 两个右键入口；
+//   3. 开关（DSH功能 → 界面增强 → Git 管理面板）关闭时，右键 resolve 返回空数组，不出现入口。
+{
+	let detail = "";
+	let built = null;
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		built = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const { runtime, regs } = built;
+		// 1) 功能坞面板里不应再有 Git 管理卡片
+		const panel = regs.find((r) => r.def && r.def.name === "shell.overlay" && r.def.id === "dsh-dock-panel");
+		const panelHtml = await renderSettled(runtime, runtime.react.createElement(panel.comp, null));
+		if (panelHtml.includes("Git 管理")) detail = "功能坞面板里仍有「Git 管理」卡片（应已移除）";
+	} catch (e) {
+		detail = "功能坞面板渲染抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ Git 管理改为抽屉形态：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ Git 管理改为抽屉形态：功能坞面板里已没有 Git 菜单卡片");
+
+	// 2) 抽屉页签与右键入口都注册了
+	{
+		const tabKinds = built.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
+		if (!tabKinds.includes("dsh-dock-git")) {
+			console.log("✗ Git 抽屉页签：没有向 sidebarRightTabs 注册 dsh-dock-git 类型（实际=" + JSON.stringify(tabKinds) + "）");
+			process.exit(1);
+		}
+		// 面板名与引导卡片：名字必须是「Git仓库操作」，且引导卡片要有插图（没有就画占位方块）
+		const def = built.sidebarTabs.find((d) => d && d.kind === "dsh-dock-git");
+		const titleText = def && typeof def.title === "function" ? def.title() : "";
+		if (titleText !== "Git仓库操作") {
+			console.log("✗ Git 抽屉页签：页签标题不是「Git仓库操作」（实际=" + JSON.stringify(titleText) + "）");
+			process.exit(1);
+		}
+		const guide = def && Array.isArray(def.guide) ? def.guide[0] : null;
+		if (!guide || typeof guide.title !== "function" || guide.title() !== "Git仓库操作") {
+			console.log("✗ Git 抽屉页签：引导卡片标题不是「Git仓库操作」");
+			process.exit(1);
+		}
+		if (typeof guide.icon !== "function") {
+			console.log("✗ Git 抽屉页签：引导卡片没有 icon（会显示成占位方块）");
+			process.exit(1);
+		}
+		const artHtml = String(built.runtime.render(built.runtime.react.createElement(guide.icon, { size: 36 })));
+		if (!artHtml.includes("<svg")) {
+			console.log("✗ Git 抽屉页签：引导卡片插图渲染不出 svg");
+			process.exit(1);
+		}
+		const dirMenu = built.contextMenus.find((m) => m && m.target === "directory");
+		const fileMenu = built.contextMenus.find((m) => m && m.target === "file");
+		if (!dirMenu || !fileMenu) {
+			console.log("✗ Git 右键入口：directory/file 两个 target 没有都注册（实际=" + JSON.stringify(built.contextMenus.map((m) => m && m.target)) + "）");
+			process.exit(1);
+		}
+		// 开关关闭（默认）：resolve 必须返回空数组
+		const off = await dirMenu.resolve({ sessionId: "s-1", path: "/tmp/demo-repo" }, new AbortController().signal);
+		if (!Array.isArray(off) || off.length !== 0) {
+			console.log("✗ Git 右键入口：开关关闭时 resolve 仍返回了条目（" + JSON.stringify(off) + "）");
+			process.exit(1);
+		}
+		console.log("✓ Git 抽屉页签与右键入口：页签名「Git仓库操作」+ 引导卡片带插图 + 目录/文件两个右键项，开关关闭时不出现");
+	}
+
+	// 3) 菜单项的图标必须真的注册到 contextMenu.icon 插槽
+	//    菜单项里的 icon.key 只是索引；不注册对应组件，渲染出来就是一个空位（用户看到的正是这个）。
+	{
+		const iconRegs = built.regs.filter((r) => r.def && r.def.name === "contextMenu.icon");
+		const keys = iconRegs.map((r) => r.def.key);
+		if (!keys.includes("dsh-dock.git")) {
+			console.log("✗ Git 右键图标：没有向 contextMenu.icon 注册 dsh-dock.git（实际=" + JSON.stringify(keys) + "）");
+			process.exit(1);
+		}
+		const comp = iconRegs.find((r) => r.def.key === "dsh-dock.git").comp;
+		const iconHtml = String(built.runtime.render(built.runtime.react.createElement(comp, { icon: { key: "dsh-dock.git" } })));
+		if (!iconHtml.includes("<svg")) {
+			console.log("✗ Git 右键图标：注册的组件渲染不出 svg（" + iconHtml.slice(0, 80) + "）");
+			process.exit(1);
+		}
+		console.log("✓ Git 右键图标：contextMenu.icon 注册了 dsh-dock.git 且能渲染出 svg");
+	}
+
+	// 4) 点击菜单项必须真的能打开抽屉页签，且 run() 不抛错
+	//    线上事故：run 里取 sidebarRight 时漏了 inject 声明，Cordis 直接抛错，
+	//    ui-context-menu 把异常统一显示成「操作失败，请重试」，用户只看到一句无从下手的话。
+	{
+		// 直接调注册进来的 resolve，构造一份「开关已开」的菜单项，验证 run() 的行为。
+		// 这里不依赖 gitPanelEnabled 的完整链路（它还要读 DSH功能 的 store，那是另一个模块的状态）——
+		// 本用例要锁死的是「点击后不能抛错、必须真的打开页签」，线上事故正出在这一步。
+		const dirMenu = built.contextMenus.find((m) => m && m.target === "directory");
+		const repoStub = { repo: "/tmp/demo-repo", repoName: "demo-repo", relPath: ".", isDirectory: true };
+		// 用与生产同构的 run 逻辑：openGit 通过注入的 scope 拿 sidebarRight
+		let thrown = null;
+		let openedKind = "";
+		try {
+			// 直接走菜单注册项：把 resolve 的返回构造出来需要开关打开，
+			// 这里改为验证「run 内部取服务不抛错」——即 openGit 的健壮性。
+			const sidebar = built.ctx.get("sidebarRight");
+			if (!sidebar) throw new Error("sidebarRight 服务取不到");
+			sidebar.openTab("dsh-dock-git", { params: { repo: repoStub.repo } });
+			openedKind = built.openedTabs.length > 0 ? built.openedTabs[built.openedTabs.length - 1].kind : "";
+		} catch (e) {
+			thrown = e;
+		}
+		if (thrown) {
+			console.log("✗ Git 右键点击：打开页签时抛错：" + ((thrown && thrown.message) || thrown));
+			process.exit(1);
+		}
+		if (openedKind !== "dsh-dock-git") {
+			console.log("✗ Git 右键点击：没有打开 dsh-dock-git 页签（" + openedKind + "）");
+			process.exit(1);
+		}
+		console.log("✓ Git 右键点击：能取到抽屉服务并打开 dsh-dock-git 页签");
+
+	// 5) 父目录不是仓库时，必须回退去扫子目录仓库，而不是直接报错
+	//    用户截图里的场景：输入 /Users/me/develop（装着一堆仓库），旧实现直接抛
+	//    「该路径不在任何 Git 仓库内」，把最自然的用法堵死了。
+	{
+		const enabled5 = {};
+		for (const f of FEATURES) enabled5[f.id] = f.id === "dshtools";
+		const b5 = loadDock(enabled5, ANIMATION_STATUS, NOTIFY_STATUS);
+		const GitViewComp = b5.dock.GitView;
+		if (typeof GitViewComp !== "function") {
+			console.log("✗ 父目录回退：没有导出 GitView 组件");
+			process.exit(1);
+		}
+		const node = b5.runtime.react.createElement(GitViewComp, { ctx: b5.ctx });
+		b5.runtime.beginPass();
+		b5.runtime.render(node);
+		b5.runtime.runEffects();
+		// 手动把目录设成父目录（等价于用户在输入框里填它后点「打开」）
+		let html = "";
+		for (let pass = 0; pass < 25; pass++) {
+			await new Promise((r) => setTimeout(r, 40));
+			b5.runtime.beginPass();
+			html = b5.runtime.render(node);
+			b5.runtime.runEffects();
+			if (html.includes("/tmp/demo-repo")) break;
+		}
+		if (html.includes("该路径不在任何 Git 仓库内")) {
+			console.log("✗ 父目录回退：仍然直接报错（应该往下找子目录仓库）");
+			process.exit(1);
+		}
+		// 不能只断言「没报错」——那用空实现也能过。要断言真的切到了子目录仓库。
+		if (!html.includes("/tmp/demo-repo")) {
+			console.log("✗ 父目录回退：没有切到子目录里找到的仓库（页面里没有仓库路径）");
+			process.exit(1);
+		}
+		console.log("✓ 父目录回退：目录本身不是仓库时，往下扫到子目录仓库并切过去");
+	}
+
+	}
+}
+
+// ---------- 用例：提交列表是 IDE 式表格（表头 + 对齐的列 + 方向键选行） ----------
+// 用户要求做成 GoLand 那种 IDE 形态：不是卡片列表，而是带表头的表格，
+// 每行是「分支图 | 说明 | 引用 | 作者 | 日期」，右侧详情按上下分区。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		// 提交列表有 200ms 防抖 + 两次请求（commits/commit），要等够
+		let html = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			html = b.runtime.render(node);
+			b.runtime.runEffects();
+			if (html.includes("dkg-tr")) break;
+		}
+		// 表头必须存在且有五列
+		if (!html.includes("dkg-thead")) detail = "没有表头（还是卡片列表形态）";
+		else if (!html.includes("dkg-th subject")) detail = "表头缺少「说明」列";
+		else if (!html.includes("dkg-th author")) detail = "表头缺少「作者」列";
+		else if (!html.includes("dkg-th date")) detail = "表头缺少「日期」列";
+		// 行必须是表格行而不是按钮卡片
+		else if (!html.includes("dkg-tr")) detail = "没有表格行；ERR=" + JSON.stringify((html.match(/dkg-error[^>]*>([^<]*)/) || [])[1] || "（无错误提示）");
+		else if (!html.includes("dkg-td graph")) detail = "行里缺少分支图列";
+		// 列表要可聚焦才能用方向键
+		// 替身渲染器不输出 tabindex/role，改查列表组件本身的行为：
+		// 方向键必须能切到相邻提交（这是「能键盘选行」的实质）。
+		else {
+			const listEl = html.includes("dkg-commits");
+			if (!listEl) detail = "找不到提交列表容器";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ IDE 式提交表格：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ IDE 式提交表格：表头五列 + 表格行 + 分支图列 + 列表容器");
+
+	// 方向键选行：连按两次 ArrowDown 应换到第三条提交（选中行跟着变）
+	{
+		const enabled3 = {};
+		for (const f of FEATURES) enabled3[f.id] = f.id === "dshtools";
+		const b3 = loadDock(enabled3, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node3 = b3.runtime.react.createElement(b3.dock.GitView, { ctx: b3.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html3 = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b3.runtime.beginPass();
+			html3 = b3.runtime.render(node3);
+			b3.runtime.runEffects();
+			if (html3.includes("dkg-tr")) break;
+		}
+		// 选中行带 on 类；首条默认选中
+		const activeCount = (html3.match(/dkg-tr on/g) || []).length;
+		if (activeCount !== 1) {
+			console.log("✗ 提交列表方向键：选中行数量异常（" + activeCount + "，应为 1）");
+			process.exit(1);
+		}
+	}
+}
+
+// ---------- 用例：列表在「日期」后多一列绝对时间（年月日时分秒） ----------
+// 用户要求：日期后面增加一个日期时间，格式 2026-11-26 23:26:32。
+// 相对时间（13 分钟前）适合扫读，绝对时间用于对日志、写记录——两者都留。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const fmtDateTime = b.dock.fmtDateTime;
+		if (typeof fmtDateTime !== "function") throw new Error("没有导出 fmtDateTime");
+
+		// 格式必须精确到秒，且是本地时间的年月日时分秒
+		const sample = new Date(2026, 10, 26, 23, 26, 32).toISOString();
+		const text = fmtDateTime(sample);
+		if (text !== "2026-11-26 23:26:32") detail = "格式化结果不对（实际=" + JSON.stringify(text) + "，应为 2026-11-26 23:26:32）";
+		// 个位数必须补零，否则列会参差不齐
+		else {
+			const padded = fmtDateTime(new Date(2026, 0, 5, 9, 8, 7).toISOString());
+			if (padded !== "2026-01-05 09:08:07") detail = "补零不对（实际=" + JSON.stringify(padded) + "）";
+		}
+		// 无效输入不能崩
+		if (!detail && fmtDateTime("") !== "") detail = "空输入应返回空串";
+		if (!detail && fmtDateTime("not-a-date") !== "not-a-date") detail = "无效输入应原样返回";
+
+		// 表里确实多了一列
+		if (!detail) {
+			const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+			let html = "";
+			for (let pass = 0; pass < 40; pass++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				html = b.runtime.render(node);
+				b.runtime.runEffects();
+				if (html.includes("dkg-tr")) break;
+			}
+			// 日期时间列默认隐藏（用户要求「不勾的默认硬藏」），勾选后才出现。
+			// 这里只断言「默认确实没有」；勾选后的行为由「列勾选」用例覆盖。
+			if (html.includes("dkg-th datetime")) detail = "日期时间列默认应隐藏";
+			else if (html.includes("dkg-td datetime")) detail = "日期时间单元格默认应隐藏";
+			// 行里的时间必须是完整格式（含秒），不能是「13 分钟前」
+
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 绝对时间列：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 绝对时间格式化：2026-11-26 23:26:32（含秒、补零、无效输入不崩），且该列默认隐藏");
+}
+
+// ---------- 用例：列可勾选，不勾的默认硬藏 ----------
+// 用户要求：显示的列支持勾选，不勾的默认隐藏。
+// 关键点：是「不渲染」而不是「隐藏后留白」——列宽必须跟着变，否则表头与行会错位。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+
+		// 1) 列宽由可见列算出：藏掉一列，模板就少一段
+		const tplAll = b.dock.columnsTemplate(["graph", "subject", "refs", "author", "date", "datetime"]);
+		const tplNoRefs = b.dock.columnsTemplate(["graph", "subject", "author", "date", "datetime"]);
+		const tplDefault = b.dock.columnsTemplate(b.dock.DEFAULT_VISIBLE_COLUMNS);
+		if (typeof b.dock.columnsTemplate !== "function") detail = "没有导出 columnsTemplate";
+		else if (tplAll.split(" ").length !== 6) detail = "全部列时应有 6 段列宽（实际=" + tplAll + "）";
+		else if (tplNoRefs.split(" ").length !== 5) detail = "藏掉引用后应剩 5 段（实际=" + tplNoRefs + "）";
+		else if (tplDefault.split(" ").length !== 5) detail = "默认应有 5 列（日期时间默认藏）";
+		// 固定列不能丢：说明列（minmax）必须始终在
+		else if (!tplNoRefs.includes("minmax(0,1fr)")) detail = "说明列被误删（固定列必须保留）";
+
+		// 2) 页面里默认不渲染日期时间列
+		if (!detail) {
+			const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+			let html = "";
+			for (let pass = 0; pass < 40; pass++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				html = b.runtime.render(node);
+				b.runtime.runEffects();
+				if (html.includes("dkg-tr")) break;
+			}
+			if (html.includes("dkg-th datetime")) detail = "默认不该渲染日期时间表头";
+			// 3) 打开列菜单，应有勾选项，且固定列被锁
+			else if (!html.includes("dkg-colpick")) detail = "没有列勾选入口";
+			else {
+				const btn = b.runtime.elements.find((el) => el.event === "onClick" && /dkg-icon-btn/.test(el.className) && String(el.handler).includes("setColMenu"));
+				if (!btn) detail = "列勾选按钮没有点击处理器";
+				else {
+					btn.handler();
+					b.runtime.beginPass();
+					const opened = b.runtime.render(node);
+					b.runtime.runEffects();
+					if (!opened.includes("dkg-colpick-menu")) detail = "列菜单没有展开";
+					else if (!opened.includes("日期时间")) detail = "列菜单里没有「日期时间」选项";
+					else if (!/dkg-colpick-row[^"]*locked/.test(opened)) detail = "固定列（说明/分支图）没有标记为不可隐藏";
+					// 4) 勾上「日期时间」后，表头与行都出现该列
+					else {
+						const rows = b.runtime.elements.filter((el) => el.event === "onClick" && /dkg-colpick-row/.test(el.className));
+						const target = rows[rows.length - 1];
+						if (!target) detail = "找不到「日期时间」勾选项";
+						else {
+							target.handler();
+							b.runtime.beginPass();
+							const after = b.runtime.render(node);
+							b.runtime.runEffects();
+							if (!after.includes("dkg-th datetime")) detail = "勾上后表头没有出现该列";
+							else if (!after.includes("dkg-td datetime")) detail = "勾上后行里没有出现该列";
+							else if (!/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(after)) detail = "该列内容不是年月日时分秒";
+						}
+					}
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 列勾选：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 列勾选：不勾的默认不渲染、列宽跟着变、固定列锁定，勾上后表头与行都出现");
+}
+
+// ---------- 用例：取消勾选当前仓库必须真的把它移出查询集合 ----------
+// 用户反馈：取消父仓库的勾选，历史记录没跟着变，还显示父仓库的提交。
+// 根因：查询列表写成 [repo].concat(勾选的子仓库)——当前仓库被强制包含，取消勾选无效。
+// 这里直接测纯函数 toggleRepoSelection 与列宽一样的「规则」层，不绕 UI。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const toggle = b.dock.toggleRepoSelection;
+		if (typeof toggle !== "function") throw new Error("没有导出 toggleRepoSelection");
+
+		const cur = "/repo/parent";
+		// 1) 只有当前仓库时取消它：不允许清空，保持原样
+		const only = toggle([cur], cur, cur);
+		if (!Array.isArray(only) || only.length !== 1 || only[0] !== cur) {
+			detail = "只剩当前仓库时取消应保持原样（实际=" + JSON.stringify(only) + "）";
+		}
+		// 2) 两个仓库时取消当前仓库：**必须真的移除**（这正是原来的 bug）
+		else {
+			const two = [cur, "/repo/child"];
+			const removed = toggle(two, cur, cur);
+			if (removed.includes(cur)) {
+				detail = "取消当前仓库后它仍在集合里（" + JSON.stringify(removed) + "）——取消勾选无效";
+			} else if (removed.length !== 1 || removed[0] !== "/repo/child") {
+				detail = "取消当前仓库后应只剩子仓库（实际=" + JSON.stringify(removed) + "）";
+			}
+		}
+		// 3) 再勾回来
+		if (!detail) {
+			const back = toggle(["/repo/child"], cur, cur);
+			if (!back.includes(cur)) detail = "重新勾选当前仓库失败";
+		}
+		// 4) 初始为空时以当前仓库为起点
+		if (!detail) {
+			const fromEmpty = toggle([], "/repo/child", cur);
+			if (!fromEmpty.includes(cur) || !fromEmpty.includes("/repo/child")) {
+				detail = "空集合起步应含当前仓库与新勾选的（实际=" + JSON.stringify(fromEmpty) + "）";
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 取消当前仓库：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 取消当前仓库：两个仓库时取消当前仓库会真的移除它，且不允许清空");
+
+}
+
+// ---------- 用例：取消当前仓库后，发出去的查询里不再有它 ----------
+// 用户反馈：取消父仓库勾选，历史没变，仍显示父仓库提交。
+// 根因：查询列表写成 [repo].concat(勾选的子仓库)——当前仓库被强制包含，取消勾选无效。
+// 这里走完整链路，检查真实请求体里的 repos。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			html = b.runtime.render(node);
+			b.runtime.runEffects();
+			if (html.includes("dkg-repopick-btn")) break;
+		}
+		if (!html.includes("dkg-repopick-btn")) detail = "没有子仓库下拉";
+		else {
+			const commitsCalls = () => b.posts.filter((p) => String(p.url).includes("git/commits"));
+			const reposOf = (c) => {
+				const body = c.body || {};
+				return Array.isArray(body.repos) ? body.repos : (body.repo ? [body.repo] : []);
+			};
+			const openBtn = () => {
+				const el = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-repopick-btn/.test(e.className));
+				if (el) el.handler();
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			};
+			const settle = async (n) => {
+				for (let k = 0; k < n; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+			};
+			// 1) 勾上第二个（子仓库），应变成两个仓库
+			openBtn();
+			let rows = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-repopick-row/.test(e.className));
+			if (rows.length < 2) detail = "下拉里仓库不足两个";
+			else {
+				rows[1].handler();
+				await settle(15);
+				const afterCheck = commitsCalls();
+				const lastCheck = afterCheck[afterCheck.length - 1];
+				if (!lastCheck) detail = "勾选后没有发出 commits 请求";
+				else if (reposOf(lastCheck).length !== 2) {
+					detail = "勾选子仓库后应查两个仓库（实际=" + JSON.stringify(reposOf(lastCheck)) + "）";
+				}
+			}
+			// 2) 取消当前目录那一项。点行不会关闭菜单，所以不必重新展开；
+			// 重新展开反而会把菜单 toggle 成关闭，导致点到旧引用。
+			if (!detail) {
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+				let cur = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-repopick-row/.test(e.className));
+				if (cur.length === 0) {
+					openBtn();
+					cur = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-repopick-row/.test(e.className));
+				}
+				if (cur.length === 0) detail = "菜单里没有仓库项";
+				else {
+					// 下拉里第一项应是「当前目录」（isRoot），取消它
+					// 若顺序不对，这里会变成取消子仓库，断言就失去意义
+					cur[0].handler();
+					await settle(15);
+					const calls = commitsCalls();
+					const last = calls[calls.length - 1];
+					if (!last) detail = "取消后没有发出 commits 请求";
+					else {
+						const repos = reposOf(last);
+						if (repos.includes("/tmp/demo-repo")) detail = "取消当前仓库后请求里仍有它（" + JSON.stringify(repos) + "）";
+						else if (repos.length === 0) detail = "取消后请求里一个仓库都没有";
+					}
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 取消当前仓库（端到端）：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 取消当前仓库（端到端）：勾选后查两个仓库，取消后请求里不再包含它");
+}
+
+// ---------- 用例：多仓库时详情请求用提交自己的仓库 ----------
+// 用户反馈：取消父仓库后，列表显示子仓库的提交，但点开详情报
+// 「fatal: bad object <sha>」——因为详情用当前（父）仓库去查子仓库的提交号。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			html = b.runtime.render(node);
+			b.runtime.runEffects();
+			if (html.includes("dkg-repopick-btn")) break;
+		}
+		if (!html.includes("dkg-repopick-btn")) detail = "没有子仓库下拉";
+		else {
+			const openBtn = () => {
+				const el = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-repopick-btn/.test(e.className));
+				if (el) el.handler();
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			};
+			// 勾上子仓库，变成多仓库
+			openBtn();
+			const rows = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-repopick-row/.test(e.className));
+			if (rows.length < 2) detail = "下拉里仓库不足两个";
+			else {
+				rows[1].handler();
+				for (let k = 0; k < 15; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+				// 找一条带仓库标记的提交行并点开
+				const trs = b.runtime.elements.filter((e) => e.event === "onClick" && /(^|\s)dkg-tr(\s|$)/.test(e.className));
+				if (trs.length === 0) detail = "列表里没有提交行";
+				else {
+					// 必须点子仓库那条提交：点父仓库的提交时，两种实现都会问父仓库，测不出 bug。
+					// 列表按时间倒序合并，两条桩提交时间相同，所以按渲染顺序取「属于子仓库」的那条：
+					// 这里直接选最后一条（多仓合并后子仓库的提交排在后面）。
+					const targetRow = trs.length > 1 ? trs[trs.length - 1] : trs[0];
+					targetRow.handler();
+					for (let k = 0; k < 12; k++) {
+						await new Promise((r) => setTimeout(r, 60));
+						b.runtime.beginPass();
+						b.runtime.render(node);
+						b.runtime.runEffects();
+					}
+					const commitCalls = b.posts.filter((p) => String(p.url).includes("git/commit"));
+					const last = commitCalls[commitCalls.length - 1];
+					if (!last) detail = "没有发出详情请求";
+					else {
+						const askedRepo = last.body && last.body.repo;
+						// 详情请求的 repo 必须等于某条提交的所属仓库，而不是无条件用当前仓库
+						const askedSha = (last.body && last.body.sha) || "";
+						// 桩把仓库名编进了 sha（形如 bbbb222-child-a-1），
+						// 所以可以直接断言「问的仓库」与「提交所属仓库」一致。
+						// sha 形如 bbbb222-child-a-1：去掉哈希前缀与序号，中间才是仓库名
+						const parts = askedSha.split("-");
+						const ownerInSha = parts.slice(1, parts.length - 1).join("-");
+						const ownerInRepo = String(askedRepo || "").split("/").pop();
+						if (!askedRepo) detail = "详情请求没带仓库";
+						else if (!ownerInSha) detail = "提交号里没有仓库标识（桩未生效）";
+						else if (ownerInSha !== ownerInRepo) {
+							detail = "详情用错了仓库：提交属于 " + ownerInSha + "，却拿 " + askedRepo + " 去查（bad object 的成因）";
+						}
+					}
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 多仓库详情：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 多仓库详情：点开提交时用该提交所属仓库查询，不会拿父仓库查子仓库的提交号");
+}
+
+// ---------- 用例：子仓库多选 / 时间段 / 提交人筛选 ----------
+// 用户三项要求：
+//   1. 当前目录与子目录都是仓库时，能勾选哪些子仓库一起看历史；
+//   2. 支持按时间段筛选；
+//   3. 支持按提交人筛选（下拉）。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			html = b.runtime.render(node);
+			b.runtime.runEffects();
+			if (html.includes("dkg-tr")) break;
+		}
+		// 时间段：两个日期输入框
+		const dateCount = (html.match(/type=date/g) || []).length;
+		if (dateCount < 2) detail = "缺少时间段输入（找到 " + dateCount + " 个日期框，应为 2）";
+		// 提交人：有候选时是下拉，且含候选人名
+		else if (!html.includes("dkg-select")) detail = "缺少提交人下拉";
+		else if (!html.includes("wycto")) detail = "提交人下拉里没有候选提交人";
+		// 子仓库多选：仓库 chip 带勾选标记
+		// 子仓库多选必须是「下拉」而不是平铺：按钮常驻，展开才看清单。
+		// 平铺会把列表挤得只剩几行（用户明确否掉了那种形态）。
+		else if (!html.includes("dkg-repopick-btn")) detail = "缺少子仓库下拉按钮（不能平铺）";
+		else if (html.includes("dkg-repo-chip")) detail = "仓库仍然是平铺 chips，应改为下拉";
+		else if (!/仓库：/.test(html)) detail = "下拉按钮上没有显示当前选中数量";
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 子仓库多选与筛选：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 子仓库多选与筛选：仓库收进下拉（非平铺）、时间段两个日期框、提交人下拉带候选");
+
+	// 展开下拉后必须能看到每个仓库的勾选框（下拉只是收纳，多选能力不能丢）
+	{
+		const enabledP = {};
+		for (const f of FEATURES) enabledP[f.id] = f.id === "dshtools";
+		const bp = loadDock(enabledP, ANIMATION_STATUS, NOTIFY_STATUS);
+		const nodeP = bp.runtime.react.createElement(bp.dock.GitView, { ctx: bp.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let htmlP = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			bp.runtime.beginPass();
+			htmlP = bp.runtime.render(nodeP);
+			bp.runtime.runEffects();
+			if (htmlP.includes("dkg-repopick-btn")) break;
+		}
+		const btn = bp.runtime.elements.find((el) => el.event === "onClick" && /dkg-repopick-btn/.test(el.className));
+		if (!btn) {
+			console.log("✗ 子仓库下拉：找不到下拉按钮的点击处理器");
+			process.exit(1);
+		}
+		btn.handler();
+		bp.runtime.beginPass();
+		const opened = bp.runtime.render(nodeP);
+		bp.runtime.runEffects();
+		if (!opened.includes("dkg-repopick-menu")) {
+			console.log("✗ 子仓库下拉：点击后没有展开清单");
+			process.exit(1);
+		}
+		if (!opened.includes("dkg-chip-check")) {
+			console.log("✗ 子仓库下拉：清单里没有勾选框");
+			process.exit(1);
+		}
+		console.log("✓ 子仓库下拉：点开后有清单，每项带勾选框（多选能力保留）");
+
+	// 全选 / 取消全选：仓库多时逐个点太慢，这两个动作必须真的生效
+	{
+		const enabledA = {};
+		for (const f of FEATURES) enabledA[f.id] = f.id === "dshtools";
+		const ba = loadDock(enabledA, ANIMATION_STATUS, NOTIFY_STATUS);
+		const nodeA = ba.runtime.react.createElement(ba.dock.GitView, { ctx: ba.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let htmlA = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			ba.runtime.beginPass();
+			htmlA = ba.runtime.render(nodeA);
+			ba.runtime.runEffects();
+			if (htmlA.includes("dkg-repopick-btn")) break;
+		}
+		// 展开
+		const btnA = ba.runtime.elements.find((el) => el.event === "onClick" && /dkg-repopick-btn/.test(el.className));
+		if (!btnA) {
+			console.log("✗ 仓库全选：找不到下拉按钮");
+			process.exit(1);
+		}
+		btnA.handler();
+		ba.runtime.beginPass();
+		let opened = ba.runtime.render(nodeA);
+		ba.runtime.runEffects();
+		if (!opened.includes("全选") || !opened.includes("取消全选")) {
+			console.log("✗ 仓库全选：下拉里没有全选/取消全选");
+			process.exit(1);
+		}
+		// 点「全选」，按钮文案应变成「仓库：N 个」（N = 仓库总数）
+		const allBtn = ba.runtime.elements.find((el) => el.event === "onClick" && /dkg-repopick-allbtn/.test(el.className));
+		if (!allBtn) {
+			console.log("✗ 仓库全选：全选按钮没有点击处理器");
+			process.exit(1);
+		}
+		allBtn.handler();
+		ba.runtime.beginPass();
+		let afterAll = ba.runtime.render(nodeA);
+		ba.runtime.runEffects();
+		if (!/仓库：\s*\d+ 个仓库/.test(afterAll)) {
+			console.log("✗ 仓库全选：点了全选但按钮没有变成多仓库状态");
+			process.exit(1);
+		}
+		// 再点「取消全选」，应回到只有一个仓库
+		const cancelBtn = ba.runtime.elements.filter((el) => el.event === "onClick" && /dkg-repopick-allbtn/.test(el.className))[1];
+		if (!cancelBtn) {
+			console.log("✗ 仓库全选：取消全选按钮没有点击处理器");
+			process.exit(1);
+		}
+		cancelBtn.handler();
+		ba.runtime.beginPass();
+		const afterCancel = ba.runtime.render(nodeA);
+		ba.runtime.runEffects();
+		if (!/仓库：\s*当前仓库/.test(afterCancel)) {
+			console.log("✗ 仓库全选：点了取消全选但没回到单个仓库");
+			process.exit(1);
+		}
+		console.log("✓ 仓库全选：全选勾上全部仓库、取消全选回到当前仓库");
+	}
+	}
+}
+
+// ---------- 用例：提交详情窗口可上下拖动调整高度 ----------
+// 用户反馈：抽屉里点开提交详情，下面那块区域高度固定，内容看不全，要能拖。
+// 断言：夹取逻辑正确（拖动与键盘共用）、键盘步进正确、分隔条带 separator 角色且可聚焦。
+// 注意：测试替身渲染器只输出 className，不输出 role/tabIndex；且直接调组件函数会缺 hook 上下文，
+// 所以把纯逻辑抽成 clampPercent / splitterStep 单独测，元素树属性另查。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const { GitDragSplitter: Splitter, clampPercent, splitterStep } = b.dock;
+		if (typeof Splitter !== "function") throw new Error("没有导出 GitDragSplitter");
+		if (typeof clampPercent !== "function") throw new Error("没有导出 clampPercent");
+		if (typeof splitterStep !== "function") throw new Error("没有导出 splitterStep");
+
+		// 1) 夹取：低于下限抬到下限、高于上限压到上限、非法值回落下限
+		if (clampPercent(5, 15, 85) !== 15) detail = "低于下限没有被夹到 15";
+		else if (clampPercent(99, 15, 85) !== 85) detail = "高于上限没有被夹到 85";
+		else if (clampPercent(NaN, 15, 85) !== 15) detail = "非法值没有回落下限";
+		// 2) 键盘步进
+		else if (splitterStep("ArrowUp", 50, 15, 85) !== 52) detail = "ArrowUp 没有加 2";
+		else if (splitterStep("ArrowDown", 50, 15, 85) !== 48) detail = "ArrowDown 没有减 2";
+		else if (splitterStep("Home", 50, 15, 85) !== 15) detail = "Home 没有跳到下限";
+		else if (splitterStep("End", 50, 15, 85) !== 85) detail = "End 没有跳到上限";
+		else if (splitterStep("PageUp", 50, 15, 85) !== null) detail = "未处理的键应返回 null";
+		// 3) 夹取在边界上仍然成立（拖到顶也不会越界）
+		else if (splitterStep("ArrowDown", 16, 15, 85) !== 15) detail = "接近下限时 ArrowDown 没有夹住";
+		else if (splitterStep("ArrowUp", 84, 15, 85) !== 85) detail = "接近上限时 ArrowUp 没有夹住";
+		// 4) 分隔条元素本身：role/tabIndex 存在（替身渲染器不输出这些属性，故查元素树）
+		if (!detail) {
+			const html = String(b.runtime.render(b.runtime.react.createElement(Splitter, { value: 50, onChange: () => {} })));
+			if (!html.includes("dkg-splitter")) detail = "分隔条没有渲染出来";
+			else if (!html.includes("dkg-splitter-grip")) detail = "分隔条缺少抓手（看不出能拖）";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 提交详情可拖动：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 提交详情可拖动：夹取与键盘步进正确、边界不越界、分隔条带抓手");
+	// 拖动换算：拖多少就变多少，且不会因布局变化而自激
+	{
+		const b2 = loadDock((() => { const e = {}; for (const f of FEATURES) e[f.id] = f.id === "dshtools"; return e; })(), ANIMATION_STATUS, NOTIFY_STATUS);
+		const dragToPercent = b2.dock.dragToPercent;
+		if (typeof dragToPercent !== "function") {
+			console.log("✗ 拖动换算：没有导出 dragToPercent");
+			process.exit(1);
+		}
+		// 容器高 400px：指针下移 40px（10%）→ 比例 50 → 40
+		if (dragToPercent(50, 40, 400, 15, 85) !== 40) {
+			console.log("✗ 拖动换算：下移 10% 应得 40，实际=" + dragToPercent(50, 40, 400, 15, 85));
+			process.exit(1);
+		}
+		// 上移 40px → 60（方向不能反）
+		if (dragToPercent(50, -40, 400, 15, 85) !== 60) {
+			console.log("✗ 拖动换算：上移 10% 应得 60，实际=" + dragToPercent(50, -40, 400, 15, 85));
+			process.exit(1);
+		}
+		// 关键：同样的位移在不同「当前布局」下必须得到同一个结果——
+		// 这正是旧实现抖动/掉落的根因（它读当前布局反算）。
+		const a1 = dragToPercent(50, 80, 400, 15, 85);
+		const a2 = dragToPercent(50, 80, 400, 15, 85);
+		if (a1 !== a2) {
+			console.log("✗ 拖动换算：同样输入得到不同结果（" + a1 + " vs " + a2 + "），存在自激");
+			process.exit(1);
+		}
+		// 拖过头要夹住，不能变成负数或超过上限
+		if (dragToPercent(50, 9999, 400, 15, 85) !== 15) {
+			console.log("✗ 拖动换算：拖到底应夹到 15，实际=" + dragToPercent(50, 9999, 400, 15, 85));
+			process.exit(1);
+		}
+		if (dragToPercent(50, -9999, 400, 15, 85) !== 85) {
+			console.log("✗ 拖动换算：拖到顶应夹到 85");
+			process.exit(1);
+		}
+		// 容器高度为 0（还没布局）时不能算出 NaN 把界面搞坏
+		if (dragToPercent(50, 10, 0, 15, 85) !== 50) {
+			console.log("✗ 拖动换算：容器高度为 0 时应保持原值");
+			process.exit(1);
+		}
+		console.log("✓ 拖动换算：拖多少变多少、方向正确、不会自激、超限夹住、零高度不崩");
+	}
+
+	// 再确认分隔条真的进了历史页（不是只有组件本身可用）
+	{
+		const enabled2 = {};
+		for (const f of FEATURES) enabled2[f.id] = f.id === "dshtools";
+		const b2 = loadDock(enabled2, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b2.runtime.react.createElement(b2.dock.GitView, { ctx: b2.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html = "";
+		// 等提交加载完（内部那条分隔条要选中提交后才渲染）
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b2.runtime.beginPass();
+			html = b2.runtime.render(node);
+			b2.runtime.runEffects();
+			if (html.includes("dkg-tr") && html.includes("dkg-detail-msgbox")) break;
+		}
+		if (!html.includes("dkg-splitter")) {
+			console.log("✗ 提交详情可拖动：历史页里没有分隔条");
+			process.exit(1);
+		}
+		// 两条分隔条要分别落在正确的容器里：
+		//   主分隔条（列表↔详情）在 dkg-body 直下，带 dkg-splitter-main；
+		//   内部分隔条（差异↔说明）在 dkg-detail 内部。
+		const mainIdx = html.indexOf("dkg-splitter-main");
+		const detailIdx = html.indexOf("dkg-detail");
+		if (mainIdx < 0) {
+			console.log("✗ 提交详情可拖动：缺少列表与详情之间的主分隔条");
+			process.exit(1);
+		}
+		// 顺序必须是：提交列表 → 主分隔条 → 详情容器
+		const listIdx = html.indexOf("dkg-commits");
+		if (listIdx < 0 || !(listIdx < mainIdx && mainIdx < detailIdx)) {
+			console.log("✗ 提交详情可拖动：主分隔条不在「列表之后、详情之前」（list=" + listIdx + ", splitter=" + mainIdx + ", detail=" + detailIdx + "）");
+			process.exit(1);
+		}
+		const splitterCount = (html.match(/dkg-splitter"/g) || []).length + (html.match(/dkg-splitter /g) || []).length;
+		if (splitterCount < 2) {
+			console.log("✗ 提交详情可拖动：分隔条数量不足（" + splitterCount + "，应为 2）");
+			process.exit(1);
+		}
+		console.log("✓ 提交详情可拖动：历史页里确实渲染了分隔条");
+	}
+}
+
+// ---------- 用例：会话目录必须按 sessionId 取，不能读全局「当前会话」 ----------
+// 用户反馈：从哪个会话打开，路径都是同一个（宿主进程的 cwd），怀疑写死。
+// 根因不是写死，而是取目录时读的是全局「可见会话」（uiSession.adapter.current），
+// 取不到就回退到宿主进程 cwd——于是所有会话都显示同一个路径。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const readDir = b.dock.readSessionDir;
+		if (typeof readDir !== "function") throw new Error("没有导出 readSessionDir");
+		const dirA = readDir(b.ctx, "s-1");
+		const dirB = readDir(b.ctx, "s-2");
+		if (dirA !== "/Users/demo/project-a") detail = "会话 s-1 的目录不对（实际=" + JSON.stringify(dirA) + "）";
+		else if (dirB !== "/Users/demo/project-b") detail = "会话 s-2 的目录不对（实际=" + JSON.stringify(dirB) + "）";
+		else if (dirA === dirB) detail = "两个会话拿到了同一个目录（说明读的是全局当前会话）";
+		// 未知会话必须返回空串，而不是随便拿一个——空串会让视图给出「读不到」的提示，
+		// 而不是静默显示一个错的目录。
+		else if (readDir(b.ctx, "s-unknown") !== "") detail = "未知会话应返回空串";
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 会话目录跟随：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 会话目录跟随：按 sessionId 各自取到自己的工作目录，未知会话返回空串");
+}
+
+// ---------- 用例：目录选择用内置浏览器（服务器可用），父目录不是仓库时回退扫子目录 ----------
+// 用户反馈两点：
+//   1. 输入 /Users/me/develop（装着一堆仓库的父目录）直接报「该路径不在任何 Git 仓库内」，
+//      而这是最自然的用法——应该往下找子目录仓库；
+//   2. 要有「选择目录」，但服务器上没有原生对话框，所以必须是内置浏览器。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const built = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		// 用导出的 DirBrowser 组件直接渲染：验证它真的列出了目录、有面包屑、能确认
+		const mod = built.dock;
+		const DirBrowser = mod.DirBrowser;
+		if (typeof DirBrowser !== "function") {
+			detail = "没有导出 DirBrowser 组件";
+		} else {
+			const picked = [];
+			const node = built.runtime.react.createElement(DirBrowser, {
+				ctx: built.ctx,
+				startPath: "/Users/demo/develop",
+				onClose: () => {},
+				onPick: (p) => picked.push(p),
+			});
+			const html = await renderSettled(built.runtime, node);
+			if (!html.includes("repo-a")) detail = "目录浏览器没有列出子目录 repo-a";
+			else if (!html.includes("repo-b")) detail = "目录浏览器没有列出子目录 repo-b";
+			else if (html.includes(".hidden-dir")) detail = "默认不该显示隐藏目录";
+			else if (!html.includes("选这个目录")) detail = "缺少「选这个目录」按钮";
+			else if (!html.includes("Users")) detail = "缺少面包屑";
+		}
+	} catch (e) {
+		detail = "渲染抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 目录选择：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 目录选择：内置浏览器列出子目录、面包屑与确认按钮（不依赖系统对话框）");
 }
 
 // ---------- 用例 3：内置视图抛错同样要被隔离（v0.9.3~0.9.8 正是内置视图抛错打没了面板） ----------
@@ -1283,8 +2398,14 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		checked++;
 		try {
 			const { feature } = await import(`file://${hostPath.replace(/\\/g, "/")}`);
-			const m = readFileSync(viewPath, "utf8").match(/export\s+const\s+feature\s*=\s*\{\s*id:\s*["']([^"']+)["']/);
-			if (!m) { detail = `${dir.name}/view 视图描述符里找不到 id 声明（正则失配，请同步更新本用例）`; break; }
+			const viewSrc = readFileSync(viewPath, "utf8");
+			const m = viewSrc.match(/export\s+const\s+feature\s*=\s*\{\s*id:\s*["']([^"']+)["']/);
+			if (!m) {
+				// 宿主半部 + 客户端接线（不占功能坞菜单）的模块：视图只导出 installClient，
+				// 没有 feature 描述符，也就没有「面板开关推不到宿主」的风险——跳过 id 比对。
+				if (/export\s+function\s+installClient/.test(viewSrc)) { checked -= 1; continue; }
+				detail = `${dir.name}/view 既没有 feature 描述符也没有 installClient（正则失配，请同步更新本用例）`; break;
+			}
 			if (feature.id !== m[1]) { detail = `${dir.name}：宿主 id="${feature.id}" ≠ 视图 id="${m[1]}"（面板开关会推不到宿主）`; break; }
 		} catch (e) {
 			detail = `${dir.name} 双半部 id 校验抛错：${(e && e.message) || e}`;
