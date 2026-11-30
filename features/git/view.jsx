@@ -1801,8 +1801,19 @@ export function installClient(ctx) {
 	if (!ctx || typeof ctx !== "object") return;
 	// 页签正文拿不到 ctx，装配时存一份给 GitTabBody 用
 	dockCtx = ctx;
-	// 先把 DSH功能 的配置拉一次：开关值决定入口出不出现
-	try { ensureDshtoolsLoaded(); } catch { /* 旧宿主/桩：按关闭处理 */ }
+	// 先把 DSH功能 的配置拉一次：开关值决定入口出不出现。
+	// 这是**异步**的：同步读到的还是空 store，直接判断会把开关当成关着，
+	// 页签永远不注册。所以加载落定后要统一重跑一次 sync。
+	/** 各挂载点的 sync 函数，加载完成后统一重跑。 */
+	const syncers = [];
+	function syncAll() {
+		for (const fn of syncers) { try { fn(); } catch { /* 单个失败不影响其它 */ } }
+	}
+	try {
+		const pending = ensureDshtoolsLoaded();
+		if (pending && typeof pending.then === "function") pending.then(syncAll, syncAll);
+		else syncAll();
+	} catch { /* 旧宿主/桩：按关闭处理 */ }
 
 	// ---- 1. 抽屉页签：类型 + 正文 + 标题 ----
 	onServices(ctx, ["sidebarRightTabs", "slots"], (scope) => {
@@ -1810,7 +1821,13 @@ export function installClient(ctx) {
 		const slots = serviceOf(scope, "slots");
 		if (!tabs || typeof tabs.register !== "function") return;
 		if (!slots || typeof slots.inject !== "function" || typeof slots.register !== "function") return;
-		const register = () => {
+		/**
+		 * 注册抽屉页签与引导卡片。
+		 *
+		 * 开关关着时必须**什么都不注册**：用户明确要求「没勾选就啥都不显示」，
+		 * 引导卡片是总入口，之前这里无条件注册，导致刚装好、还没勾选就能在入口列表里看到它。
+		 */
+		const mount = () => {
 			const disposers = [];
 			disposers.push(tabs.register({
 				id: GIT_TAB_ID,
@@ -1841,8 +1858,39 @@ export function installClient(ctx) {
 				}
 			};
 		};
-		if (typeof scope.effect === "function") scope.effect(register, "dsh-dock: Git 抽屉页签");
-		else register();
+		/**
+		 * 按当前开关状态挂载或卸载。
+		 *
+		 * 关掉时不仅要注销注册，还要把已经打开的页签关掉——否则用户取消勾选后，
+		 * 抽屉里那个页签还在，只是点进去报错。
+		 */
+		let unmount = null;
+		const sync = () => {
+			const want = gitPanelEnabled();
+			if (want && !unmount) {
+				unmount = mount();
+			} else if (!want && unmount) {
+				try { unmount(); } catch { /* 已卸载 */ }
+				unmount = null;
+			}
+		};
+		syncers.push(sync);
+		const start = () => {
+			sync();
+			// 开关变化时重新对齐：勾上就出现，取消就消失
+			return subscribeDshtools(sync);
+		};
+		if (typeof scope.effect === "function") {
+			scope.effect(() => {
+				const stop = start();
+				return () => {
+					try { stop(); } catch { /* 已卸载 */ }
+					if (unmount) { try { unmount(); } catch { /* 已卸载 */ } unmount = null; }
+				};
+			}, "dsh-dock: Git 抽屉页签");
+		} else {
+			start();
+		}
 	});
 
 	// ---- 2. 右键菜单图标：菜单项的 icon.key 只是索引，必须注册到 contextMenu.icon 插槽才有图标 ----

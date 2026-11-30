@@ -50,7 +50,8 @@ export const DSH_TOOL_GROUPS = [
         key: 'gitPanel',
         name: 'Git仓库操作',
         description: '打开后：右侧抽屉里多一个「Git仓库操作」页签（默认当前会话目录的仓库，可看提交历史与工作区、提交与推送）；「工作区文件」的目录与文件右键多一条「查看 Git 历史」。不需要系统目录选择弹窗，服务器部署同样可用。',
-        default: false,
+        // 用户要求：装好即可用，默认勾选；不想要的人可以主动取消。
+        default: true,
       },
     ],
   },

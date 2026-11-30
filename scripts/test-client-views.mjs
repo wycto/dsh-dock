@@ -247,7 +247,7 @@ function gitStub(url, body) {
 	return {};
 }
 
-function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus) {
+function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus, dshtoolsGroups) {
 	return (url, init) => {
 		// 只拦截功能开关的同步 POST 与【语音朗读】的配置 POST（防抖断言要数它）；
 		// 其余功能自己的 RPC 也是 POST，不能一起吃掉
@@ -439,6 +439,19 @@ let loaded = null;
 
 function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateStatus, opts, ttsStatus) {
 	const runtime = createRuntime();
+	// DSH功能 的分组清单（可变）：用例里切换 gitPanel 的 value，验证入口随之出现/消失。
+	// 默认 true，与产品一致（装好即可用，可主动取消）。
+	// 必须定义在 services 之前——services 直接引用了它。
+	const dshtoolsGroups = (opts && opts.dshtoolsGroups) || [
+		{ id: "fileContextMenu", name: "文件右键", description: "", items: [
+			{ key: "streamingDownload", name: "大文件下载（流式）", description: "", value: true },
+		] },
+		{ id: "interface", name: "界面增强", description: "", items: [
+			// 与产品默认一致：装好即可用（用户要求默认勾选，可主动取消）
+			{ key: "gitPanel", name: "Git 管理面板", description: "", value: true },
+		] },
+	];
+
 	const posts = [];
 	const store = Object.assign({}, opts && opts.store ? opts.store : null);
 	if (!("dsh-dock/features/v1" in store)) store["dsh-dock/features/v1"] = JSON.stringify(enabled);
@@ -467,7 +480,7 @@ function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateSta
 		setTimeout, clearTimeout, setInterval, clearInterval, setImmediate,
 		// opts.fetch：替换默认桩，用于「宿主某路由未注册（405/404）」这类行为用例——
 		// 需要断言「收到 405 之后不再发请求」，只查字符串钉不住这个语义。
-		fetch: (opts && opts.fetch) || makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus),
+		fetch: (opts && opts.fetch) || makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus, dshtoolsGroups),
 		// 视图的 fetch 用 AbortSignal.timeout 设超时；沙箱补一个最小替身（stub 忽略 signal）
 		AbortSignal: { timeout: () => ({}) },
 		localStorage: {
@@ -574,16 +587,7 @@ function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateSta
 		openTab: (kind, options) => { openedTabs.push({ kind, options }); },
 		openTabIn: (sessionId, kind, options) => { openedTabs.push({ sessionId, kind, options }); },
 	};
-	// DSH功能 的分组清单（可变）：用例里把 gitPanel 打开，验证入口随之出现。
-	// 必须定义在 services 之前——services 直接引用了它。
-	const dshtoolsGroups = (opts && opts.dshtoolsGroups) || [
-		{ id: "fileContextMenu", name: "文件右键", description: "", items: [
-			{ key: "streamingDownload", name: "大文件下载（流式）", description: "", value: true },
-		] },
-		{ id: "interface", name: "界面增强", description: "", items: [
-			{ key: "gitPanel", name: "Git 管理面板", description: "", value: false },
-		] },
-	];
+
 	const services = {
 		slots,
 		sidebarRightTabs: { register: (def) => { sidebarTabs.push(def); return () => {}; } },
@@ -1050,6 +1054,9 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 
 	// 2) 抽屉页签与右键入口都注册了
 	{
+		// 入口注册依赖「DSH功能 配置已加载」这个异步结果：
+		// 开关关着就不注册，所以要先等它落定再断言。
+		await new Promise((r) => setTimeout(r, 120));
 		const tabKinds = built.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
 		if (!tabKinds.includes("dsh-dock-git")) {
 			console.log("✗ Git 抽屉页签：没有向 sidebarRightTabs 注册 dsh-dock-git 类型（实际=" + JSON.stringify(tabKinds) + "）");
@@ -1082,7 +1089,9 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 			console.log("✗ Git 右键入口：directory/file 两个 target 没有都注册（实际=" + JSON.stringify(built.contextMenus.map((m) => m && m.target)) + "）");
 			process.exit(1);
 		}
-		// 开关关闭（默认）：resolve 必须返回空数组
+		// 开关关闭：resolve 必须返回空数组。
+		// 注意产品默认已改为「勾选」（用户要求装好即可用），所以这里要显式关掉再断言。
+		built.dshtoolsGroups.find((g) => g.id === "interface").items.find((i) => i.key === "gitPanel").value = false;
 		const off = await dirMenu.resolve({ sessionId: "s-1", path: "/tmp/demo-repo" }, new AbortController().signal);
 		if (!Array.isArray(off) || off.length !== 0) {
 			console.log("✗ Git 右键入口：开关关闭时 resolve 仍返回了条目（" + JSON.stringify(off) + "）");
@@ -1424,6 +1433,62 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	}
 	console.log("✓ 取消当前仓库：两个仓库时取消当前仓库会真的移除它，且不允许清空");
 
+}
+
+// ---------- 用例：没勾选就什么都不显示（总入口也受开关控制） ----------
+// 用户反馈：另一台机器 npm 装完、还没勾选，入口列表里就有「Git仓库操作」。
+// 根因：抽屉页签与引导卡片是**无条件注册**的，开关只管了右键菜单。
+// 这里断言：开关关着时，页签类型与引导卡片都不出现；勾上才出现。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+
+		// 关着：注册表里不该有 dsh-dock-git
+		const offGroups = [
+			{ id: "fileContextMenu", name: "文件右键", description: "", items: [
+				{ key: "streamingDownload", name: "大文件下载（流式）", description: "", value: true },
+			] },
+			{ id: "interface", name: "界面增强", description: "", items: [
+				{ key: "gitPanel", name: "Git仓库操作", description: "", value: false },
+			] },
+		];
+		const off = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { dshtoolsGroups: offGroups });
+		await new Promise((r) => setTimeout(r, 150));
+		const offKinds = off.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
+		if (offKinds.includes("dsh-dock-git")) {
+			detail = "开关关着却注册了抽屉页签（引导卡片会跟着出现在入口列表里）";
+		} else {
+			// 右键也不该出现
+			const dirMenu = off.contextMenus.find((m) => m && m.target === "directory");
+			if (dirMenu) {
+				const items = await dirMenu.resolve({ sessionId: "s-1", path: "/tmp/demo-repo" }, new AbortController().signal);
+				if (Array.isArray(items) && items.length > 0) detail = "开关关着，右键仍出现「查看 Git 历史」";
+			}
+		}
+		// 勾上：必须出现
+		if (!detail) {
+			const onGroups = JSON.parse(JSON.stringify(offGroups));
+			onGroups.find((g) => g.id === "interface").items.find((i) => i.key === "gitPanel").value = true;
+			const on = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { dshtoolsGroups: onGroups });
+			await new Promise((r) => setTimeout(r, 150));
+			const onKinds = on.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
+			if (!onKinds.includes("dsh-dock-git")) detail = "勾上之后仍没有注册抽屉页签";
+			else {
+				const def = on.sidebarTabs.find((d) => d && d.kind === "dsh-dock-git");
+				const guide = Array.isArray(def.guide) ? def.guide : [];
+				if (guide.length === 0) detail = "勾上之后引导卡片没有跟着注册";
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 总入口受开关控制：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 总入口受开关控制：关着时页签与引导卡片都不注册，勾上才出现");
 }
 
 // ---------- 用例：取消当前仓库后，发出去的查询里不再有它 ----------

@@ -193,6 +193,19 @@ export const DockConfig = z.object({
       /** 大文件下载（流式）：文件超过 32 MiB 时右键多出「下载（大文件）」。 */
       streamingDownload: z.boolean().default(true),
     }).default({}),
+    /**
+     * 界面增强：给 DSH 自带界面补的入口。
+     *
+     * 这里必须与 features/dshtools/host.js 的 DSH_TOOL_GROUPS 逐项对齐——
+     * 写入时是整段回写（next 会带上所有分组），schema 里没声明的分组会让
+     * settings.describe 算不出该条目的表单，取消勾选时报
+     * 「Plugin entry "dsh-dock" is no longer configurable」。
+     */
+    interface: z.object({
+      /** Git 仓库操作：右侧抽屉页签 + 工作区文件右键「查看 Git 历史」。 */
+      // 默认开启：装好即可用；不想要的人在功能坞里取消勾选。
+      gitPanel: z.boolean().default(true),
+    }).default({}),
   }).default({}).volatile(),
 })
 

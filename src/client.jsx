@@ -33,7 +33,7 @@ import { feature as fDshTools, installClient as installDshTools } from "../featu
 import { installClient as installGit, css as GIT_CSS, DirBrowser as GitDirBrowser, GitView as GitPanelView } from "../features/git/view.jsx";
 
 const name = "dsh-dock";
-const DOCK_VERSION = "0.25.0";
+const DOCK_VERSION = "0.25.1";
 
 // ---- 内置功能注册表：新功能 = features/<id>/ 加模块 + 这里 import 一行 ----
 const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fRunState, fTts, fGames, fMobileRelay, fDshTools];
@@ -311,7 +311,7 @@ function scheduleInitialCss() {
 	if (typeof document === "undefined" || initialCssSchedule || (dockCssTag && dockCssTag.isConnected && dockCssTag.dataset.plugin === "dsh-dock")) return;
 	const run = () => {
 		initialCssSchedule = null;
-		ensureCss();
+	ensureCss();
 	};
 	if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
 		initialCssSchedule = { type: "idle", id: window.requestIdleCallback(run, { timeout: 350 }) };
@@ -798,6 +798,8 @@ export const inject = ["timer"];
 export { dockBridge };
 // 测试探针：目录浏览器单独导出，便于用例直接渲染校验（不参与运行逻辑）
 export { GitDirBrowser as DirBrowser };
+// 测试探针：Git 面板开关（验证「没勾选就不注册入口」）
+export { gitPanelEnabled } from "../features/git/view.jsx";
 export { GitPanelView as GitView };
 // 测试探针：会话目录读取函数（验证按 sessionId 取值，而非全局当前会话）
 export { currentSessionDir as readSessionDir } from "../features/git/rpc.js";

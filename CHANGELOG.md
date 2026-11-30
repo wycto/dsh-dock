@@ -2,6 +2,32 @@
 
 本文件记录 dsh-dock 各版本的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## v0.25.1 — 2026-11-30
+
+### 修复
+
+- **修复「没勾选入口就出现」：总入口现在也受开关控制，且默认勾选**（用户 2026-11-30 反馈）：
+  - 现象：另一台机器 npm 装完、还没勾选「Git仓库操作」，入口列表（`Ctrl+K` 那种）里就已经有它了。
+  - 根因：抽屉页签与引导卡片是**无条件注册**的，开关只拦了右键菜单。引导卡片才是总入口，所以它一直出现。
+  - 改为：开关关着时**什么都不注册**；勾上才注册页签 + 引导卡片；取消勾选时连已注册的一并卸载。
+  - **默认值改为勾选**（用户要求「安装后可以默认打开，默认勾选，可以主动取消」）：schema 默认、分组清单默认同步改为 `true`。
+  - 顺带修一个真实时序缺陷：`ensureLoaded()` 是异步的，同步读到的还是空 store，直接判断会把开关当成关着，
+    页签永远不注册。改为加载落定后统一重跑一次 sync。
+  - 测试：新增「关着时页签与引导卡片都不注册、勾上才出现」；已确认改回无条件注册会变红。
+    另外修了测试桩的一个缺陷——`dshtoolsGroups` 定义在 `makeFetch` 调用之后（TDZ），导致该路由永远返回空 groups，
+    以前因为注册是无条件的，这个缺陷被完全盖住。
+
+
+- **修复取消勾选「Git仓库操作」报 `Plugin entry "dsh-dock" is no longer configurable`**（用户 2026-11-30 反馈）：
+  - 根因：`DockConfig` 的 `dshtools` 段只声明了 `fileContextMenu`，而代码里的 `DSH_TOOL_GROUPS` 已有
+    `fileContextMenu` + `interface` 两个分组。写入是**整段回写**（`next` 带上所有分组），schema 里缺
+    `interface` 后 `settings.describe()` 算不出该条目的表单，于是**任何一次取消勾选都会失败**。
+  - 这是加「界面增强 / Git仓库操作」时漏同步 schema 造成的（只改了 `DSH_TOOL_GROUPS`，没改 `DockConfig`）。
+  - 补上 `interface.gitPanel` 段，并在注释里写明「必须与 `DSH_TOOL_GROUPS` 逐项对齐」及不对齐的后果。
+  - 测试：新增断言「schema 的分组与键必须与 `DSH_TOOL_GROUPS` 双向一致」；已验证删掉 `interface` 会变红、
+    恢复后变绿，报错能准确指出缺哪一组。
+
+
 ## v0.25.0 — 2026-11-29
 
 ### 新增

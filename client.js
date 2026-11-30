@@ -2132,6 +2132,7 @@ __export(client_exports, {
   dockBridge: () => dockBridge,
   dragToPercent: () => dragToPercent,
   fmtDateTime: () => fmtDateTime,
+  gitPanelEnabled: () => gitPanelEnabled,
   inject: () => inject,
   readSessionDir: () => currentSessionDir,
   splitterStep: () => splitterStep,
@@ -17348,8 +17349,19 @@ function openGit(ctx, target) {
 function installClient2(ctx) {
   if (!ctx || typeof ctx !== "object") return;
   dockCtx = ctx;
+  const syncers = [];
+  function syncAll() {
+    for (const fn of syncers) {
+      try {
+        fn();
+      } catch {
+      }
+    }
+  }
   try {
-    ensureLoaded();
+    const pending = ensureLoaded();
+    if (pending && typeof pending.then === "function") pending.then(syncAll, syncAll);
+    else syncAll();
   } catch {
   }
   onServices2(ctx, ["sidebarRightTabs", "slots"], (scope) => {
@@ -17357,7 +17369,7 @@ function installClient2(ctx) {
     const slots = serviceOf2(scope, "slots");
     if (!tabs || typeof tabs.register !== "function") return;
     if (!slots || typeof slots.inject !== "function" || typeof slots.register !== "function") return;
-    const register = () => {
+    const mount = () => {
       const disposers = [];
       disposers.push(tabs.register({
         id: GIT_TAB_ID,
@@ -17391,8 +17403,44 @@ function installClient2(ctx) {
         }
       };
     };
-    if (typeof scope.effect === "function") scope.effect(register, "dsh-dock: Git \u62BD\u5C49\u9875\u7B7E");
-    else register();
+    let unmount = null;
+    const sync = () => {
+      const want = gitPanelEnabled();
+      if (want && !unmount) {
+        unmount = mount();
+      } else if (!want && unmount) {
+        try {
+          unmount();
+        } catch {
+        }
+        unmount = null;
+      }
+    };
+    syncers.push(sync);
+    const start = () => {
+      sync();
+      return subscribe(sync);
+    };
+    if (typeof scope.effect === "function") {
+      scope.effect(() => {
+        const stop = start();
+        return () => {
+          try {
+            stop();
+          } catch {
+          }
+          if (unmount) {
+            try {
+              unmount();
+            } catch {
+            }
+            unmount = null;
+          }
+        };
+      }, "dsh-dock: Git \u62BD\u5C49\u9875\u7B7E");
+    } else {
+      start();
+    }
   });
   onServices2(ctx, ["slots"], (scope) => {
     const slots = serviceOf2(scope, "slots");
@@ -17480,7 +17528,7 @@ function GitHistoryIcon() {
 }
 
 // src/client.jsx
-var DOCK_VERSION = "0.25.0";
+var DOCK_VERSION = "0.25.1";
 var BUILTIN_FEATURES = [feature, feature2, feature3, feature11, feature4, feature5, feature6, feature7, feature8, feature9, feature10, feature12];
 var PLANNED_FEATURES = [];
 var PLANNED_NOTES = {};

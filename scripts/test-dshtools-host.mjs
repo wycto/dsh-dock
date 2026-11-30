@@ -9,8 +9,8 @@
 //   4. 生命周期：setup 返回的 disposer 必须把两条路由都摘掉。
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { feature, LARGE_FILE_BYTES, readDshtoolsValues } from '../features/dshtools/host.js'
-import { seedDockConfig } from '../src/host-core.js'
+import { feature, LARGE_FILE_BYTES, readDshtoolsValues, DSH_TOOL_GROUPS } from '../features/dshtools/host.js'
+import { seedDockConfig, DockConfig } from '../src/host-core.js'
 
 // ---------- 桩：最小 ctx + req/res（与 test-balance-host.mjs 同款） ----------
 function makeRes() {
@@ -226,6 +226,38 @@ async function main() {
 		assert.equal(res.headers['content-length'], undefined)
 		assert.ok(Buffer.concat(res.chunks).equals(content), '无 Content-Length 时也要发完整文件')
 		dispose()
+	}
+
+	// ---------- schema 必须与 DSH_TOOL_GROUPS 逐项对齐 ----------
+	// 用户反馈：取消勾选「Git仓库操作」报 Plugin entry "dsh-dock" is no longer configurable。
+	// 根因：写入是整段回写（next 会带上所有分组），schema 漏声明某个分组后，
+	// settings.describe 算不出该条目的表单，任何一次取消勾选都会失败。
+	// 这条断言把「两边必须对齐」钉死，避免下次加能力只改一边。
+	{
+		// schemastery 的 object 用 .dict 存字段；用它逐层取分组与键。
+		const dshtoolsNode = DockConfig.dict.dshtools
+		assert.ok(dshtoolsNode, "DockConfig 里没有 dshtools 段")
+		const groupShapes = dshtoolsNode.dict || {}
+		const schemaGroups = Object.keys(groupShapes)
+		const codeGroups = DSH_TOOL_GROUPS.map((g) => g.id)
+		for (const g of codeGroups) {
+			assert.ok(schemaGroups.includes(g), "schema 缺少分组 " + g + "（取消勾选该组会报 no longer configurable）")
+		}
+		for (const g of schemaGroups) {
+			assert.ok(codeGroups.includes(g), "schema 里有代码中不存在的分组 " + g)
+		}
+		// 每个分组的每个键也要对齐：整段回写会带上全部键
+		for (const group of DSH_TOOL_GROUPS) {
+			const shape = (groupShapes[group.id] && groupShapes[group.id].dict) || {}
+			const schemaKeys = Object.keys(shape)
+			const codeKeys = group.items.map((it) => it.key)
+			for (const k of codeKeys) {
+				assert.ok(schemaKeys.includes(k), "schema 缺少 " + group.id + "." + k)
+			}
+			for (const k of schemaKeys) {
+				assert.ok(codeKeys.includes(k), "schema 里有代码中不存在的键 " + group.id + "." + k)
+			}
+		}
 	}
 
 	console.log('dshtools host: ok')
