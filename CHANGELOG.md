@@ -188,8 +188,8 @@
 ### 修复
 
 - **推送报 `Host key verification failed`，诊断却显示「连通」**（用户 2026-12-01 反馈截图）：
-  - 根因：Windows 上系统自带 ssh 认用户目录（`C:\Users\…\.ssh`），git 自带的 ssh 认 `HOME`；
-    宿主进程的 `HOME` 被重定向到 `E:\wwwroot`，那里的 `.ssh` 只有 `known_hosts`、没有私钥。
+  - 根因：Windows 上系统自带 ssh 认用户目录，git 自带的 ssh 认 `HOME`；
+    宿主进程的 `HOME` 被重定向到项目部署目录，那里的 `.ssh` 只有 `known_hosts`、没有私钥。
     旧逻辑只判断「`.ssh` 存在」就选中了它，git 读写它自然报主机指纹未信任；
     诊断却调用 PATH 里的系统 ssh，看到的是用户目录，所以显示「连通」——典型的假阳性。
   - `resolveSshHome` 改为打分选择：有私钥 +2、有 `known_hosts` +1、有 ssh `config` +1；
