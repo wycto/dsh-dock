@@ -6,10 +6,22 @@
 
 /** 调一条 git 路由；失败时抛带宿主错误说明的 Error。 */
 export async function rpc(method, body) {
+	// 序列化放在前面单独做：请求体里混进 DOM 事件这类对象时，
+	// JSON.stringify 会抛「Converting circular structure to JSON」，
+	// 那个堆栈对使用者毫无意义（只看到一堆 _reactFiber 字段）。
+	// 这里换成一句能直接指向病因的提示。
+	let payload;
+	if (body !== undefined) {
+		try {
+			payload = JSON.stringify(body);
+		} catch {
+			throw new Error("请求体无法序列化：" + method + " 的参数里混进了 DOM 事件或循环引用对象（检查事件处理函数是否把 event 直接传了进来）");
+		}
+	}
 	const res = await fetch("dsh-dock/git/" + method, {
 		method: body === undefined ? "GET" : "POST",
 		headers: body === undefined ? undefined : { "content-type": "application/json" },
-		body: body === undefined ? undefined : JSON.stringify(body),
+		body: payload,
 	});
 	const data = await res.json().catch(() => ({}));
 	if (res.ok && data && data.ok === true) return data.data;

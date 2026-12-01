@@ -144,12 +144,17 @@ function createRuntime() {
 		if (typeof type === "string") {
 			const cls = String(props.className || "");
 			const typeAttr = typeof props.type === "string" ? props.type : "";
-			for (const ev of ["onClick", "onMouseEnter", "onMouseLeave", "onChange"]) {
-				if (typeof props[ev] === "function") elements.push({ tag: type, className: cls, typeAttr, event: ev, handler: props[ev] });
+			// onDoubleClick 也要记：双击对比是入口之一，不记录就没法断言
+			for (const ev of ["onClick", "onMouseEnter", "onMouseLeave", "onChange", "onDoubleClick"]) {
+				if (typeof props[ev] === "function") elements.push({ tag: type, className: cls, typeAttr, title: String(props.title || ""), event: ev, handler: props[ev] });
 			}
 			// 带上 type 属性：日期/复选框这类控件只能靠它区分，之前一律不输出，
 			// 导致「有没有时间段输入」这类断言根本没法写。
-			out.push("<" + type + (cls ? ' class="' + cls + '"' : "") + (typeAttr ? " type=" + typeAttr : "") + ">");
+			// 带 style 一起输出：布局断言（如「列表被 display:none 藏掉」）只查类名是抓不到的
+				const styleAttr = props.style && typeof props.style === "object"
+					? Object.entries(props.style).map(([k, v]) => k + ": " + v).join("; ")
+					: "";
+				out.push("<" + type + (cls ? ' class="' + cls + '"' : "") + (typeAttr ? " type=" + typeAttr : "") + (styleAttr ? ' style="' + styleAttr + '"' : "") + ">");
 		}
 		render(props.children, out, key);
 	}
@@ -224,7 +229,22 @@ function gitStub(url, body) {
 		tags: [{ name: "v1.0.0", full: "refs/tags/v1.0.0", sha: "bbbb222", date: new Date().toISOString(), subject: "修复：提交详情差异行" }],
 		remotes: ["origin"], upstream: "origin/main", ahead: 1, behind: 0,
 	};
-	if (url.includes("dsh-dock/git/status")) return GIT_STUB_STATUS;
+	if (url.includes("dsh-dock/git/status")) {
+		// 多仓：每个仓库给一份可区分的状态，便于断言「按仓库分组」
+		const list = Array.isArray(body && body.repos) ? body.repos : null;
+		if (list) {
+			return { results: list.map((p, i) => ({
+				repo: p,
+				ok: true,
+				status: Object.assign({}, GIT_STUB_STATUS, {
+					entries: GIT_STUB_STATUS.entries.map((e) => Object.assign({}, e, {
+						path: String(p).split("/").pop() + "-" + e.path,
+					})),
+				}),
+			})) };
+		}
+		return GIT_STUB_STATUS;
+	}
 	if (url.includes("dsh-dock/git/authors")) {
 		return { authors: [
 			{ name: "wycto", count: 12 },
@@ -1491,6 +1511,1077 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	console.log("✓ 总入口受开关控制：关着时页签与引导卡片都不注册，勾上才出现");
 }
 
+// ---------- 用例：并排对比的行对齐 ----------
+// 用户要求「双击文件支持改动前后对比」，做成 IDE 那种左右两栏。
+// 关键不在渲染，而在**行怎么配对**：配错了左右就错位，比单栏更难读。
+// 这里直接测纯函数 pairHunkLines，不绕 UI。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const pair = b.dock.pairHunkLines;
+		if (typeof pair !== "function") throw new Error("没有导出 pairHunkLines");
+
+		// 1) 一段替换：3 删 3 增 → 3 个 change，左右各占一行
+		const rows1 = pair([
+			{ kind: "-", text: "old1" }, { kind: "-", text: "old2" }, { kind: "-", text: "old3" },
+			{ kind: "+", text: "new1" }, { kind: "+", text: "new2" }, { kind: "+", text: "new3" },
+		], 10, 20);
+		if (rows1.length !== 3) detail = "3 删 3 增应配成 3 行（实际 " + rows1.length + "）";
+		else if (rows1.some((r) => r.kind !== "change")) detail = "3 删 3 增应全是 change 行";
+		else if (rows1[0].old.no !== 10 || rows1[0].new.no !== 20) detail = "行号起点不对";
+
+		// 2) 删多增少：多出来的删除单独占左侧，右侧留空
+		if (!detail) {
+			const rows2 = pair([
+				{ kind: "-", text: "a" }, { kind: "-", text: "b" }, { kind: "-", text: "c" },
+				{ kind: "+", text: "x" },
+			], 1, 1);
+			if (rows2.length !== 3) detail = "3 删 1 增应 3 行（实际 " + rows2.length + "）";
+			else if (rows2[0].kind !== "change") detail = "第一行应是 change";
+			else if (rows2[1].new !== null || rows2[1].old === null) detail = "第二行应是「只有旧」";
+			else if (rows2[1].kind !== "del") detail = "第二行 kind 应是 del";
+		}
+
+		// 3) 增多删少：多出来的新增单独占右侧
+		if (!detail) {
+			const rows3 = pair([
+				{ kind: "-", text: "a" },
+				{ kind: "+", text: "x" }, { kind: "+", text: "y" },
+			], 5, 5);
+			if (rows3.length !== 2) detail = "1 删 2 增应 2 行";
+			else if (rows3[1].old !== null || rows3[1].new === null) detail = "第二行应是「只有新」";
+			else if (rows3[1].kind !== "add") detail = "第二行 kind 应是 add";
+		}
+
+		// 4) 纯上下文：两侧都有内容、行号各自递增
+		if (!detail) {
+			const rows4 = pair([{ kind: " ", text: "same" }], 7, 99);
+			if (rows4.length !== 1) detail = "1 行上下文应 1 行";
+			else if (rows4[0].kind !== "same") detail = "上下文行 kind 应是 same";
+			else if (rows4[0].old.no !== 7 || rows4[0].new.no !== 99) detail = "上下文行号不对";
+		}
+
+		// 5) 独立的新增块（前面没有删除）：不应与上下文配对
+		if (!detail) {
+			const rows5 = pair([
+				{ kind: " ", text: "ctx" },
+				{ kind: "+", text: "added" },
+			], 1, 1);
+			if (rows5.length !== 2) detail = "上下文 + 新增应 2 行";
+			else if (rows5[1].kind !== "add" || rows5[1].old !== null) detail = "新增行不该有旧侧";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 并排对比行对齐：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 并排对比行对齐：替换按行配对、增删多余部分单侧留空、行号各自递增");
+}
+
+// ---------- 用例：工作区支持子仓库多选 ----------
+// 用户要求：工作区的改动显示也要像历史记录一样，支持子仓库多选。
+// 关键断言：勾选多个仓库后，工作区请求带 repos 数组，且每个文件的差异按自己的仓库去取。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		let html = "";
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			html = b.runtime.render(node);
+			b.runtime.runEffects();
+			if (html.includes("dkg-repopick-btn")) break;
+		}
+		// 切到工作区页
+		const wtTab = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-tab/.test(e.className) && String(e.className).indexOf("on") < 0);
+		// 找不到就按文本顺序点第二个页签（历史 | 工作区）
+		const tabs = b.runtime.elements.filter((e) => e.event === "onClick" && /(^|\s)dkg-tab(\s|$)/.test(e.className));
+		if (tabs.length < 2) detail = "没有找到工作区页签";
+		else {
+			tabs[1].handler();
+			for (let k = 0; k < 20; k++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			}
+			// 勾上子仓库
+			const btn = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-repopick-btn/.test(e.className));
+			if (!btn) detail = "工作区没有仓库下拉（多仓库时应与历史页一致）";
+			else {
+				btn.handler();
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+				const rows = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-repopick-row/.test(e.className));
+				if (rows.length < 2) detail = "下拉里仓库不足两个";
+				else {
+					rows[1].handler();
+					for (let k = 0; k < 20; k++) {
+						await new Promise((r) => setTimeout(r, 60));
+						b.runtime.beginPass();
+						b.runtime.render(node);
+						b.runtime.runEffects();
+					}
+					const statusCalls = b.posts.filter((p) => String(p.url).includes("git/status"));
+					const multi = statusCalls.find((c) => Array.isArray(c.body && c.body.repos) && c.body.repos.length > 1);
+					if (!multi) detail = "勾选子仓库后，工作区没有用 repos 数组查询（实际=" + JSON.stringify(statusCalls.map((c) => c.body)) + "）";
+					else {
+						// 按仓库分组后，文件名应带仓库前缀（桩给每个仓库的文件名加了仓库名）
+						const html2 = b.runtime.render(node);
+						if (!/dkg-wt-repo/.test(html2)) detail = "多仓库时文件行没有显示仓库标签";
+					}
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 工作区多仓库：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 工作区多仓库：勾选子仓库后用 repos 数组查询，文件行标出所属仓库");
+}
+
+// ---------- 用例：JSX 里不能有裸的 // 注释（会渲染成页面文字） ----------
+// 用户截图里出现过「// 上排：文件列表 + 提交区（横向）」这种文字直接显示在页面上。
+// 根因：注释写在了 JSX children 位置，React 把它当文本节点渲染。
+// 这类错误编译期不报、类型不查，只能靠渲染结果兜住。
+{
+	let detail = "";
+	try {
+		const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const lines = src.split("\n");
+		const hits = [];
+		for (let i = 0; i < lines.length; i += 1) {
+			const st = lines[i].trim();
+			if (!st.startsWith("//")) continue;
+			// 合法的 JS 注释出现在语句区；判断依据是它前面那行的收尾形态
+			const prev = i > 0 ? lines[i - 1].trim() : "";
+			// 上一行是 JSX 开始（> 或 )）且本行之后紧跟 JSX（{ 或 <），基本可判定在 children 里
+			if ((prev.endsWith(">") || prev.endsWith(")")) && /^[\t ]+\/\//.test(lines[i])) {
+				hits.push((i + 1) + ": " + st.slice(0, 50));
+			}
+		}
+		if (hits.length > 0) {
+			detail = "疑似 JSX children 里的裸注释（会渲染成文字）：" + hits.slice(0, 3).join(" | ");
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ JSX 注释规范：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ JSX 注释规范：没有裸的 // 注释混进 children（不会渲染成页面文字）");
+}
+
+// ---------- 用例：提交详情先给文件树，点文件弹浮窗 ----------
+// 用户要求：点提交记录时先显示文件树；双击文件或点后面的按钮才看变更；
+// 变更放在可最大化的浮窗里（侧栏太窄，读代码难受）。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			b.runtime.render(node);
+			b.runtime.runEffects();
+		}
+		// 选中第一条提交（历史页是默认页）
+		const row = b.runtime.elements.find((e) => e.event === "onClick" && /(^|\s)dkg-tr(\s|$)/.test(e.className));
+		if (!row) detail = "没有找到提交行";
+		else {
+			row.handler();
+			for (let k = 0; k < 20; k++) {
+				await new Promise((r) => setTimeout(r, 80));
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			}
+			const html = b.runtime.render(node);
+			// 1) 详情区应出现文件树
+			if (!html.includes("dkg-tree")) detail = "选中提交后没有出现文件树";
+			// 2) 不应直接把逐行差异铺开（没有浮窗时不该有 dkg-sd）
+			else if (html.includes("dkg-sd-head")) detail = "没点文件就直接铺开了逐行差异";
+			// 3) 文件行要有「查看」按钮
+			else if (!html.includes("dkg-tree-view")) detail = "文件行缺少「查看」按钮";
+			else {
+				// 单击文件名只选中，不该弹窗（用户明确要求双击才开）
+				const openBtn = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-tree-open/.test(e.className));
+				if (!openBtn) detail = "文件行没有可点的文件名区域";
+				else {
+					openBtn.handler({ stopPropagation() {} });
+					for (let k = 0; k < 10; k++) {
+						await new Promise((r) => setTimeout(r, 50));
+						b.runtime.beginPass();
+						b.runtime.render(node);
+						b.runtime.runEffects();
+					}
+					if (b.runtime.render(node).includes("dkg-modal")) detail = "单击文件名就弹窗了（应该只有双击才开）";
+				}
+				// 双击才应弹出浮窗
+				const dblBtn = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-tree-open/.test(e.className));
+				if (!detail && !dblBtn) detail = "文件名没有绑定双击";
+				else if (!detail) {
+					dblBtn.handler({ stopPropagation() {} });
+					for (let k = 0; k < 12; k++) {
+						await new Promise((r) => setTimeout(r, 50));
+						b.runtime.beginPass();
+						b.runtime.render(node);
+						b.runtime.runEffects();
+					}
+					if (!b.runtime.render(node).includes("dkg-modal")) detail = "双击文件名没有弹出浮窗";
+				}
+				// 点「查看」应弹出浮窗
+				const viewBtn = b.runtime.elements.find((e) => e.event === "onClick" && /dkg-tree-view/.test(e.className));
+				if (!detail && !viewBtn) detail = "「查看」按钮没有绑定点击";
+				else {
+					viewBtn.handler({ stopPropagation() {} });
+					for (let k = 0; k < 15; k++) {
+						await new Promise((r) => setTimeout(r, 60));
+						b.runtime.beginPass();
+						b.runtime.render(node);
+						b.runtime.runEffects();
+					}
+					const after = b.runtime.render(node);
+					if (!after.includes("dkg-modal")) detail = "点「查看」后没有出现浮窗";
+					else if (!after.includes("dkg-sd-head")) detail = "浮窗里没有并排对比";
+					else if (!/最大化/.test(after)) detail = "浮窗没有最大化按钮";
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 提交详情浮窗：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 提交详情浮窗：先给文件树，双击文件名或点「查看」才弹出可最大化的并排对比");
+}
+
+// ---------- 用例：浮窗尺寸可拖动并记住 ----------
+// 用户要求「窗口支持拖动大小，且大小保留记录，不要每次都设置」。
+// 这里测纯函数：解析存储、夹取范围、写回；不绕 UI。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const read = b.dock.readModalSize;
+		const write = b.dock.writeModalSize;
+		const clamp = b.dock.clampModalSize;
+		if (typeof read !== "function" || typeof write !== "function" || typeof clamp !== "function") {
+			throw new Error("尺寸相关函数没有导出");
+		}
+
+		// 假存储
+		const mem = new Map();
+		const store = {
+			getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+			setItem: (k, v) => mem.set(k, String(v)),
+		};
+
+		// 1) 没记过 → null（调用方用默认尺寸）
+		if (read(store) !== null) detail = "空存储应返回 null";
+
+		// 2) 写进去再读回来，值一致
+		if (!detail) {
+			write({ w: 900, h: 620 }, store);
+			const got = read(store);
+			if (!got) detail = "写入后读不到";
+			else if (got.w !== 900 || got.h !== 620) detail = "读回的值不一致：" + JSON.stringify(got);
+		}
+
+		// 3) 坏数据 → null，不抛错
+		if (!detail) {
+			mem.set("dsh-dock.git.modalSize", "{不是 json");
+			if (read(store) !== null) detail = "坏 JSON 应返回 null";
+			mem.set("dsh-dock.git.modalSize", JSON.stringify({ w: "abc", h: null }));
+			if (read(store) !== null) detail = "非法数值应返回 null";
+		}
+
+		// 4) 夹取：太小抬到下限，太大压到窗口 96%
+		if (!detail) {
+			const tiny = clamp(10, "w", { innerWidth: 1400, innerHeight: 900 });
+			if (tiny !== 420) detail = "过小的宽应抬到 420（实际 " + tiny + "）";
+			const huge = clamp(99999, "w", { innerWidth: 1400, innerHeight: 900 });
+			if (huge !== Math.floor(1400 * 0.96)) detail = "过大的宽应压到窗口 96%（实际 " + huge + "）";
+			const smallScreen = clamp(1600, "w", { innerWidth: 800, innerHeight: 600 });
+			if (smallScreen !== Math.floor(800 * 0.96)) detail = "换小屏后应重新夹取（实际 " + smallScreen + "）";
+		}
+
+		// 5) 读回时也夹取：存的是大屏尺寸，换到小屏要缩回可用范围
+		if (!detail) {
+			mem.set("dsh-dock.git.modalSize", JSON.stringify({ w: 1800, h: 1200 }));
+			const got = read(store);
+			// 只验证「确实被夹小了」：上限取决于运行环境的窗口宽度，不写死数字
+			if (!got) detail = "大尺寸读回失败";
+			else if (!(got.w < 1800) || !(got.h < 1200)) detail = "读回后没有夹到可用范围：" + JSON.stringify(got);
+			else if (got.w < 420 || got.h < 260) detail = "夹取越界到了下限以下：" + JSON.stringify(got);
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 浮窗尺寸记忆：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 浮窗尺寸记忆：拖动后的尺寸写入存储并在下次打开时恢复，越界值会夹到可用范围");
+}
+
+// ---------- 用例：浮窗可拖动移动并记住位置 ----------
+// 用户要求「变更预览窗口需要支持拖动，比如可以往上下左右移动」。
+// 关键不是拖动本身，而是**不能把窗口拖丢**：位置必须夹在可视范围内。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const clampPos = b.dock.clampModalPos;
+		const readPos = b.dock.readModalPos;
+		const writePos = b.dock.writeModalPos;
+		if (typeof clampPos !== "function" || typeof readPos !== "function" || typeof writePos !== "function") {
+			throw new Error("位置相关函数没有导出");
+		}
+
+		const win = { innerWidth: 1400, innerHeight: 900 };
+		const size = { w: 900, h: 600 };
+
+		// 1) 正常范围内原样保留
+		const inside = clampPos({ x: 100, y: 80 }, size, win);
+		if (inside.x !== 100 || inside.y !== 80) detail = "范围内的位置被改动了：" + JSON.stringify(inside);
+
+		// 2) 往右拖出界：至少留 80px 在视口内（否则抓不回来）
+		if (!detail) {
+			const right = clampPos({ x: 99999, y: 100 }, size, win);
+			if (right.x > win.innerWidth - 80) detail = "往右拖没有被夹住：" + JSON.stringify(right);
+			if (right.x < win.innerWidth - 200) detail = "右边界夹得太狠，窗口几乎看不见了：" + JSON.stringify(right);
+		}
+
+		// 3) 往左拖出界：左边缘不能整块跑到视口外
+		if (!detail) {
+			const left = clampPos({ x: -99999, y: 100 }, size, win);
+			if (left.x < 80 - size.w) detail = "往左拖没有被夹住：" + JSON.stringify(left);
+		}
+
+		// 4) 往上拖：y 不能为负（标题栏必须在视口内，否则拖不动了）
+		if (!detail) {
+			const up = clampPos({ x: 100, y: -99999 }, size, win);
+			if (up.y !== 0) detail = "往上拖应停在 0：" + JSON.stringify(up);
+		}
+
+		// 5) 往下拖：至少留 80px
+		if (!detail) {
+			const down = clampPos({ x: 100, y: 99999 }, size, win);
+			if (down.y > win.innerHeight - 80) detail = "往下拖没有被夹住：" + JSON.stringify(down);
+		}
+
+		// 6) 存取往返
+		if (!detail) {
+			const mem = new Map();
+			const store = {
+				getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+				setItem: (k, v) => mem.set(k, String(v)),
+			};
+			if (readPos(store, size) !== null) detail = "空存储应返回 null";
+			else {
+				writePos({ x: 220, y: 140 }, store);
+				const got = readPos(store, size);
+				if (!got || got.x !== 220 || got.y !== 140) detail = "位置存取不一致：" + JSON.stringify(got);
+			}
+		}
+
+		// 7) 坏数据不抛错
+		if (!detail) {
+			const mem = new Map();
+			const store = {
+				getItem: () => "{坏数据",
+				setItem: () => {},
+			};
+			if (readPos(store, size) !== null) detail = "坏 JSON 应返回 null";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 浮窗拖动位置：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 浮窗拖动位置：可往上下左右移动，位置写入存储并恢复，拖出视口会被夹回");
+}
+
+// ---------- 用例：浮窗磁吸贴面板左侧 ----------
+// 用户要求：变更窗口能贴住 Git 面板左侧，这样看完一个文件能直接双击下一个，
+// 不用先关窗口。两个关键点：贴的位置对、且不拦截右侧点击。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const snap = b.dock.snapToPanel;
+		if (typeof snap !== "function") throw new Error("snapToPanel 没有导出");
+
+		const win = { innerWidth: 1600, innerHeight: 900 };
+		const size = { w: 800, h: 600 };
+		const panel = { left: 1000, top: 60, width: 600, height: 800 };
+
+		// 1) 面板左侧有空间 → 贴在面板左边，右边缘与面板留出间隙
+		const left = snap(panel, size, win, 12);
+		if (left.x + size.w > panel.left) detail = "左侧有空间却压到了面板：" + JSON.stringify(left);
+		if (panel.left - (left.x + size.w) !== 12) detail = "与面板的间隙不是 12：" + (panel.left - (left.x + size.w));
+		if (left.y !== panel.top) detail = "纵向应与面板顶部对齐：" + left.y;
+
+		// 2) 面板靠左、左边放不下 → 退到面板右侧
+		if (!detail) {
+			// 面板靠左（左边只剩 200px 放不下 800 宽），但右侧还有空间
+			const narrow = snap({ left: 200, top: 40, width: 400, height: 700 }, size, win, 12);
+			if (narrow.x < 200 + 400) detail = "左边放不下时应退到右侧：" + JSON.stringify(narrow);
+		}
+
+		// 3) 两边都放不下 → 贴住屏幕左缘，不跑到屏幕外
+		if (!detail) {
+			const tight = snap({ left: 300, top: 40, width: 1400, height: 700 }, size, { innerWidth: 1000, innerHeight: 800 }, 12);
+			if (tight.x < 8) detail = "两边都放不下时应贴住左缘而不是跑出屏幕：" + JSON.stringify(tight);
+		}
+
+		// 4) 浮窗层不能拦截点击（否则右侧面板点不动，等于还得先关窗口）
+		const html = (() => {
+			const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+			return b.runtime.render(node);
+		})();
+		const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/\.dkg-modal-layer\{[^}]*pointer-events:none/.test(src)) {
+			detail = "浮窗层没有设 pointer-events:none，会挡住右侧点击";
+		}
+		if (!/\.dkg-modal\{pointer-events:auto/.test(src)) {
+			detail = "浮窗自身没有恢复 pointer-events:auto，会导致浮窗也点不动";
+		}
+		// 磁吸时点右侧另一个文件，浮窗应直接换内容而不是先关闭
+		if (!detail) {
+			const node2 = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+			for (let pass = 0; pass < 30; pass++) {
+				await new Promise((r) => setTimeout(r, 50));
+				b.runtime.beginPass();
+				b.runtime.render(node2);
+				b.runtime.runEffects();
+			}
+			const row = b.runtime.elements.find((e) => e.event === "onClick" && /(^|\s)dkg-tr(\s|$)/.test(e.className));
+			if (!row) detail = "没有提交行";
+			else {
+				row.handler();
+				for (let k = 0; k < 20; k++) {
+					await new Promise((r) => setTimeout(r, 50));
+					b.runtime.beginPass();
+					b.runtime.render(node2);
+					b.runtime.runEffects();
+				}
+				// 双击第一个文件打开浮窗
+				const dbl = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-tree-open/.test(e.className));
+				if (!dbl) detail = "没有可双击的文件行";
+				else {
+					dbl.handler({ stopPropagation() {} });
+					for (let k = 0; k < 15; k++) {
+						await new Promise((r) => setTimeout(r, 50));
+						b.runtime.beginPass();
+						b.runtime.render(node2);
+						b.runtime.runEffects();
+					}
+					if (!b.runtime.render(node2).includes("dkg-modal")) detail = "双击没有打开浮窗";
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 浮窗磁吸：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 浮窗磁吸：贴住面板左侧且不拦截右侧点击，左侧放不下时自动退到右侧");
+}
+
+// ---------- 用例：贴边铺满面板左侧并随面板缩放 ----------
+// 用户要求：贴边时紧贴面板左缘、左侧整块铺满；面板左右拖动时浮窗跟着缩放。
+// 关键不是「位置」，而是**尺寸由面板位置推导**——面板往右拖，浮窗就变宽。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const dock = b.dock.dockToPanel;
+		if (typeof dock !== "function") throw new Error("dockToPanel 没有导出");
+
+		const win = { innerWidth: 1600, innerHeight: 900 };
+
+		// 1) 面板在中间：浮窗从 0 铺到面板左缘（留缝），高度铺满
+		const panel = { left: 1000, top: 60, width: 600, height: 840 };
+		const box = dock(panel, win, 6);
+		if (box.x !== 0) detail = "应贴住屏幕左缘（x=0）：" + JSON.stringify(box);
+		else if (box.w !== 1000 - 6) detail = "宽度应铺满到面板左缘减缝：期望 " + (1000 - 6) + " 实际 " + box.w;
+		// 纵向铺满整个视口（用户要求「左侧全部铺满」，之前跟着面板顶部对齐，上方留空）
+		else if (box.y !== 0) detail = "纵向应从视口顶部开始（y=0），实际 " + box.y;
+		else if (box.h !== 900) detail = "高度应铺满整个视口：期望 900 实际 " + box.h;
+
+		// 2) 面板往右拖 → 浮窗变宽（这就是「跟着缩放」）
+		if (!detail) {
+			const wider = dock({ left: 1300, top: 60, width: 300, height: 840 }, win, 6);
+			if (!(wider.w > box.w)) detail = "面板右移后浮窗应变宽：" + box.w + " → " + wider.w;
+		}
+
+		// 3) 面板往左拖 → 浮窗变窄，但不能窄到消失
+		if (!detail) {
+			const narrow = dock({ left: 100, top: 60, width: 1500, height: 840 }, win, 6);
+			if (!(narrow.w < box.w)) detail = "面板左移后浮窗应变窄：" + box.w + " → " + narrow.w;
+			if (narrow.w < 200) detail = "面板贴到最左时浮窗宽度应有保底，不能消失：" + narrow.w;
+		}
+
+		// 4) 面板位置取不到时不崩
+		if (!detail) {
+			const noPanel = dock(null, win, 6);
+			if (!noPanel || !(noPanel.w > 0)) detail = "面板缺失时应退化处理而不是算出 0 宽：" + JSON.stringify(noPanel);
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 贴边铺满左侧：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 贴边铺满左侧：紧贴面板左缘铺满，面板左右拖动时浮窗随之缩放");
+}
+
+// ---------- 用例：贴边状态要记住 ----------
+// 用户反馈「点了一次后记录下来，后面打开都是贴边，不要点击下个文件又不贴边了」。
+// 之前 docked 写死 useState(false)，每打开一个新文件都回到不贴边。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const readDock = b.dock.readModalDock;
+		const writeDock = b.dock.writeModalDock;
+		if (typeof readDock !== "function" || typeof writeDock !== "function") throw new Error("贴边记忆函数没有导出");
+		const mem = new Map();
+		const store = {
+			getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+			setItem: (k, v) => mem.set(k, String(v)),
+		};
+		if (readDock(store) !== false) detail = "空存储应返回 false（默认不贴边）";
+		if (!detail) {
+			writeDock(true, store);
+			if (readDock(store) !== true) detail = "写入贴边后读回不是 true";
+		}
+		if (!detail) {
+			writeDock(false, store);
+			if (readDock(store) !== false) detail = "取消贴边后读回不是 false";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	// 光有读写函数不够：组件必须真的用它，否则「每次打开都重置」照样会发生
+	if (!detail) {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/const \[docked, setDocked\] = useState\(\(\) => readModalDock\(\)\)/.test(viewSrc)) {
+			detail = "组件的贴边初始值没有读存储（每次打开都会重置为不贴边）";
+		}
+	}
+	if (detail) {
+		console.log("✗ 贴边记忆：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 贴边记忆：贴边状态写入存储，后续打开沿用");
+}
+
+// ---------- 用例：切提交时左侧预览保留 ----------
+// 用户要求：点右侧提交记录时不要关掉左侧预览，只有双击文件才更新内容，
+// 除非手动关闭。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			b.runtime.render(node);
+			b.runtime.runEffects();
+		}
+		// 选中第一条提交
+		const rows = () => b.runtime.elements.filter((e) => e.event === "onClick" && /(^|\s)dkg-tr(\s|$)/.test(e.className));
+		if (rows().length === 0) detail = "没有提交行";
+		else {
+			rows()[0].handler();
+			for (let k = 0; k < 20; k++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			}
+			// 双击第一个文件打开浮窗
+			const dbl = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-tree-open/.test(e.className));
+			if (!dbl) detail = "没有可双击的文件行";
+			else {
+				dbl.handler({ stopPropagation() {} });
+				for (let k = 0; k < 15; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+				if (!b.runtime.render(node).includes("dkg-modal")) detail = "双击没有打开浮窗";
+				else {
+					// 再点另一条提交：浮窗应该还在
+					const rs = rows();
+					if (rs.length < 2) detail = "提交不足两条，无法验证切换";
+					else {
+						rs[1].handler();
+						for (let k = 0; k < 20; k++) {
+							await new Promise((r) => setTimeout(r, 60));
+							b.runtime.beginPass();
+							b.runtime.render(node);
+							b.runtime.runEffects();
+						}
+						if (!b.runtime.render(node).includes("dkg-modal")) {
+							detail = "切换提交后浮窗被关掉了（应保留到手动关闭）";
+						}
+					}
+				}
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	// 光「不卸载」还不够：浮窗若挂在「读取中」分支里，切提交时会被卸载再重挂，
+	// 表现就是闪一下、位置跳回默认。
+	//
+	// 判定：分支从 `detail && !detailLoading` 开始，到它之后第一个 `) : null}` 结束。
+	// 浮窗的位置必须在这之后。
+	if (!detail) {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const branchStart = viewSrc.indexOf("detail && !detail.error && !detailLoading");
+		const branchEnd = viewSrc.indexOf(") : null}", branchStart);
+		const modalAt = viewSrc.indexOf("<DiffModal");
+		if (branchStart < 0 || branchEnd < 0 || modalAt < 0) detail = "找不到详情分支或浮窗";
+		else if (modalAt < branchEnd) detail = "浮窗在「读取中」分支内部（切提交会闪动、位置跳回默认）";
+	}
+	if (detail) {
+		console.log("✗ 切提交保留预览：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 切提交保留预览：点右侧提交记录不会关掉左侧浮窗，只有手动关闭才收起");
+}
+
+// ---------- 用例：工作区双击也复用同一个变更浮窗 ----------
+// 用户要求：工作区的变更文件双击后左侧弹窗显示变更，复用历史记录的浮窗功能。
+// 关键点：不是整页替换，而是浮窗；且浮窗必须可拖动/贴边（即真的是 DiffModal）。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			b.runtime.render(node);
+			b.runtime.runEffects();
+		}
+		// 切到工作区页
+		const tabs = b.runtime.elements.filter((e) => e.event === "onClick" && /(^|\s)dkg-tab(\s|$)/.test(e.className));
+		if (tabs.length < 2) detail = "没有找到工作区页签";
+		else {
+			tabs[1].handler();
+			for (let k = 0; k < 15; k++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			}
+			const dbl = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-wt-item/.test(e.className));
+			if (!dbl) detail = "工作区文件行没有绑定双击";
+			else {
+				dbl.handler({ preventDefault() {}, stopPropagation() {} });
+				for (let k = 0; k < 20; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+				const after = b.runtime.render(node);
+				// 1) 出现浮窗（不是整页替换）
+				if (!after.includes("dkg-modal")) detail = "双击后没有出现浮窗";
+				// 2) 文件列表仍在（整页替换会让它消失）
+				else if (!after.includes("dkg-wt-files")) detail = "双击后文件列表消失了（仍是整页替换）";
+				// 3) 是复用历史页那个浮窗：应有贴边与最大化按钮
+				else if (!/贴边|取消贴边/.test(after)) detail = "浮窗缺少贴边按钮（不是复用的那个）";
+				else if (!/最大化/.test(after)) detail = "浮窗缺少最大化按钮（不是复用的那个）";
+				// 4) 旧的整页对比容器不该再出现
+				else if (/dkg-cmp-title/.test(after)) detail = "仍在用旧的整页对比视图";
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 工作区双击浮窗：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 工作区双击浮窗：双击变更文件弹出同一个可拖动/贴边的浮窗，文件列表仍在");
+}
+
+// ---------- 用例：顶部三个写操作按钮（更新 / 提交 / 推送） ----------
+// 用户要求补上 IDE 里那三个动作。这里断言按钮存在、可用、且点击会打到正确的接口。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+		for (let pass = 0; pass < 40; pass++) {
+			await new Promise((r) => setTimeout(r, 60));
+			b.runtime.beginPass();
+			b.runtime.render(node);
+			b.runtime.runEffects();
+		}
+		// 渲染器不记录文本子节点，改用源码断言按钮标签，再行为验证点击
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		for (const label of ["更新", "提交", "推送"]) {
+			if (!viewSrc.includes(": \"" + label + "\"}")) { detail = "缺少「" + label + "」按钮"; break; }
+		}
+		if (!detail) {
+			// 2) 点「更新」应打到 pull 接口
+			const pullBtn = b.runtime.elements.find((e) => e.event === "onClick" && /拉取远端更新/.test(e.title || ""));
+			if (!pullBtn) detail = "「更新」按钮没有绑定点击";
+			else {
+				const before = b.posts.length;
+				pullBtn.handler({});
+				for (let k = 0; k < 15; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+				const hit = b.posts.slice(before).find((p) => String(p.url).includes("git/pull"));
+				if (!hit) detail = "点「更新」没有调用 pull 接口";
+				else if (hit.body && hit.body.confirm !== true) detail = "pull 请求缺少 confirm:true";
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 写操作按钮：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 写操作按钮：更新/提交/推送三个入口都在，点更新会带 confirm 调用 pull");
+}
+
+// ---------- 用例：诊断按钮只有一个，且点了会去查推送环境 ----------
+// 曾经同一段按钮写了两遍，界面上并排出现两个「诊断」，用户以为功能重复。
+{
+	let detail = "";
+	try {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const count = (viewSrc.match(/onClick=\{runDiagnose\}/g) || []).length;
+		if (count !== 1) detail = "源码里绑定了 " + count + " 个「诊断」按钮（应只有 1 个）";
+		else {
+			const enabled = {};
+			for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+			const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+			const node = b.runtime.react.createElement(b.dock.GitView, { ctx: b.ctx, repo: "/tmp/demo-repo", sessionId: "s-1" });
+			for (let pass = 0; pass < 40; pass++) {
+				await new Promise((r) => setTimeout(r, 60));
+				b.runtime.beginPass();
+				b.runtime.render(node);
+				b.runtime.runEffects();
+			}
+			const diagBtns = b.runtime.elements.filter((e) => e.event === "onClick" && /检查推送环境/.test(e.title || ""));
+			if (diagBtns.length !== 1) detail = "渲染出 " + diagBtns.length + " 个「诊断」按钮（应只有 1 个）";
+			else {
+				const before = b.posts.length;
+				diagBtns[0].handler({});
+				for (let k = 0; k < 15; k++) {
+					await new Promise((r) => setTimeout(r, 60));
+					b.runtime.beginPass();
+					b.runtime.render(node);
+					b.runtime.runEffects();
+				}
+				const hit = b.posts.slice(before).find((p) => String(p.url).includes("git/diagnose"));
+				if (!hit) detail = "点「诊断」没有调用 diagnose 接口";
+			}
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 诊断按钮：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 诊断按钮：只有一个，点击会去查推送环境");
+}
+
+// ---------- 用例：提交/推送/更新的确认弹窗 ----------
+// 用户要求：不要浏览器原生弹窗；提交先跳工作区预览；推送前列出未推送记录；
+// 更新冲突三选一。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+
+		// 1) 不能再出现浏览器原生弹窗
+		if (/window\.(prompt|confirm|alert)\s*\(/.test(src)) {
+			detail = "仍在用浏览器原生 prompt/confirm/alert";
+		}
+		// 2) 必须有面板内弹窗组件
+		else if (!src.includes("export function DockDialog")) detail = "缺少面板内弹窗组件 DockDialog";
+		// 3) 提交按钮必须跳工作区而不是直接提交
+		else {
+			const commitFn = src.slice(src.indexOf("const doCommitAll"), src.indexOf("const doPushAll"));
+			if (!/setTab\("worktree"\)/.test(commitFn)) detail = "「提交」按钮没有跳转到工作区";
+			if (/create-commit/.test(commitFn)) detail = "「提交」按钮仍在直接提交（应先预览）";
+		}
+		// 4) 推送必须先拉未推送列表并弹窗
+		if (!detail) {
+			const pushFn = src.slice(src.indexOf("const doPushAll"), src.indexOf("const confirmPush"));
+			if (!/rpc\("unpushed"/.test(pushFn)) detail = "推送前没有查询未推送记录";
+			if (!/setPushDlg/.test(pushFn)) detail = "推送前没有弹窗确认";
+		}
+		// 5) 冲突三选一
+		if (!detail) {
+			if (!/resolveConflict\("ours"\)/.test(src)) detail = "冲突弹窗缺少「接受本地」";
+			if (!/resolveConflict\("theirs"\)/.test(src)) detail = "冲突弹窗缺少「接受远端」";
+			if (!/abort-merge/.test(src)) detail = "冲突弹窗取消时没有回滚合并";
+		}
+		// 6) 片段级提交
+		if (!detail) {
+			if (!/stage-hunks/.test(src)) detail = "缺少按片段暂存的调用";
+			if (!/dkg-hunk-pick/.test(src)) detail = "工作区没有片段勾选界面";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	// 事件对象不能被当作参数传进 rpc：曾经 onClick={doPull} 把 event 当 strategy 传进去，
+	// 请求体里混进 DOM 元素，JSON.stringify 抛循环引用错误。
+	if (!detail) {
+		const viewSrc2 = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (/onClick=\{doPull\}/.test(viewSrc2)) detail = "「更新」按钮仍在直接传函数引用（会把 event 当参数）";
+	}
+	// rpc 层要有防护：序列化失败时给可读提示而不是循环引用堆栈
+	if (!detail) {
+		const rpcSrc = readFileSync(join(root, "features/git/rpc.js"), "utf8");
+		if (!/无法序列化/.test(rpcSrc)) detail = "rpc 没有对序列化失败做防护";
+	}
+	if (detail) {
+		console.log("✗ 确认弹窗：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 确认弹窗：无原生弹窗，提交先跳工作区预览，推送前弹窗列记录，冲突三选一，支持片段提交");
+}
+
+// ---------- 用例：差异浮窗可切「看差异 / 看全文件」 ----------
+// 用户要求：差异视图只显示改动片段，想连上下文一起读时要能切到全文件。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+
+		// 1) 行号推导：只有新增行在新文件里占行号，删除行不占
+		const changedOf = b.dock.changedLinesOf;
+		if (typeof changedOf !== "function") throw new Error("changedLinesOf 没有导出");
+		const marks = changedOf([
+			{ newStart: 10, lines: [
+				{ kind: " ", text: "a" },
+				{ kind: "-", text: "old" },
+				{ kind: "+", text: "new" },
+				{ kind: " ", text: "b" },
+			] },
+		]);
+		// 第 10 行是上下文、11 是新增（删除行不占号）、12 是上下文
+		if (!marks.changed.has(11)) detail = "新增行 11 没被标出：" + JSON.stringify([...marks.changed]);
+		else if (marks.changed.has(10)) detail = "上下文行 10 被误标为改动";
+		else if (marks.changed.has(12)) detail = "删除行不该让后续行号错位";
+
+		// 2) 多个 hunk 的行号各自独立
+		if (!detail) {
+			const m2 = changedOf([
+				{ newStart: 5, lines: [{ kind: "+", text: "x" }] },
+				{ newStart: 100, lines: [{ kind: "+", text: "y" }] },
+			]);
+			if (!m2.changed.has(5) || !m2.changed.has(100)) detail = "多个片段的行号没有各自对齐";
+		}
+
+		// 3) 浮窗里必须有切换入口，且全文件视图组件存在
+		if (!detail) {
+			const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+			// 双栏全文件：左右都是完整文件（用户要求「左边是改动之前的，右边是改动之后的」）
+			if (!/oldContent=\{both\.old\}/.test(src)) detail = "全文件视图没有传入「改动前」的内容";
+			else if (!/newContent=\{both\.new\}/.test(src)) detail = "全文件视图没有传入「改动后」的内容";
+			else if (!/dkg-ff-cols/.test(src)) detail = "全文件视图不是双栏布局";
+			else if (!/dkg-ff-row".*del/.test(src) && !/" del"/.test(src)) detail = "改动前一侧没有标注删除行";
+			if (!src.includes("export function FullFileView")) detail = "缺少全文件视图组件";
+			if (!/switchMode\("full"\)/.test(src)) detail = "浮窗没有「全文件」切换按钮";
+			if (!/switchMode\("diff"\)/.test(src)) detail = "浮窗没有「差异」切换按钮";
+			if (!/rpc\("file"/.test(src)) detail = "全文件视图没有去读文件内容";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 全文件视图：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 全文件视图：浮窗可切差异/全文件，改动行号按新文件坐标正确标注");
+}
+
+// ---------- 用例：局部还原与部分提交 ----------
+// 用户要求：像 PhpStorm 那样局部代码还原；提交时勾选部分提交，不勾选的不提交。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+
+		// 1) 局部还原：必须有还原按钮且调用 restore-hunks
+		if (!src.includes("restorePickedHunks")) detail = "缺少局部还原的处理函数";
+		else if (!/rpc\("restore-hunks"/.test(src)) detail = "局部还原没有调用 restore-hunks 接口";
+		else if (!/还原选中/.test(src)) detail = "工作区没有「还原选中」按钮";
+
+		// 2) 部分提交：勾选的片段要先暂存再提交
+		if (!detail) {
+			const commitFn = src.slice(src.indexOf("const doCommit = async"), src.indexOf("const doPush = async"));
+			if (!/groupPickedHunks\(\)/.test(commitFn)) detail = "提交时没有读取勾选的片段";
+			if (!/stage-hunks/.test(commitFn)) detail = "提交时没有先暂存勾选的片段";
+			if (!/没有可提交的内容/.test(commitFn)) detail = "暂存区与片段都为空时没有拦住提交";
+		}
+
+		// 3) 宿主必须有 restore-hunks 路由，且用反向应用
+		if (!detail) {
+			const hostSrc = readFileSync(join(root, "features/git/host.js"), "utf8");
+			if (!/method === 'restore-hunks'/.test(hostSrc)) detail = "宿主缺少 restore-hunks 路由";
+			if (!/'apply', '-R'/.test(hostSrc)) detail = "局部还原没有用反向应用（-R）";
+			// 暂存与还原必须共用同一份补丁拼装逻辑，避免两处各写一遍
+			if (!/async function buildHunkPatch/.test(hostSrc)) detail = "补丁拼装没有抽成公共函数";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log("✗ 局部还原与部分提交：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 局部还原与部分提交：可还原选中片段，提交只提交勾选的部分");
+}
+
+// ---------- 用例：勾选文件即可提交（无需先手动暂存） ----------
+// 用户反馈：勾了文件、填了备注，提交按钮还是灰的；文件行后面还写着「暂存」。
+// 根因：按钮的可用条件只看「已暂存」，勾选框没被算进去。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const src = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+
+		// 1) 必须派生「勾选但未暂存」并计入可提交数量
+		if (!/const pickedUnstaged = entries\.filter/.test(src)) detail = "没有统计勾选但未暂存的文件";
+		else if (!/const commitCount = staged\.length \+ pickedUnstaged\.length/.test(src)) detail = "可提交数量没有把勾选的文件算进去";
+		// 2) 提交按钮的禁用条件必须用 commitCount，而不是 staged.length
+		else {
+			const btn = src.slice(src.indexOf("onClick={doCommit}") - 200, src.indexOf("onClick={doCommit}") + 100);
+			if (/disabled=\{[^}]*staged\.length === 0/.test(btn)) detail = "提交按钮仍只按「已暂存」判断可用";
+			if (!/commitCount === 0/.test(btn)) detail = "提交按钮没有用 commitCount 判断";
+		}
+		// 3) 提交时要自动暂存勾选的文件
+		if (!detail) {
+			const commitFn = src.slice(src.indexOf("const doCommit = async"), src.indexOf("const doPush = async"));
+			if (!/pickedUnstaged\.length > 0/.test(commitFn)) detail = "提交时没有自动暂存勾选的文件";
+			if (!/rpc\("stage"/.test(commitFn)) detail = "提交时没有调用暂存接口";
+		}
+		// 4) 顶部按钮不能有主色样式（用户误以为被选中）
+		if (!detail) {
+			const topBar = src.slice(src.indexOf("onClick={doCommitAll}") - 200, src.indexOf("onClick={doPushAll}") + 100);
+			if (/dkg-btn primary[^>]*onClick=\{doPushAll\}/.test(topBar)) detail = "顶部「推送」仍是主色按钮（看起来像选中态）";
+		}
+	} catch (e) {
+		detail = "抛错：" + ((e && e.message) || e);
+	}
+	// 三个操作按钮要有交互状态：悬停、按下、键盘聚焦、处理中
+	if (!detail) {
+		const css = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/\.dkg-btn:hover/.test(css)) detail = "按钮缺少悬停态";
+		else if (!/\.dkg-btn:active/.test(css)) detail = "按钮缺少按下态";
+		else if (!/\.dkg-btn:focus-visible/.test(css)) detail = "按钮缺少键盘聚焦态";
+		else if (!/\.dkg-btn\.busy/.test(css)) detail = "按钮缺少处理中态";
+		else if (!/data-busy=/.test(css)) detail = "处理中的按钮没有标记，无法区分「忙碌」与「不可用」";
+	}
+	// 提交列表必须能自动刷新：之前只在筛选变化时加载一次，别人推了新提交就得手动点刷新
+	if (!detail) {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/setInterval\(tick, \d+\)/.test(viewSrc)) detail = "提交列表没有定时刷新";
+		else if (!/visibilitychange/.test(viewSrc)) detail = "窗口重新可见时没有刷新";
+		// 自动刷新必须是静默的，否则每轮都把列表置为「加载中」，界面闪动
+		else if (!/load\(true\)/.test(viewSrc)) detail = "自动刷新不是静默的（会闪动）";
+		else if (!/silent !== true/.test(viewSrc)) detail = "静默刷新没有跳过加载态";
+	}
+	// 手机端适配：必须有窄屏媒体查询，且覆盖布局、触控、弹窗三类问题
+	if (!detail) {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const media = /@media\s*\(max-width:\s*720px\)/.test(viewSrc);
+		if (!media) detail = "没有窄屏媒体查询（手机上布局会挤成一团）";
+		// 三栏横排在窄屏不可用，必须改成纵向
+		else if (!/\.dkg-body[^{]*\{[^}]*flex-direction:column/.test(viewSrc)) detail = "窄屏没有把主布局改成纵向堆叠";
+		// 按钮太小会点不中
+		else if (!/\.dkg-btn[^{]*\{[^}]*padding:7px/.test(viewSrc)) detail = "窄屏没有加大按钮点击区";
+		// 差异浮窗在手机上必须全屏，否则只剩一条缝
+		else if (!/\.dkg-modal\{[^}]*width:100vw/.test(viewSrc)) detail = "窄屏没有把差异浮窗改成全屏";
+		// 并排差异在窄屏放不下
+		else if (!/\.dkg-sd-row[^{]*\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(viewSrc)) detail = "窄屏没有把并排差异改成单栏";
+		// 手机端要「像手机」，不能只是把桌面版压窄：筛选折叠、两级导航、操作吸底
+		else if (!/dkg-toolbar-toggle/.test(viewSrc)) detail = "窄屏没有把筛选条收进可折叠面板";
+		else if (!/setMobileDetail\(true\)/.test(viewSrc)) detail = "窄屏选中提交后没有进入详情";
+		else if (!/dkg-mobile-back/.test(viewSrc)) detail = "窄屏详情没有返回列表的出口";
+		else if (!/\.dkg-tabbar\{[^}]*position:sticky/.test(viewSrc)) detail = "窄屏操作按钮没有吸底";
+	}
+	if (detail) {
+		console.log("✗ 勾选即可提交：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 勾选即可提交：勾选文件后按钮可用，提交时自动暂存，顶部推送不再是主色");
+}
+
 // ---------- 用例：取消当前仓库后，发出去的查询里不再有它 ----------
 // 用户反馈：取消父仓库勾选，历史没变，仍显示父仓库提交。
 // 根因：查询列表写成 [repo].concat(勾选的子仓库)——当前仓库被强制包含，取消勾选无效。
@@ -1914,7 +3005,9 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		//   主分隔条（列表↔详情）在 dkg-body 直下，带 dkg-splitter-main；
 		//   内部分隔条（差异↔说明）在 dkg-detail 内部。
 		const mainIdx = html.indexOf("dkg-splitter-main");
-		const detailIdx = html.indexOf("dkg-detail");
+		// 用带引号的精确类名：indexOf("dkg-detail") 会先撞上 dkg-detail-split 之类的子串，
+		// 那样比出来的顺序是假的。
+		const detailIdx = html.indexOf('class="dkg-detail"');
 		if (mainIdx < 0) {
 			console.log("✗ 提交详情可拖动：缺少列表与详情之间的主分隔条");
 			process.exit(1);

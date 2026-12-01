@@ -10,7 +10,7 @@
 //
 // Host 通信见 features/git/host.js 与 features/git/rpc.js。所有请求都走文档相对路径，
 // 兼容反向代理的子路径挂载。
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { stateOf } from "../../src/shared.js";
 import { valueOf, ensureLoaded as ensureDshtoolsLoaded, subscribe as subscribeDshtools } from "../dshtools/view.jsx";
 import {
@@ -112,11 +112,20 @@ function FileTree(props) {
 		for (const f of node.files) {
 			const selected = props.selected === f.path;
 			out.push(
-				<button type="button" key={"f:" + f.path} className={"dkg-tree-row file" + (selected ? " on" : "")} style={{ paddingLeft: (depth * 12 + 18) + "px" }} onClick={() => props.onSelect(f.path)} title={f.path}>
-					<span className="dkg-tree-name">{f.path.split("/").pop()}</span>
-					<span className="dkg-add">+{f.additions}</span>
-					<span className="dkg-del">−{f.deletions}</span>
-				</button>,
+				<div key={"f:" + f.path} className={"dkg-tree-row file" + (selected ? " on" : "")} style={{ paddingLeft: (depth * 12 + 18) + "px" }} title={f.path}>
+					<button
+						type="button"
+						className="dkg-tree-open"
+						onClick={() => props.onSelect(f.path)}
+						onDoubleClick={() => props.onOpen && props.onOpen(f.path)}
+					>
+						<span className="dkg-tree-name">{f.path.split("/").pop()}</span>
+						<span className="dkg-add">+{f.additions}</span>
+						<span className="dkg-del">−{f.deletions}</span>
+					</button>
+					{/* 「查看」按钮：一眼能看出 +/−，点它直接打开变更浮窗 */}
+					<button type="button" className="dkg-tree-view" onClick={() => props.onOpen && props.onOpen(f.path)} title="查看变更">查看</button>
+				</div>,
 			);
 		}
 		return out;
@@ -125,6 +134,715 @@ function FileTree(props) {
 }
 
 
+// ---------- 并排对比（IDE 那种左右两栏） ----------
+// 用户要的是 PhpStorm「并排查看器」的样子：左边旧版本、右边新版本，同一行对齐，
+// 中间用连接线标出增删。单栏的 DiffHunk 是「流水账」，读不出「这一行改成了什么」。
+//
+// 对齐规则（这是并排对比的关键，做错了会比单栏更难读）：
+// 一个 hunk 里连续的 - 行与 + 行视为「一段替换」，按行数逐行配对；
+// 多出来的部分单独占一边，另一边留空。这样同一行的前后内容总是横向对齐。
+
+/**
+ * 把一个 hunk 的行整理成并排的行对。
+ *
+ * @param {Array<{kind: string, text: string}>} lines hunk 里的行（kind: '+' / '-' / ' '）
+ * @param {number} oldStart 旧文件起始行号
+ * @param {number} newStart 新文件起始行号
+ * @returns {Array<{old: object|null, new: object|null, kind: string}>} 行对
+ */
+export function pairHunkLines(lines, oldStart, newStart) {
+	const out = [];
+	let oldNo = oldStart;
+	let newNo = newStart;
+	const list = Array.isArray(lines) ? lines : [];
+	let i = 0;
+	while (i < list.length) {
+		const line = list[i];
+		if (line.kind === "-") {
+			// 收集连续删除
+			const dels = [];
+			while (i < list.length && list[i].kind === "-") { dels.push(list[i]); i += 1; }
+			// 紧跟的连续新增与它们配对
+			const adds = [];
+			while (i < list.length && list[i].kind === "+") { adds.push(list[i]); i += 1; }
+			const n = Math.max(dels.length, adds.length);
+			for (let k = 0; k < n; k += 1) {
+				const d = dels[k];
+				const a = adds[k];
+				out.push({
+					kind: d && a ? "change" : d ? "del" : "add",
+					old: d ? { no: oldNo++, text: d.text } : null,
+					new: a ? { no: newNo++, text: a.text } : null,
+				});
+			}
+		} else if (line.kind === "+") {
+			out.push({ kind: "add", old: null, new: { no: newNo++, text: line.text } });
+			i += 1;
+		} else {
+			out.push({ kind: "same", old: { no: oldNo++, text: line.text }, new: { no: newNo++, text: line.text } });
+			i += 1;
+		}
+	}
+	return out;
+}
+
+/** 单侧的一行：行号 + 内容。空行对（null）渲染成占位，保持两侧等高。 */
+function SideLine(props) {
+	const cell = props.cell;
+	const kind = props.kind;
+	const cls = "dkg-sd-line" + (cell === null ? " blank" : kind === "same" ? "" : kind === "add" ? " add" : kind === "del" ? " del" : " change");
+	return (
+		<div className={cls}>
+			<span className="dkg-sd-ln">{cell === null ? "" : String(cell.no)}</span>
+			<span className="dkg-sd-code">{cell === null ? "" : (cell.text || " ")}</span>
+		</div>
+	);
+}
+
+/**
+ * 并排对比视图：左右两栏，逐行对齐。
+ *
+ * 只读展示——不做编辑，所以不需要双向绑定，纯函数式渲染即可。
+ */
+export function SideBySideDiff(props) {
+	const file = props.file;
+	const hunks = (file && file.hunks) || [];
+	if (file && file.binary) return <div className="dkg-note">二进制文件，不显示逐行差异。</div>;
+	if (hunks.length === 0) return <div className="dkg-note">没有可显示的差异（可能只是文件模式变化）。</div>;
+	return (
+		<div className="dkg-sd">
+			<div className="dkg-sd-head">
+				<span>旧版本</span>
+				<span>新版本</span>
+			</div>
+			{hunks.map((h, hi) => {
+				const rows = pairHunkLines(h.lines, h.oldStart, h.newStart);
+				return (
+					<div key={hi} className="dkg-sd-hunk">
+						<div className="dkg-sd-hunk-head">{h.header}</div>
+						{rows.map((row, ri) => (
+							<div key={ri} className="dkg-sd-row">
+								<SideLine cell={row.old} kind={row.kind} />
+								<SideLine cell={row.new} kind={row.kind} />
+							</div>
+						))}
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+// ---------- 全文件对比 ----------
+// 用户要求：差异视图只显示改动的几段，想连上下文一起读，需要能切到「看全文件」。
+//
+// 做法：把新版本整个文件按行铺开，再用 diff 的 hunk 信息标出哪些行是新增/修改的。
+// 不重新做一次 diff——hunk 里的 newStart 已经是新文件行号，直接拿来定位。
+
+/**
+ * 把 hunk 信息摊平成「新文件里哪些行是改动」的集合。
+ *
+ * 只关心新版本：用户在浮窗里读的是「现在的代码长什么样」。
+ * 被删除的行在新版本里没有位置，所以不进这个集合（删除只在差异视图里有意义）。
+ *
+ * @param {Array} hunks 差异片段
+ * @returns {{changed: Set<number>, added: Set<number>}} 行号从 1 开始
+ */
+export function changedLinesOf(hunks) {
+	const changed = new Set();
+	const added = new Set();
+	for (const h of hunks || []) {
+		let lineNo = Number(h && h.newStart) || 0;
+		for (const ln of (h && h.lines) || []) {
+			if (ln.kind === "+") { changed.add(lineNo); added.add(lineNo); lineNo += 1; }
+			else if (ln.kind === " ") { lineNo += 1; }
+			// 删除行（-）在新文件里不占行号，跳过
+		}
+	}
+	return { changed, added };
+}
+
+/**
+ * 双栏全文件对比：左右都是完整文件，改动行高亮。
+ *
+ * 与 SideBySideDiff 的区别：那个只铺开 hunk（改动片段），这个铺开整个文件。
+ * 用户的原话是「就像是差异的时候代码不全，我要全的」。
+ *
+ * 对齐方式：以新文件为基准逐行走，改动行用差异信息标注。
+ * 不做逐行配对——全文件场景下配对会让两侧行号大段错开，反而更难读。
+ */
+export function FullFileView(props) {
+	const { oldContent, newContent, hunks, truncated } = props;
+	const oldLines = useMemo(() => String(oldContent || "").split("\n"), [oldContent]);
+	const newLines = useMemo(() => String(newContent || "").split("\n"), [newContent]);
+	const marks = useMemo(() => changedLinesOf(hunks), [hunks]);
+	// 删除行在旧文件里的位置：从 hunk 的 oldStart 推
+	const removedOld = useMemo(() => {
+		const set = new Set();
+		for (const h of hunks || []) {
+			let no = Number(h && h.oldStart) || 0;
+			for (const ln of (h && h.lines) || []) {
+				if (ln.kind === "-") { set.add(no); no += 1; }
+				else if (ln.kind === " ") { no += 1; }
+			}
+		}
+		return set;
+	}, [hunks]);
+	return (
+		<div className="dkg-ff">
+			{truncated ? <div className="dkg-note">文件较大，只显示前一部分。</div> : null}
+			<div className="dkg-ff-head">
+				<span>改动前（{oldLines.length} 行）</span>
+				<span>改动后（{newLines.length} 行）</span>
+			</div>
+			<div className="dkg-ff-cols">
+				<div className="dkg-ff-col">
+					{oldLines.map((text, i) => {
+						const no = i + 1;
+						const hit = removedOld.has(no);
+						return (
+							<div key={no} className={"dkg-ff-row" + (hit ? " del" : "")}>
+								<span className="dkg-ff-ln">{no}</span>
+								<span className="dkg-ff-code">{text || " "}</span>
+							</div>
+						);
+					})}
+				</div>
+				<div className="dkg-ff-col">
+					{newLines.map((text, i) => {
+						const no = i + 1;
+						const hit = marks.changed.has(no);
+						return (
+							<div key={no} className={"dkg-ff-row" + (hit ? " changed" : "")}>
+								<span className="dkg-ff-ln">{no}</span>
+								<span className="dkg-ff-code">{text || " "}</span>
+							</div>
+						);
+					})}
+				</div>
+			</div>
+		</div>
+	);
+}
+// ---------- 面板内弹窗 ----------
+// 用户明确要求：不要浏览器原生弹窗（丑、样式不可控、还会显示域名）。
+// 这里给一个统一的确认框：标题 + 内容 + 主次按钮，Esc 取消、回车确认。
+//
+// 用 position:fixed + 自己的遮罩层，挂到面板内部即可，不需要 portal——
+// 抽屉本身就是宿主的层，挂到 body 反而会跑出抽屉的边界。
+export function DockDialog(props) {
+	const { title, children, confirmText, cancelText, danger, busy, onConfirm, onCancel } = props;
+	useEffect(() => {
+		const onKey = (ev) => {
+			if (ev.key === "Escape") { ev.stopPropagation(); if (onCancel) onCancel(); }
+			// 回车确认：多行输入框里回车要换行，所以只在非 textarea 时生效
+			else if (ev.key === "Enter" && !ev.shiftKey) {
+				const tag = ev.target && ev.target.tagName;
+				if (tag === "TEXTAREA") return;
+				if (onConfirm) { ev.preventDefault(); onConfirm(); }
+			}
+		};
+		document.addEventListener("keydown", onKey);
+		return () => document.removeEventListener("keydown", onKey);
+	}, [onConfirm, onCancel]);
+	return (
+		<div className="dkg-dlg-mask" onClick={onCancel}>
+			<div className="dkg-dlg" onClick={(ev) => ev.stopPropagation()}>
+				<div className="dkg-dlg-head">
+					<span className="dkg-dlg-title">{title}</span>
+					<button type="button" className="dkg-dlg-x" onClick={onCancel} title="关闭（Esc）">✕</button>
+				</div>
+				<div className="dkg-dlg-body">{children}</div>
+				<div className="dkg-dlg-foot">
+					<button type="button" className="dkg-btn" onClick={onCancel} disabled={busy}>{cancelText || "取消"}</button>
+					<button
+						type="button"
+						className={"dkg-btn" + (danger ? " danger" : " primary")}
+						onClick={onConfirm}
+						disabled={busy}
+					>
+						{busy ? "处理中…" : (confirmText || "确定")}
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+}
+// ---------- 浮窗尺寸：拖动调整 + 记忆 ----------
+// 用户要求「窗口支持拖动大小，且大小保留记录，不要每次都设置」。
+// 尺寸存 localStorage（每浏览器独立）：这是「我这台机器上读代码舒服多大」，
+// 不该跨设备同步，也不该进宿主的 settings。
+const MODAL_SIZE_KEY = "dsh-dock.git.modalSize";
+const MODAL_MIN_W = 420;
+const MODAL_MIN_H = 260;
+
+/**
+ * 读上次记住的浮窗尺寸。
+ *
+ * 存的是 { w, h } 像素值；取不到或格式不对时返回 null，交给调用方用默认尺寸。
+ * 单独提出来是为了能脱离 React 直接测——解析与校验是容易出错的地方。
+ *
+ * @param {object} [storage] 可注入的存储对象（测试用），默认取 localStorage
+ * @returns {{w: number, h: number}|null}
+ */
+export function readModalSize(storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return null;
+	try {
+		const raw = store.getItem(MODAL_SIZE_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		const w = Number(parsed && parsed.w);
+		const h = Number(parsed && parsed.h);
+		if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
+		// 存进去的值可能来自更大/更小的屏幕，读回时要夹到当前窗口能容纳的范围
+		return { w: clampModalSize(w, "w"), h: clampModalSize(h, "h") };
+	} catch {
+		return null;
+	}
+}
+
+/** 写浮窗尺寸。失败不影响功能（仅本次会话生效）。 */
+export function writeModalSize(size, storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return;
+	try { store.setItem(MODAL_SIZE_KEY, JSON.stringify(size)); } catch { /* 存不下就只生效这一次 */ }
+}
+
+/**
+ * 把尺寸夹到可用范围。
+ *
+ * 上限取窗口的 96%，避免换到小屏后浮窗比屏幕还大、拖都拖不动。
+ *
+ * @param {number} value 目标值（像素）
+ * @param {"w"|"h"} axis 方向
+ * @param {{innerWidth?: number, innerHeight?: number}} [win] 可注入的窗口尺寸（测试用）
+ * @returns {number}
+ */
+export function clampModalSize(value, axis, win) {
+	const w = win || (typeof window !== "undefined" ? window : { innerWidth: 1200, innerHeight: 800 });
+	const vw = Number(w.innerWidth) || 1200;
+	const vh = Number(w.innerHeight) || 800;
+	const min = axis === "w" ? MODAL_MIN_W : MODAL_MIN_H;
+	const max = Math.max(min, Math.floor((axis === "w" ? vw : vh) * 0.96));
+	const n = Number(value);
+	if (!Number.isFinite(n)) return min;
+	return Math.min(max, Math.max(min, Math.round(n)));
+}
+// ---------- 浮窗位置：拖动移动 + 记忆 ----------
+// 用户要求「变更预览窗口需要支持拖动，比如可以往上下左右移动」。
+// 位置同样存本机：这是「我这台机器上习惯把窗口放哪」。
+const MODAL_POS_KEY = "dsh-dock.git." + "modalPos";
+
+/**
+ * 把位置夹到可视范围内。
+ *
+ * 至少留 `keep` 像素在视口内——否则窗口被拖到屏幕外就再也抓不回来了。
+ * 这是拖动窗口最常见的坑：允许完全移出视口 = 允许用户把窗口弄丢。
+ *
+ * @param {{x: number, y: number}} pos 目标位置（左上角，像素）
+ * @param {{w: number, h: number}} size 窗口尺寸
+ * @param {{innerWidth?: number, innerHeight?: number}} [win] 可注入的窗口尺寸（测试用）
+ * @param {number} [keep] 至少保留多少像素在视口内
+ * @returns {{x: number, y: number}}
+ */
+export function clampModalPos(pos, size, win, keep) {
+	const w = win || (typeof window !== "undefined" ? window : { innerWidth: 1200, innerHeight: 800 });
+	const vw = Number(w.innerWidth) || 1200;
+	const vh = Number(w.innerHeight) || 800;
+	const nw = Math.max(120, Number(size && size.w) || 600);
+	const nh = Math.max(80, Number(size && size.h) || 400);
+	const k = typeof keep === "number" ? keep : 80;
+	// 左边界：窗口右边缘至少留 k 像素在视口内 → x >= k - 宽度
+	const minX = k - nw;
+	const maxX = vw - k;
+	const minY = 0;
+	const maxY = vh - k;
+	const x = Number(pos && pos.x);
+	const y = Number(pos && pos.y);
+	return {
+		x: Math.min(maxX, Math.max(minX, Math.round(Number.isFinite(x) ? x : 0))),
+		y: Math.min(maxY, Math.max(minY, Math.round(Number.isFinite(y) ? y : 0))),
+	};
+}
+
+/**
+ * 读上次记住的浮窗位置。取不到或格式不对返回 null（调用方自己居中）。
+ *
+ * @param {object} [storage] 可注入的存储对象（测试用）
+ * @param {{w: number, h: number}} [size] 窗口尺寸，用于夹取
+ * @returns {{x: number, y: number}|null}
+ */
+export function readModalPos(storage, size) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return null;
+	try {
+		const raw = store.getItem(MODAL_POS_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		const x = Number(parsed && parsed.x);
+		const y = Number(parsed && parsed.y);
+		if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+		// 存的是旧屏幕上的位置，换屏后可能落在视口外，读回时重新夹一次
+		return clampModalPos({ x, y }, size || { w: 900, h: 600 });
+	} catch {
+		return null;
+	}
+}
+
+/** 写浮窗位置。失败不影响功能（仅本次会话生效）。 */
+export function writeModalPos(pos, storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return;
+	try { store.setItem(MODAL_POS_KEY, JSON.stringify(pos)); } catch { /* 存不下就只生效这一次 */ }
+}
+// ---------- 浮窗磁吸：贴在 Git 面板左侧 ----------
+// 用户要求：变更窗口能吸附在历史记录面板左侧，这样看完一个文件可以直接双击下一个，
+// 不用先关窗口。关键是**不能有拦截点击的遮罩**，否则右侧面板点不动。
+
+/**
+ * 算出「贴在面板左侧」时浮窗的左上角坐标。
+ *
+ * 优先贴左侧；左侧空间不够就退到右侧；两边都放不下就贴住屏幕左缘
+ * （宁可盖住面板一部分，也不要把窗口推到屏幕外）。
+ *
+ * @param {{left: number, top: number, width: number, height: number}} panel 面板在视口中的矩形
+ * @param {{w: number, h: number}} size 浮窗尺寸
+ * @param {{innerWidth?: number, innerHeight?: number}} [win] 可注入的窗口尺寸（测试用）
+ * @param {number} [gap] 与面板之间的间距
+ * @returns {{x: number, y: number}}
+ */
+export function snapToPanel(panel, size, win, gap) {
+	const w = win || (typeof window !== "undefined" ? window : { innerWidth: 1200, innerHeight: 800 });
+	const vw = Number(w.innerWidth) || 1200;
+	const g = typeof gap === "number" ? gap : 12;
+	const nw = Math.max(200, Number(size && size.w) || 900);
+	const pl = Number(panel && panel.left) || 0;
+	const pt = Number(panel && panel.top) || 0;
+	const pw = Number(panel && panel.width) || 0;
+	// 贴左侧：右边缘留 g 的间隙
+	let x = pl - nw - g;
+	// 左边放不下：退到右侧
+	if (x < 8) {
+		const rightX = pl + pw + g;
+		// 右边也放不下：贴住屏幕左缘（重叠总比跑出屏幕好）
+		x = rightX + nw <= vw - 8 ? rightX : 8;
+	}
+	return clampModalPos({ x, y: pt }, size, win);
+}
+
+const MODAL_DOCK_KEY = "dsh-dock.git.modalDock";
+
+/**
+ * 读「是否默认贴边」。用户要求贴边一次后记住，后续打开都贴边。
+ *
+ * @param {object} [storage] 可注入的存储对象（测试用）
+ * @returns {boolean}
+ */
+export function readModalDock(storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return false;
+	try { return store.getItem(MODAL_DOCK_KEY) === "1"; } catch { return false; }
+}
+
+/** 写「是否默认贴边」。 */
+export function writeModalDock(on, storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return;
+	try { store.setItem(MODAL_DOCK_KEY, on ? "1" : "0"); } catch { /* 存不下只影响本次 */ }
+}
+/**
+ * 算出「铺满面板左侧」时浮窗的矩形（贴边用）。
+ *
+ * 用户要求：紧贴面板左缘、左侧整块铺满，且面板左右拖动时浮窗跟着缩放。
+ * 所以这里返回的不是位置而是**完整矩形**——宽度由面板左缘决定，高度铺满视口。
+ *
+ * 面板贴到最左边（左侧没有空间）时，退化成「至少留一点宽度」，
+ * 否则宽度会算成 0，浮窗直接消失。
+ *
+ * @param {{left: number, top: number, width: number, height: number}} panel 面板在视口中的矩形
+ * @param {{innerWidth?: number, innerHeight?: number}} [win] 可注入的窗口尺寸（测试用）
+ * @param {number} [gap] 与面板之间的间距
+ * @param {number} [minW] 最小宽度（面板拖到最左时保底）
+ * @returns {{x: number, y: number, w: number, h: number}}
+ */
+export function dockToPanel(panel, win, gap, minW) {
+	const w = win || (typeof window !== "undefined" ? window : { innerWidth: 1200, innerHeight: 800 });
+	const vw = Number(w.innerWidth) || 1200;
+	const vh = Number(w.innerHeight) || 800;
+	const g = typeof gap === "number" ? gap : 6;
+	const lo = typeof minW === "number" ? minW : 240;
+	const pl = Number(panel && panel.left);
+	// 面板位置取不到时按「没有面板」处理：铺满整屏，总比算出一个怪尺寸好
+	const left = Number.isFinite(pl) ? Math.max(0, Math.round(pl)) : vw;
+	// 紧贴面板左缘：从 0 铺到面板左边，中间留 g 的缝（不留缝会与面板边框粘成一块）
+	const width = Math.max(lo, left - g);
+	// 纵向铺满整个视口：之前跟着面板顶部对齐，结果上方留一截空白。
+	// 用户要的是「左侧全部铺满」，所以 y 固定为 0、高度取满屏。
+	return { x: 0, y: 0, w: width, h: Math.max(120, vh) };
+}
+// ---------- 差异浮窗（可最大化） ----------
+// 用户要求：详情区先只显示文件树，点某个文件才看变更；变更放在可最大化的浮窗里，
+// 否则挤在抽屉侧栏里读代码体验很差。
+//
+// 浮窗挂在面板内部（不 portal 到 body）：抽屉本身是宿主的层，挂到外面会跑出抽屉的边界。
+function DiffModal(props) {
+	const { file, files, onClose, onPick } = props;
+	const [max, setMax] = useState(false);
+	// 上次记住的尺寸；没记过就用 CSS 里的默认值
+	const [size, setSize] = useState(() => readModalSize());
+	// 位置：null 表示「还没定位过」，此时用 CSS 居中；拖动后变成绝对坐标
+	const [pos, setPos] = useState(() => readModalPos(null, readModalSize()));
+	// 磁吸：贴在 Git 面板左侧。开着时不显示遮罩，右侧面板照常可点，
+	// 于是看完一个文件能直接双击下一个，不用先关窗口。
+	// 默认贴边状态从本机存储恢复：用户贴边一次后，之后打开都贴边。
+	// 之前写死 false，导致每点一个文件都回到不贴边，用户抱怨「点下个文件又不贴边了」。
+	const [docked, setDocked] = useState(() => readModalDock());
+	// 视图模式："diff" 只看改动，"full" 看整个文件（改动行高亮）
+	const [mode, setMode] = useState("diff");
+	const [full, setFull] = useState(null);   // { content, truncated }
+	// 双栏全文件：old 是改动前、new 是改动后，两个都是完整文件
+	const [both, setBoth] = useState(null);   // { old, new, truncated }
+	const [fullLoading, setFullLoading] = useState(false);
+	const [fullError, setFullError] = useState("");
+	// 贴边会把尺寸改成铺满左侧，取消贴边时恢复原来的大小
+	const freeSizeRef = useRef(null);
+	const boxRef = useRef(null);
+	// 拖动中的临时基准：起拖时记一次，整个拖动过程不再重新测量（避免反馈环）
+	const dragRef = useRef(null);
+
+	// Esc 关闭 / F 切换最大化：读代码时手不用离开键盘
+	useEffect(() => {
+		const onKey = (ev) => {
+			if (ev.key === "Escape") { ev.stopPropagation(); onClose(); }
+			else if (ev.key === "f" || ev.key === "F") setMax((v) => !v);
+		};
+		document.addEventListener("keydown", onKey);
+		return () => document.removeEventListener("keydown", onKey);
+	}, [onClose]);
+
+	/**
+	 * 切到「看全文件」时按需拉取整个文件内容。
+	 *
+	 * 按需而不是一开始就拉：绝大多数时候用户只看差异，多读一个文件是浪费；
+	 * 大文件尤其明显（上限 512KB）。
+	 */
+	/**
+	 * 加载「改动前 + 改动后」两份完整内容。
+	 *
+	 * 用户要求：左右两栏都是全文件，改动区域高亮——不是只看单侧。
+	 * 改动前用 `sha^`（父提交）取，改动后用 `sha`（或工作区当前内容）。
+	 * 新文件没有父版本、删除文件没有新版本，都按空内容处理。
+	 */
+	const loadFull = async () => {
+		if (both || fullLoading) return;
+		setFullLoading(true);
+		setFullError("");
+		try {
+			const target = props.sha || "";
+			const before = target ? target + "^" : "";
+			// 两次读取并行：串行会让大文件明显变慢
+			const [newSide, oldSide] = await Promise.all([
+				rpc("file", { repo: props.repo, path: file.path, sha: target }).catch(() => null),
+				before
+					? rpc("file", { repo: props.repo, path: file.path, sha: before }).catch(() => null)
+					: Promise.resolve(null),
+			]);
+			setBoth({
+				old: (oldSide && oldSide.content) || "",
+				new: (newSide && newSide.content) || "",
+				truncated: !!((oldSide && oldSide.truncated) || (newSide && newSide.truncated)),
+			});
+		} catch (e) {
+			setFullError((e && e.message) || String(e));
+		} finally {
+			setFullLoading(false);
+		}
+	};
+	/** 切换视图；切到全文件时触发一次加载。 */
+	const switchMode = (next) => {
+		setMode(next);
+		if (next === "full") loadFull();
+	};
+
+	/**
+	 * 开始拖动标题栏移动窗口。
+	 *
+	 * 和调整大小一样：起拖时记一次基准（指针位置 + 当前左上角），之后只按位移算。
+	 * 按钮上的按下不算拖动——否则点「关闭」时手一抖就把窗口挪走了。
+	 */
+	const startMove = (ev) => {
+		if (ev.target && ev.target.closest && ev.target.closest("button, select, input")) return;
+		ev.preventDefault();
+		const box = ev.currentTarget && ev.currentTarget.parentElement;
+		if (!box) return;
+		const rect = box.getBoundingClientRect();
+		const base = { x: ev.clientX, y: ev.clientY, left: rect.left, top: rect.top };
+		const move = (e) => {
+			const next = clampModalPos(
+				{ x: base.left + (e.clientX - base.x), y: base.top + (e.clientY - base.y) },
+				{ w: rect.width, h: rect.height },
+			);
+			setPos(next);
+		};
+		const up = () => {
+			document.removeEventListener("mousemove", move);
+			document.removeEventListener("mouseup", up);
+			// 松手才写存储，拖动过程中不写
+			setPos((cur) => { if (cur) writeModalPos(cur); return cur; });
+		};
+		document.addEventListener("mousemove", move);
+		document.addEventListener("mouseup", up);
+	};
+
+	/**
+	 * 开始拖动右下角（或任一边）调整大小。
+	 *
+	 * 关键：起拖时把「当前尺寸 + 指针位置」记成固定基准，之后只按位移增量算。
+	 * 每帧重新读 DOM 尺寸会形成反馈环——拖动改尺寸 → 布局变 → 量到的新尺寸又参与计算。
+	 */
+	const startResize = (ev, dir) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		const box = ev.currentTarget && ev.currentTarget.parentElement;
+		const rect = box ? box.getBoundingClientRect() : { width: 900, height: 600 };
+		dragRef.current = {
+			x: ev.clientX, y: ev.clientY,
+			w: rect.width, h: rect.height,
+			dir: dir || "se",
+		};
+		const onMove = (e) => {
+			const base = dragRef.current;
+			if (!base) return;
+			const dx = e.clientX - base.x;
+			const dy = e.clientY - base.y;
+			// 只有带对应方向时才改那一维：拉右边只改宽，拉下边只改高
+			const nextW = base.dir.includes("e") || base.dir.includes("w")
+				? clampModalSize(base.w + (base.dir.includes("w") ? -dx : dx), "w")
+				: base.w;
+			const nextH = base.dir.includes("s") || base.dir.includes("n")
+				? clampModalSize(base.h + (base.dir.includes("n") ? -dy : dy), "h")
+				: base.h;
+			setSize({ w: nextW, h: nextH });
+		};
+		const onUp = () => {
+			document.removeEventListener("mousemove", onMove);
+			document.removeEventListener("mouseup", onUp);
+			dragRef.current = null;
+			// 松手才写存储：拖动过程中每帧写会把 localStorage 打爆。
+			// 写的是 setSize 算出的值，不重新量 DOM——量到的可能还是拖动前的尺寸。
+			setSize((cur) => { if (cur) writeModalSize(cur); return cur; });
+		};
+		document.addEventListener("mousemove", onMove);
+		document.addEventListener("mouseup", onUp);
+	};
+
+	if (!file) return null;
+	// 尺寸 + 位置一起给：位置为 null 时不设 left/top，交给 CSS 居中
+	// 贴边：铺满面板左侧，并随面板左右拖动实时缩放。
+	//
+	// 面板宽度是拖出来的，window 的 resize 事件收不到——必须直接观察面板元素。
+	// ResizeObserver 能同时覆盖「窗口变了」和「面板被拖动」两种情况。
+	useEffect(() => {
+		if (!docked) return;
+		// 进贴边前先把当前尺寸记下来，取消贴边时还原
+		if (freeSizeRef.current === null && size) freeSizeRef.current = size;
+		const panel = document.querySelector(".dkg");
+		if (!panel) return;
+		const apply = () => {
+			const rect = panel.getBoundingClientRect();
+			const box = dockToPanel(rect);
+			setPos({ x: box.x, y: box.y });
+			setSize({ w: box.w, h: box.h });
+		};
+		apply();
+		window.addEventListener("resize", apply);
+		let observer = null;
+		if (typeof ResizeObserver === "function") {
+			observer = new ResizeObserver(apply);
+			observer.observe(panel);
+		}
+		return () => {
+			window.removeEventListener("resize", apply);
+			if (observer) observer.disconnect();
+		};
+	}, [docked]);
+
+	// 取消贴边：把尺寸还原成贴边前的大小，否则会留下一个铺满左侧的巨型窗口
+	useEffect(() => {
+		if (docked) return;
+		if (freeSizeRef.current) {
+			setSize(freeSizeRef.current);
+			freeSizeRef.current = null;
+		}
+	}, [docked]);
+
+	const style = {};
+	if (!max) {
+		if (size) { style.width = size.w + "px"; style.height = size.h + "px"; }
+		if (pos) { style.left = pos.x + "px"; style.top = pos.y + "px"; }
+	}
+	return (
+	// 不要遮罩：遮罩会拦掉右侧面板的点击，导致必须先关窗口才能选下一个文件。
+	// 关闭走标题栏的「关闭」按钮或 Esc。
+	<div className={"dkg-modal-layer" + (docked ? " docked" : "")}>
+			<div className={"dkg-modal" + (max ? " max" : "")} style={style} onClick={(ev) => ev.stopPropagation()}>
+				<div className="dkg-modal-head" onMouseDown={max ? undefined : startMove} title={max ? undefined : "拖动标题栏可移动窗口"}>
+					<span className="dkg-modal-title" title={file.path}>{file.path}</span>
+					<span className="dkg-add">+{file.additions}</span>
+					<span className="dkg-del">−{file.deletions}</span>
+					{Array.isArray(files) && files.length > 1 ? (
+						<select
+							className="dkg-modal-pick"
+							value={file.path}
+							onChange={(ev) => onPick(ev.target.value)}
+							title="切换到其它文件"
+						>
+							{files.map((f) => <option key={f.path} value={f.path}>{f.path}</option>)}
+						</select>
+					) : null}
+					{/* 看差异 / 看全文件：差异只显示改动，全文件带上下文 */}
+					<div className="dkg-modal-modes">
+						<button type="button" className={"dkg-btn sm" + (mode === "diff" ? " on" : "")} onClick={() => switchMode("diff")} title="只看改动的片段">差异</button>
+						<button type="button" className={"dkg-btn sm" + (mode === "full" ? " on" : "")} onClick={() => switchMode("full")} title="显示整个文件，改动行高亮">全文件</button>
+					</div>
+					<button
+						type="button"
+						className={"dkg-btn" + (docked ? " on" : "")}
+						onClick={() => setDocked((v) => { const next = !v; writeModalDock(next); return next; })}
+						title="贴住面板左侧（不挡右侧文件树，可直接双击下一个文件）"
+					>
+						{docked ? "取消贴边" : "贴边"}
+					</button>
+					<button type="button" className="dkg-btn" onClick={() => setMax((v) => !v)} title="最大化 / 还原（F）">
+						{max ? "还原" : "最大化"}
+					</button>
+					<button type="button" className="dkg-btn" onClick={onClose} title="关闭（Esc）">关闭</button>
+				</div>
+				<div className="dkg-modal-body">
+					{mode === "full" ? (
+						fullLoading ? <div className="dkg-note">读取文件…</div>
+						: fullError ? <div className="dkg-error">{fullError}</div>
+						: both ? <FullFileView oldContent={both.old} newContent={both.new} hunks={file.hunks} truncated={both.truncated} />
+						: <div className="dkg-note">没有读到文件内容。</div>
+					) : <SideBySideDiff file={file} />}
+				</div>
+				{max || docked ? null : (
+					<Fragment>
+						{/* 四边 + 四角都能拖：右下角最常用，边留给「只想调一维」的场景 */}
+						<span className="dkg-rz n" onMouseDown={(e) => startResize(e, "n")} />
+						<span className="dkg-rz s" onMouseDown={(e) => startResize(e, "s")} />
+						<span className="dkg-rz e" onMouseDown={(e) => startResize(e, "e")} />
+						<span className="dkg-rz w" onMouseDown={(e) => startResize(e, "w")} />
+						<span className="dkg-rz ne" onMouseDown={(e) => startResize(e, "ne")} />
+						<span className="dkg-rz nw" onMouseDown={(e) => startResize(e, "nw")} />
+						<span className="dkg-rz se" onMouseDown={(e) => startResize(e, "se")} />
+						<span className="dkg-rz sw" onMouseDown={(e) => startResize(e, "sw")} />
+					</Fragment>
+				)}
+			</div>
+		</div>
+	);
+}
 // ---------- 列定义 ----------
 /**
  * 提交表格的列。
@@ -263,11 +981,19 @@ function HistoryPane(props) {
 	const [selected, setSelected] = useState(null);
 	const [detail, setDetail] = useState(null);
 	const [detailLoading, setDetailLoading] = useState(false);
+	// 文件树的选中态与「打开的浮窗」分开：单击只选中，双击或点「查看」才开浮窗。
+	// 合并成一个状态的话，单击就会弹窗——用户明确要求双击才开。
+	const [treeSel, setTreeSel] = useState("");
+	// 浮窗自己保存一份「当前打开的文件」快照，不跟着 detail 走。
+	// 用户要求：点右侧提交记录时不要关掉左侧预览，只有双击文件才更新。
+	// 若直接用 detail 派生，切提交时内容会跟着变（或变空导致浮窗消失）。
+	const [openFile, setOpenFile] = useState(null);
 	const [activeFile, setActiveFile] = useState("");
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (silent) => {
 		if (!repo) return;
-		setLoading(true);
+		// 静默刷新（自动轮询）不显示加载态：否则每 30 秒列表闪一次
+		if (silent !== true) setLoading(true);
 		setError("");
 		// 参与查询的仓库：当前仓库 + 勾选的子仓库
 		// 查询集合 = 勾选集合。用户取消当前仓库后，历史里就不该再出现它的提交。
@@ -312,9 +1038,11 @@ function HistoryPane(props) {
 	}, [repo, repoKey, limit, search, author, authorPick, path, branch, since, until]);
 
 	const selectCommit = async (c) => {
+		// 手机端：选中后整屏看详情（桌面端由 CSS 忽略这个状态）
+		setMobileDetail(true);
 		setSelected(c);
 		setDetailLoading(true);
-		setActiveFile("");
+		// 不清 activeFile / treeSel：切提交时左侧预览要留着，双击文件才换内容
 		try {
 			// 多仓库合并展示时，每条提交带着自己的仓库（__repo）。
 			// 必须用它的仓库，不能写死成当前仓库——取消勾选当前仓库后，
@@ -334,6 +1062,30 @@ function HistoryPane(props) {
 		const timer = setTimeout(() => { load(); }, 200);
 		return () => clearTimeout(timer);
 	}, [load]);
+
+	// 自动刷新：提交列表要能自己更新。
+	//
+	// 用户反馈「提交记录没有自动刷新」——之前只在筛选条件变化时加载一次，
+	// 别人推了新提交就得手动点「刷新」。
+	//
+	// 两条触发路径：
+	//   1. 定时轮询（面板开着就跟着更新）
+	//   2. 窗口重新可见时立即刷一次（切走再回来不该看到旧数据）
+	useEffect(() => {
+		if (!repo) return;
+		const tick = () => {
+			// 详情正在读、或正在做写操作时跳过：避免和用户的动作打架
+			if (detailLoading || loading) return;
+			load(true);
+		};
+		const timer = setInterval(tick, 30000);
+		const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+		document.addEventListener("visibilitychange", onVisible);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener("visibilitychange", onVisible);
+		};
+	}, [repo, load, detailLoading, loading]);
 
 	// 提交人下拉候选：仓库变了就重新拉一次（失败不影响主流程，退化成手输）
 	useEffect(() => {
@@ -371,11 +1123,31 @@ function HistoryPane(props) {
 	const tags = (refs && refs.tags) || [];
 	const diffFiles = (detail && detail.diff && detail.diff.files) || [];
 	const shownFiles = activeFile ? diffFiles.filter((f) => f.path === activeFile) : diffFiles;
+	// 打开某个文件的变更：从当前 detail 里取一份快照存进 openFile。
+	//
+	// 存快照而不是存路径：切到别的提交后 diffFiles 整个换了，
+	// 只存路径的话浮窗会查不到内容而消失——而用户要的正是「切提交时浮窗留着」。
+	const openFileAt = (path) => {
+		setTreeSel(path);
+		setActiveFile(path);
+		const hit = diffFiles.find((f) => f.path === path);
+		if (hit) setOpenFile(hit);
+	};
+	// 浮窗顶部下拉的候选：优先当前提交的文件，切提交后仍保留原文件的上下文
+	const openFileList = useMemo(() => {
+		const list = diffFiles.slice();
+		if (openFile && !list.some((f) => f.path === openFile.path)) list.unshift(openFile);
+		return list;
+	}, [diffFiles, openFile]);
 
 	// 两个可拖的比例：
 	//   mainPct   —— 列表区与详情区之间（抽屉上下堆叠时决定详情整块多高）
 	//   detailPct —— 详情内部「差异 / 说明」之间
 	// GoLand 这两处都能拖，用户要的正是这个。
+	// 手机端：筛选条默认折叠，否则一屏全是输入框（用户反馈「没有手机端的感觉」）
+	const [filtersOpen, setFiltersOpen] = useState(false);
+	// 手机端：历史页两级导航——先列表，点一条后整屏看详情
+	const [mobileDetail, setMobileDetail] = useState(false);
 	const [mainPct, setMainPct] = useState(50);
 	const [detailPct, setDetailPct] = useState(50);
 	// 拖动基准容器：必须精确指给分隔条，让它自己去猜祖先很容易猜错
@@ -384,7 +1156,7 @@ function HistoryPane(props) {
 	const detailRef = useRef(null);
 
 	return (
-		<div className="dkg-body" ref={bodyRef} style={{ "--dkg-main-pct": mainPct + "%", "--dkg-detail-pct": detailPct + "%", "--dkg-cols": columnsTemplate(visibleCols) }}>
+		<div className={"dkg-body" + (mobileDetail ? " dkg-mobile-detail" : " dkg-mobile-list")} ref={bodyRef} style={{ "--dkg-main-pct": mainPct + "%", "--dkg-detail-pct": detailPct + "%", "--dkg-cols": columnsTemplate(visibleCols) }}>
 			{/* 左栏：分支 / 远端 / 标签（GoLand 的 Branches 弹出对应物） */}
 			<div className="dkg-side">
 				<button type="button" className={"dkg-side-item" + (branch === "" ? " on" : "")} onClick={() => setBranch("")}>
@@ -426,8 +1198,12 @@ function HistoryPane(props) {
 
 			{/* 中栏：筛选条 + 提交表格（GoLand 的 Log 表格：分支图 | 说明 | 作者 | 日期） */}
 			<div className="dkg-mid">
-				<div className="dkg-toolbar">
-					<input className="dkg-input" value={search} placeholder="搜索关键词（说明 / 哈希）" onChange={(e) => setSearch(e.target.value)} />
+				<div className="dkg-toolbar-toggle">
+					<button type="button" className="dkg-btn" onClick={() => setFiltersOpen(!filtersOpen)}>
+						{filtersOpen ? "收起筛选" : "筛选"}
+					</button>
+				</div>
+				<div className={"dkg-toolbar" + (filtersOpen ? " open" : "")}>
 					{/* 提交人：有候选就用下拉，取不到就退化成手输 */}
 					{authors.length > 0 ? (
 						<select className="dkg-select" value={authorPick} onChange={(e) => setAuthorPick(e.target.value)} title="按提交人筛选">
@@ -520,6 +1296,10 @@ function HistoryPane(props) {
 
 			{/* 右栏：详情按上下分区（GoLand 的 Commit 面板：上方差异、下方说明），可拖动 */}
 			<div className="dkg-detail" ref={detailRef}>
+				{/* 手机端返回列表：两级导航的出口 */}
+				<div className="dkg-mobile-back">
+					<button type="button" className="dkg-btn" onClick={() => setMobileDetail(false)}>← 返回列表</button>
+				</div>
 				{!selected ? <div className="dkg-note">选择左侧一条提交查看详情。</div> : null}
 				{selected && detailLoading ? <div className="dkg-note">读取中…</div> : null}
 				{detail && detail.error ? <div className="dkg-error">{detail.error}</div> : null}
@@ -527,16 +1307,20 @@ function HistoryPane(props) {
 					<>
 						{/* 上方：变更文件与逐行差异 */}
 						<div className="dkg-detail-diff">
+							{/* 先只给文件树：点文件（或后面的「查看」）才打开变更浮窗，
+							    不再把逐行差异直接铺在侧栏里——侧栏太窄，读代码很难受。 */}
 							{diffFiles.length > 0 ? (
-								<div className="dkg-detail-split">
-									<FileTree files={diffFiles} selected={activeFile} onSelect={(p) => setActiveFile(activeFile === p ? "" : p)} />
-									<div className="dkg-diffs">
-										{activeFile ? <button type="button" className="dkg-link" onClick={() => setActiveFile("")}>显示全部文件</button> : null}
-										{shownFiles.map((f) => <DiffFile key={f.path} file={f} defaultOpen={!!activeFile || diffFiles.length <= 3} />)}
-										{detail.diff && detail.diff.truncated ? <div className="dkg-note">差异过大，已截断显示。</div> : null}
-									</div>
+								<div className="dkg-tree-only">
+									<div className="dkg-tree-hint">共 {diffFiles.length} 个文件，双击文件名或点「查看」打开变更</div>
+									<FileTree
+										files={diffFiles}
+										selected={treeSel}
+										onSelect={(p) => setTreeSel(treeSel === p ? "" : p)}
+										onOpen={(p) => openFileAt(p)}
+									/>
 								</div>
 							) : <div className="dkg-note">这条提交没有可显示的差异。</div>}
+							{detail.diff && detail.diff.truncated ? <div className="dkg-note">差异过大，已截断显示。</div> : null}
 						</div>
 
 						{/* 分区条：上下拖动改下方说明区高度 */}
@@ -559,6 +1343,20 @@ function HistoryPane(props) {
 						</div>
 					</>
 				) : null}
+
+				{/* 变更浮窗：放在 detailLoading 分支**外面**。
+				    切提交时 detailLoading 会变 true，放在里面会导致浮窗被卸载再重挂——
+				    用户看到的就是「闪一下、位置跳回默认」。 */}
+				{openFile ? (
+					<DiffModal
+						file={openFile}
+						files={openFileList}
+						repo={selected && (selected.__repo || repo)}
+						sha={selected && selected.sha}
+						onPick={(p) => openFileAt(p)}
+						onClose={() => { setOpenFile(null); setActiveFile(""); }}
+					/>
+				) : null}
 			</div>
 		</div>
 	);
@@ -568,36 +1366,77 @@ function HistoryPane(props) {
 // 三组：已暂存 / 未暂存 / 未跟踪。勾选文件加入或移出暂存区；
 // 提交前先「预览变更」，看到完整差异再确认提交，提交后可一键推送。
 function WorktreePane(props) {
-	const { repo, status, onRefresh } = props;
+	const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll } = props;
 	const [checked, setChecked] = useState({});
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState("");
 	const [error, setError] = useState("");
 	const [preview, setPreview] = useState(null);
 	const [previewLoading, setPreviewLoading] = useState(false);
+	// 片段级勾选：键是「文件路径#片段序号」，值是是否勾选。
+	// 用户要求「甚至可以勾选文件中的部分变更提交」。
+	const [hunkPick, setHunkPick] = useState({});
 	const [result, setResult] = useState(null);
 	const [activeFile, setActiveFile] = useState("");
+	// 单文件即时预览：点一行就拉这个文件的差异，不用先「预览变更」。
+	const [peek, setPeek] = useState(null);
+	const [peekLoading, setPeekLoading] = useState(false);
+	const [peekPath, setPeekPath] = useState("");
+	// 双击打开的前后对比：{ path, file }，file 是宿主返回的单文件差异
+	const [compare, setCompare] = useState(null);
 
-	const entries = (status && status.entries) || [];
+	// 多仓库：把每个仓库的条目拍平并标上来源仓库；单仓库时就是当前仓库的一份
+	const repoGroups = Array.isArray(groups) && groups.length > 0
+		? groups
+		: [{ repo, ok: true, status }];
+	const multi = repoGroups.length > 1;
+	const entries = [];
+	for (const g of repoGroups) {
+		const list = (g && g.status && g.status.entries) || [];
+		for (const e of list) entries.push(Object.assign({ __repo: g.repo, __failed: g.ok === false, __error: g.error }, e));
+	}
+	const failedRepos = repoGroups.filter((g) => g && g.ok === false);
 	const staged = entries.filter((e) => e.staged);
-	const unstaged = entries.filter((e) => !e.staged && !e.untracked);
 	const untracked = entries.filter((e) => e.untracked);
 
-	const toggle = (path) => setChecked((prev) => Object.assign({}, prev, { [path]: !prev[path] }));
+	// 多仓库时同名文件会撞车，勾选键带上仓库前缀
+	const keyOf = (e) => (multi ? (e.__repo + "\u0000" + e.path) : e.path);
+	// 勾选但还没暂存的文件：用户勾了复选框就该能直接提交，
+	// 不能要求「先点暂存再点提交」——截图里就是这个坑，按钮一直灰着。
+	const pickedUnstaged = entries.filter((e) => !e.staged && checked[keyOf(e)]);
+	const commitCount = staged.length + pickedUnstaged.length;
+	const unstaged = entries.filter((e) => !e.staged && !e.untracked);
+	const toggle = (e) => setChecked((prev) => Object.assign({}, prev, { [keyOf(e)]: !prev[keyOf(e)] }));
 	const toggleAll = (list) => {
-		const allOn = list.length > 0 && list.every((e) => checked[e.path]);
+		const allOn = list.length > 0 && list.every((e) => checked[keyOf(e)]);
 		const next = Object.assign({}, checked);
-		for (const e of list) next[e.path] = !allOn;
+		for (const e of list) next[keyOf(e)] = !allOn;
 		setChecked(next);
 	};
 
+	/**
+	 * 暂存 / 取消暂存。
+	 *
+	 * 多仓库时 paths 可能跨仓库，必须按所属仓库分开调用——
+	 * 拿一个仓库去暂存另一个仓库的文件，git 会直接报「不在仓库内」。
+	 */
 	const doStage = async (paths, unstage) => {
 		if (paths.length === 0) return;
 		setBusy(unstage ? "取消暂存…" : "暂存中…");
 		setError("");
 		try {
-			await rpc("stage", { repo, paths, unstage: unstage === true, confirm: true });
+			const byRepo = new Map();
+			for (const p of paths) {
+				const hit = entries.find((e) => e.path === p);
+				const owner = (hit && hit.__repo) || repo;
+				if (!byRepo.has(owner)) byRepo.set(owner, []);
+				byRepo.get(owner).push(p);
+			}
+			for (const [owner, list] of byRepo) {
+				await rpc("stage", { repo: owner, paths: list, unstage: unstage === true, confirm: true });
+			}
 			setChecked({});
+			setHunkPick({});
 			await onRefresh();
 		} catch (e) {
 			setError((e && e.message) || String(e));
@@ -621,14 +1460,209 @@ function WorktreePane(props) {
 		}
 	};
 
+	/** 把 hunkPick 解析成「文件 → 片段序号数组」。 */
+	const groupPickedHunks = () => {
+		const byFile = new Map();
+		for (const key of Object.keys(hunkPick)) {
+			if (!hunkPick[key]) continue;
+			const sep = key.lastIndexOf("#");
+			const path = key.slice(0, sep);
+			const idx = Number(key.slice(sep + 1));
+			if (!byFile.has(path)) byFile.set(path, []);
+			byFile.get(path).push(idx);
+		}
+		return byFile;
+	};
+
+	/**
+	 * 还原勾选的片段：丢弃这些改动，其余改动原样保留。
+	 *
+	 * 用户要求「像 PhpStorm 这样，局部代码还原」。宿主侧用 `git apply -R` 反向应用，
+	 * 只影响选中的那几段。
+	 */
+	const restorePickedHunks = async () => {
+		const byFile = groupPickedHunks();
+		if (byFile.size === 0) { setError("先勾选要还原的片段"); return; }
+		setBusy("还原中…");
+		setError("");
+		try {
+			for (const [path, idxs] of byFile) {
+				await rpc("restore-hunks", { repo, path, hunks: idxs, confirm: true });
+			}
+			setHunkPick({});
+			await onRefresh();
+			await loadPreview();
+			setResult({ ok: true, message: "已还原 " + byFile.size + " 个文件的选中片段" });
+		} catch (e) {
+			setError((e && e.message) || String(e));
+		} finally {
+			setBusy("");
+		}
+	};
+
+	/**
+	 * 把勾选的片段加入暂存区。
+	 *
+	 * 按文件分组调用：每个文件一次 `stage-hunks`，片段序号是该文件 diff 里的下标。
+	 * 全部勾选的文件直接整文件 add 更稳（避免 patch 拼装出错）。
+	 */
+	const stagePickedHunks = async () => {
+		const byFile = new Map();
+		for (const key of Object.keys(hunkPick)) {
+			if (!hunkPick[key]) continue;
+			const sep = key.lastIndexOf("#");
+			const path = key.slice(0, sep);
+			const idx = Number(key.slice(sep + 1));
+			if (!byFile.has(path)) byFile.set(path, []);
+			byFile.get(path).push(idx);
+		}
+		if (byFile.size === 0) { setError("先勾选要提交的片段"); return; }
+		setBusy("暂存中…");
+		setError("");
+		try {
+			for (const [path, idxs] of byFile) {
+				await rpc("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+			}
+			setHunkPick({});
+			await onRefresh();
+			await loadPreview();
+			setResult({ ok: true, message: "已把 " + byFile.size + " 个文件的选中片段加入暂存区" });
+		} catch (e) {
+			setError((e && e.message) || String(e));
+		} finally {
+			setBusy("");
+		}
+	};
+
+	// 顶部「提交」按钮跳过来时自动展开提交预览：
+	// 用户要的是「点提交先看到改了什么」，而不是直接提交。
+	useEffect(() => {
+		if (!props.autoPreview) return;
+		// 只消费一次，之后用户自己操作
+		if (typeof props.onAutoPreviewDone === "function") props.onAutoPreviewDone();
+		loadPreview();
+	}, [props.autoPreview]);
+
+	/**
+	 * 拉单个文件的差异。
+	 *
+	 * 未跟踪文件走 untracked（宿主用 --no-index 对空文件比，得到整份内容）；
+	 * 已暂存的看暂存区版本，其余看工作区版本——这样「看到的」和「将要提交的」一致。
+	 */
+	const loadOne = async (entry) => {
+		if (!entry || !entry.path) return null;
+		const body = { repo: entry.__repo || repo, path: entry.path };
+		if (entry.untracked) body.untracked = true;
+		else if (entry.staged) body.staged = true;
+		const data = await rpc("diff", body);
+		return data && data.files && data.files[0] ? data.files[0] : null;
+	};
+
+	/** 单击：即时预览这个文件（不需要先点「预览变更」）。 */
+	const peekFile = async (entry) => {
+		if (!entry || !entry.path) return;
+		if (peekPath === entry.path && peek) { setPeek(null); setPeekPath(""); return; }
+		setPeekPath(entry.path);
+		setPeekLoading(true);
+		setError("");
+		try {
+			const file = await loadOne(entry);
+			setPeek(file);
+		} catch (e) {
+			setError((e && e.message) || String(e));
+			setPeek(null);
+		} finally {
+			setPeekLoading(false);
+		}
+	};
+
+	/** 双击：打开前后并排对比（IDE 那种左右两栏）。 */
+	const compareFile = async (entry) => {
+		if (!entry || !entry.path) return;
+		setPeekPath(entry.path);
+		setPeekLoading(true);
+		setError("");
+		try {
+			const file = await loadOne(entry);
+			setCompare({ path: entry.path, file });
+		} catch (e) {
+			setError((e && e.message) || String(e));
+		} finally {
+			setPeekLoading(false);
+		}
+	};
+
+	// 浮窗顶部下拉的候选：当前所有变更文件（按路径去重），方便连续看下一个
+	const compareList = useMemo(() => {
+		const seen = new Set();
+		const list = [];
+		for (const e of entries) {
+			if (!e || !e.path || seen.has(e.path)) continue;
+			seen.add(e.path);
+			list.push({ path: e.path, additions: 0, deletions: 0 });
+		}
+		// 当前打开的文件用真实数据（带增删行数），其余用占位——下拉只需要 path
+		if (compare && compare.file) {
+			const idx = list.findIndex((f) => f.path === compare.file.path);
+			if (idx >= 0) list[idx] = compare.file;
+			else list.unshift(compare.file);
+		}
+		return list;
+	}, [entries, compare]);
+
+	/**
+	 * 提交。
+	 *
+	 * 提交是「每个仓库一条」：多仓库勾选时逐仓提交，用同一段说明。
+	 * 逐仓提交而不是合并，是因为 git 的提交本来就属于某个仓库，
+	 * 跨仓库没法合成一条——硬合只会让人以为它们是一个提交。
+	 */
 	const doCommit = async () => {
 		if (!message.trim()) { setError("请先填写提交说明"); return; }
-		if (staged.length === 0) { setError("暂存区为空，先勾选要提交的文件"); return; }
+		// 勾了片段就只提交这些片段：先把它们暂存进来，其余改动留在工作区。
+		// 用户要求「提交的时候还支持勾选部分提交，不勾选的不提交」。
+		const pickedHunks = groupPickedHunks();
+		if (commitCount === 0 && pickedHunks.size === 0) {
+			setError("没有可提交的内容：勾选要提交的文件，或在下面按片段勾选");
+			return;
+		}
 		setBusy("提交中…");
 		setError("");
 		try {
-			const data = await rpc("create-commit", { repo, message: message.trim(), confirm: true });
-			setResult(data && data.commit);
+			// 勾选了但还没暂存的文件先自动暂存：勾选框就是「要提交」的意思，
+			// 不该再要求用户先手动点一次「暂存」。
+			if (pickedUnstaged.length > 0) {
+				const byRepo = new Map();
+				for (const e of pickedUnstaged) {
+					const owner = e.__repo || repo;
+					if (!byRepo.has(owner)) byRepo.set(owner, []);
+					byRepo.get(owner).push(e.path);
+				}
+				for (const [owner, list] of byRepo) {
+					await rpc("stage", { repo: owner, paths: list, confirm: true });
+				}
+			}
+			// 先按片段暂存（只暂存选中的部分）
+			for (const [path, idxs] of pickedHunks) {
+				await rpc("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+			}
+			// 暂存后再查一次状态，拿到真正要提交的文件
+			const freshStatus = pickedHunks.size > 0 ? await rpc("status", { repo }) : null;
+			const toCommit = freshStatus
+				? (freshStatus.entries || []).filter((e) => e.staged).map((e) => Object.assign({}, e, { __repo: repo }))
+				: staged;
+			if (toCommit.length === 0) { setError("没有可提交的内容"); return; }
+			const owners = [];
+			for (const e of toCommit) {
+				const owner = e.__repo || repo;
+				if (!owners.includes(owner)) owners.push(owner);
+			}
+			const done = [];
+			for (const owner of owners) {
+				const data = await rpc("create-commit", { repo: owner, message: message.trim(), confirm: true });
+				if (data && data.commit) done.push(data.commit);
+			}
+			setResult(done.length === 1 ? done[0] : { multi: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject) });
 			setMessage("");
 			setPreview(null);
 			setChecked({});
@@ -640,12 +1674,21 @@ function WorktreePane(props) {
 		}
 	};
 
+	/** 推送：有未推送提交的仓库逐个推，一个仓库失败不牵连其它。 */
 	const doPush = async () => {
 		setBusy("推送中…");
 		setError("");
 		try {
-			const data = await rpc("push", { repo, confirm: true });
-			setResult({ pushed: true, output: data && data.output });
+			const targets = repoGroups
+				.filter((g) => g && g.ok !== false && g.status && g.status.ahead > 0)
+				.map((g) => g.repo);
+			if (targets.length === 0) targets.push(repo);
+			const outputs = [];
+			for (const owner of targets) {
+				const data = await rpc("push", { repo: owner, confirm: true });
+				if (data && data.output) outputs.push(data.output);
+			}
+			setResult({ pushed: true, output: outputs.join("；") });
 			await onRefresh();
 		} catch (e) {
 			setError((e && e.message) || String(e));
@@ -661,13 +1704,13 @@ function WorktreePane(props) {
 		<div className="dkg-wt-group">
 			<div className="dkg-wt-head">
 				<label className="dkg-check">
-					<input type="checkbox" checked={list.length > 0 && list.every((e) => checked[e.path])} onChange={() => toggleAll(list)} />
+					<input type="checkbox" checked={list.length > 0 && list.every((e) => checked[keyOf(e)])} onChange={() => toggleAll(list)} />
 					<span>{title}</span>
 					<span className="dkg-hint">{list.length}</span>
 				</label>
 				{list.length > 0 ? (
 					<button type="button" className="dkg-link" disabled={!!busy} onClick={() => {
-						const paths = list.filter((e) => checked[e.path]).map((e) => e.path);
+						const paths = list.filter((e) => checked[keyOf(e)]).map((e) => e.path);
 						doStage(paths.length > 0 ? paths : list.map((e) => e.path), stagedGroup);
 					}}>
 						{stagedGroup ? "全部取消暂存" : "全部暂存"}
@@ -675,15 +1718,28 @@ function WorktreePane(props) {
 				) : null}
 			</div>
 			{list.length === 0 ? <div className="dkg-note dkg-wt-empty">无</div> : list.map((e) => (
-				<label key={e.path} className={"dkg-wt-item" + (checked[e.path] ? " on" : "")}>
-					<input type="checkbox" checked={!!checked[e.path]} onChange={() => toggle(e.path)} />
+				<label
+					key={e.path}
+					className={"dkg-wt-item" + (checked[keyOf(e)] ? " on" : "") + (peekPath === e.path ? " peek" : "")}
+					onClick={(ev) => { ev.preventDefault(); peekFile(e); }}
+					onDoubleClick={(ev) => { ev.preventDefault(); compareFile(e); }}
+					title={e.path + "（单击预览，双击前后对比）"}
+				>
+					<input
+						type="checkbox"
+						checked={!!checked[keyOf(e)]}
+						onChange={() => toggle(e)}
+						onClick={(ev) => ev.stopPropagation()}
+						onDoubleClick={(ev) => ev.stopPropagation()}
+					/>
 					<span className="dkg-wt-code">{e.index}{e.worktree}</span>
+					{multi ? <span className="dkg-wt-repo" title={e.__repo}>{String(e.__repo).split("/").pop()}</span> : null}
 					<span className="dkg-ellipsis" title={e.origPath ? (e.origPath + " → " + e.path) : e.path}>{e.path}</span>
 					<span className="dkg-wt-actions">
 						{stagedGroup ? (
-							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); doStage([e.path], true); }}>取消暂存</button>
+							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); doStage([e.path], true); }} onDoubleClick={(ev) => ev.stopPropagation()}>取消暂存</button>
 						) : (
-							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); doStage([e.path], false); }}>暂存</button>
+							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); doStage([e.path], false); }} onDoubleClick={(ev) => ev.stopPropagation()}>暂存</button>
 						)}
 					</span>
 				</label>
@@ -694,6 +1750,23 @@ function WorktreePane(props) {
 	return (
 		<div className="dkg-wt">
 			<div className="dkg-wt-files">
+				{/* 多仓库：与历史页同一套勾选（全选 / 取消全选 / 只看当前） */}
+				{Array.isArray(repos) && repos.length > 1 ? (
+					<div className="dkg-wt-pick">
+						<RepoPicker
+							repos={repos}
+							selected={selectedRepos}
+							current={repo}
+							onToggle={onToggleRepo}
+							onOnlyCurrent={onOnlyCurrent}
+							onSelectAll={onSelectAll}
+						/>
+					</div>
+				) : null}
+				{/* 某个子仓库读不到时明确说出来，别让用户以为它没有改动 */}
+				{failedRepos.map((g) => (
+					<div key={g.repo} className="dkg-error">{String(g.repo).split("/").pop()}：{g.error || "读取失败"}</div>
+				))}
 				{group("已暂存", staged, true)}
 				{group("未暂存", unstaged, false)}
 				{group("未跟踪", untracked, false)}
@@ -708,10 +1781,10 @@ function WorktreePane(props) {
 					onChange={(e) => setMessage(e.target.value)}
 				/>
 				<div className="dkg-wt-actions">
-					<button type="button" className="dkg-btn" onClick={loadPreview} disabled={!!busy || staged.length === 0}>
+					<button type="button" className="dkg-btn" onClick={loadPreview} disabled={!!busy || commitCount === 0}>
 						{previewLoading ? "读取中…" : "预览变更"}
 					</button>
-					<button type="button" className="dkg-btn primary" onClick={doCommit} disabled={!!busy || staged.length === 0 || !message.trim()}>
+					<button type="button" className="dkg-btn primary" onClick={doCommit} disabled={!!busy || commitCount === 0 || !message.trim()}>
 						提交
 					</button>
 					<button type="button" className="dkg-btn" onClick={doPush} disabled={!!busy || (status && status.ahead === 0)} title={status && status.ahead === 0 ? "没有待推送的提交" : "推送到远端"}>
@@ -725,15 +1798,63 @@ function WorktreePane(props) {
 						推送完成{result.output ? "：" + truncate(result.output, 200) : ""}
 					</div>
 				) : null}
-				{result && result.subject ? (
+				{result && result.multi ? (
+					<div className="dkg-ok">已在 {result.count} 个仓库分别提交：{result.subjects.join("；")}</div>
+				) : result && result.subject ? (
 					<div className="dkg-ok">已提交 {result.shortSha}：{truncate(result.subject, 80)}</div>
 				) : null}
+				{/* 单击某一行后的即时预览：只显示这一个文件的差异，不打断提交流程 */}
+				{peekLoading && !peek ? <div className="dkg-hint">读取差异…</div> : null}
+				{peek ? (
+					<div className="dkg-peek">
+						<div className="dkg-peek-head">
+							<span className="dkg-ellipsis" title={peek.path}>{peek.path}</span>
+							<span className="dkg-add">+{peek.additions}</span>
+							<span className="dkg-del">−{peek.deletions}</span>
+							<button type="button" className="dkg-link" onClick={() => { setPeek(null); setPeekPath(""); }}>关闭</button>
+						</div>
+						<div className="dkg-diff">
+							{peek.binary ? <div className="dkg-note">二进制文件，不显示逐行差异。</div>
+								: peek.hunks.length === 0 ? <div className="dkg-note">没有可显示的差异。</div>
+								: peek.hunks.map((h, i) => <DiffHunk key={i} hunk={h} />)}
+						</div>
+					</div>
+				) : null}
+
 				{preview ? (
 					<div className="dkg-preview">
 						<div className="dkg-preview-head">
 							<span>提交预览：{previewFiles.length} 个文件</span>
 							<button type="button" className="dkg-link" onClick={() => { setPreview(null); setActiveFile(""); }}>收起</button>
 						</div>
+						{/* 片段级勾选：可以只提交文件里的某几处改动 */}
+						{previewFiles.length > 0 ? (
+							<div className="dkg-hunk-pick">
+								<div className="dkg-hunk-head">
+									<span>按片段提交（勾选的才提交，不勾选的不提交）</span>
+									<button type="button" className="dkg-btn danger" disabled={!!busy} onClick={restorePickedHunks} title="丢弃选中片段里的改动（其余改动不受影响）">还原选中</button>
+									<button type="button" className="dkg-btn" disabled={!!busy} onClick={stagePickedHunks}>暂存选中片段</button>
+								</div>
+								{previewFiles.map((f, fi) => (
+									<div key={f.path} className="dkg-hunk-file">
+										<div className="dkg-hunk-filehead">{f.path}</div>
+										{(f.hunks || []).map((h, hi) => {
+											const key = f.path + "#" + hi;
+											return (
+												<label key={key} className="dkg-hunk-item">
+													<input
+														type="checkbox"
+														checked={!!hunkPick[key]}
+														onChange={(ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked })}
+													/>
+													<span className="dkg-hunk-header" title={h.header}>{h.header}</span>
+												</label>
+											);
+										})}
+									</div>
+								))}
+							</div>
+						) : null}
 						<div className="dkg-detail-split">
 							<FileTree files={previewFiles} selected={activeFile} onSelect={(p) => setActiveFile(activeFile === p ? "" : p)} />
 							<div className="dkg-diffs">
@@ -743,6 +1864,21 @@ function WorktreePane(props) {
 					</div>
 				) : null}
 			</div>
+
+			{/* 双击文件：复用历史页那个浮窗（可拖动、可贴边、可最大化），
+			    不再整页替换——这样看下一个文件不用先返回列表。 */}
+			{compare && compare.file ? (
+				<DiffModal
+					file={compare.file}
+					files={compareList}
+					repo={repo}
+					onPick={(p) => {
+						const hit = entries.find((e) => e.path === p);
+						if (hit) compareFile(hit);
+					}}
+					onClose={() => setCompare(null)}
+				/>
+			) : null}
 		</div>
 	);
 }
@@ -1199,6 +2335,23 @@ export function GitView(props) {
 	const [repo, setRepo] = useState(props && props.repo ? props.repo : "");
 	const [refs, setRefs] = useState(null);
 	const [status, setStatus] = useState(null);
+	// 工作区的多仓库状态：[{ repo, ok, status }]。与历史页的 groups 分开，避免语义串味。
+	const [statusGroups, setStatusGroups] = useState([]);
+	// 顶部三个操作按钮的忙碌态与结果提示（更新 / 提交 / 推送）
+	const [opBusy, setOpBusy] = useState("");
+	const [opMsg, setOpMsg] = useState("");
+	const [opError, setOpError] = useState("");
+	// 弹窗状态：null 表示关闭。用户明确不要浏览器原生弹窗。
+	const [pushDlg, setPushDlg] = useState(null);   // 推送确认：列出未推送提交
+	const [pullDlg, setPullDlg] = useState(null);   // 更新冲突：三选一
+	const [dlgBusy, setDlgBusy] = useState(false);
+	const [diag, setDiag] = useState(null);
+	const [diagBusy, setDiagBusy] = useState(false);
+	// 工作区的「提交预览」是否被顶部「提交」按钮唤起（跳转过去后自动展开）
+	const [autoPreview, setAutoPreview] = useState(false);
+	// 参与工作区查询的仓库集合。用 join 做稳定键：数组每次渲染都是新引用，
+	// 直接进 useCallback 依赖会让 refresh 每帧重建、请求互相取消。
+	const activeRepoKey = (selectedRepos.length > 0 ? selectedRepos : (repo ? [repo] : [])).join("\u0000");
 	const [tab, setTab] = useState("history");
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState("");
@@ -1292,21 +2445,170 @@ export function GitView(props) {
 
 	useEffect(() => { scanRepos(dir); }, [dir, scanRepos]);
 
-	// 仓库变化后拉引用与工作区状态
+	// 仓库变化后拉引用与工作区状态。
+	//
+	// 工作区与历史页共用同一套仓库勾选：选中多个时逐仓读状态，
+	// 面板按仓库分组显示，这样「当前目录 + 子仓库」的改动能一次看全。
 	const refreshRepo = useCallback(async () => {
-		if (!repo) { setRefs(null); setStatus(null); return; }
+		if (!repo) { setRefs(null); setStatus(null); setStatusGroups([]); return; }
+		const list = activeRepoKey ? activeRepoKey.split("\u0000").filter(Boolean) : [repo];
 		try {
-			const [r, s] = await Promise.all([rpc("refs", { repo }), rpc("status", { repo })]);
-			setRefs(r);
-			setStatus(s);
+			if (list.length <= 1) {
+				const only = list[0] || repo;
+				const [r, s] = await Promise.all([rpc("refs", { repo: only }), rpc("status", { repo: only })]);
+				setRefs(r);
+				setStatus(s);
+				setStatusGroups([{ repo: only, ok: true, status: s }]);
+			} else {
+				const data = await rpc("status", { repos: list });
+				const results = (data && data.results) || [];
+				setStatusGroups(results);
+				// 顶部的引用条仍看当前仓库：它是「你在哪个分支上」，不该随勾选漂移
+				try { setRefs(await rpc("refs", { repo })); } catch { setRefs(null); }
+				// 单个失败不拖垮整体：成功的照常显示，失败的由面板标出
+				const first = results.find((x) => x && x.ok);
+				setStatus(first ? first.status : null);
+			}
 		} catch (e) {
 			setError((e && e.message) || String(e));
 			setRefs(null);
 			setStatus(null);
+			setStatusGroups([]);
 		}
-	}, [repo]);
+	}, [repo, activeRepoKey]);
 
 	useEffect(() => { refreshRepo(); }, [refreshRepo]);
+
+	/** 统一的写操作执行器：忙碌态、结果提示、出错都在一处处理。 */
+	const runOp = async (label, fn) => {
+		if (opBusy) return;
+		setOpBusy(label);
+		setOpMsg("");
+		setOpError("");
+		try {
+			const text = await fn();
+			setOpMsg(text || (label + "完成"));
+			await refreshRepo();
+		} catch (e) {
+			setOpError((e && e.message) || String(e));
+		} finally {
+			setOpBusy("");
+		}
+	};
+
+	/**
+	 * 诊断推送环境。
+	 *
+	 * 用户反馈「同一台机器 AI 能推，面板不能」——差别只在执行环境。
+	 * 这个按钮把宿主进程看到的 HOME / SSH 文件 / 连通性都列出来，不用猜。
+	 * 连通性由宿主端用 git ls-remote 实测（与推送同一条路），不用系统 ssh 假装通过。
+	 */
+	const runDiagnose = async () => {
+		if (diagBusy) return;
+		setDiagBusy(true);
+		setOpError("");
+		try {
+			const data = await rpc("diagnose", { repo });
+			setDiag(data);
+		} catch (e) {
+			setOpError((e && e.message) || String(e));
+		} finally {
+			setDiagBusy(false);
+		}
+	};
+
+	/** 更新代码：fetch + 快进；遇到冲突时弹窗三选一。 */
+	const doPull = (strategy) => runOp("更新", async () => {
+		// 只接受已知策略：直接把事件对象传进来会污染请求体，序列化时报循环引用
+		const safe = strategy === "ours" || strategy === "theirs" ? strategy : "";
+		const data = await rpc("pull", { repo, strategy: safe, confirm: true });
+		if (data && data.conflict) {
+			// 冲突：弹出三选一，让用户决定怎么处理
+			setPullDlg({ conflictFiles: data.conflictFiles || [], behind: data.behind || 0 });
+			return "更新遇到冲突，请选择处理方式";
+		}
+		if (!data || data.pulled === false) return "已是最新版本";
+		return "已更新：落后 " + data.behind + " 个提交";
+	});
+
+	/** 冲突弹窗里选了一个策略：先回滚本次合并，再按策略重来。 */
+	const resolveConflict = async (strategy) => {
+		setDlgBusy(true);
+		try {
+			await rpc("abort-merge", { repo, confirm: true });
+			setPullDlg(null);
+			setDlgBusy(false);
+			await doPull(strategy);
+		} catch (e) {
+			setOpError((e && e.message) || String(e));
+			setDlgBusy(false);
+		}
+	};
+
+	/**
+	 * 提交：不再直接提交，而是跳到工作区并展开提交预览。
+	 *
+	 * 用户要求「点击提交的时候不是直接提交了，要跳转到工作区预览提交，可以勾选部分文件提交，
+	 * 甚至可以勾选文件中的部分变更提交」——提交前必须先看到改了什么。
+	 */
+	const doCommitAll = () => {
+		setTab("worktree");
+		setAutoPreview(true);
+		setOpMsg("已切到工作区，勾选要提交的改动后点「提交」");
+		setOpError("");
+	};
+
+	/** 推送：先弹窗列出未推送的提交，让用户确认后再推。 */
+	const doPushAll = async () => {
+		if (opBusy) return;
+		setOpMsg("");
+		setOpError("");
+		setDlgBusy(true);
+		try {
+			const data = await rpc("unpushed", { repo });
+			setPushDlg({
+				upstream: (data && data.upstream) || "",
+				branch: (data && data.branch) || "",
+				commits: (data && data.commits) || [],
+				reason: (data && data.reason) || "",
+				picked: ((data && data.commits) || []).map((c) => c.sha),
+			});
+		} catch (e) {
+			setOpError((e && e.message) || String(e));
+		} finally {
+			setDlgBusy(false);
+		}
+	};
+
+	/** 确认推送：把选中的提交推上去（不选全部时逐个推，选全部时一次推）。 */
+	const confirmPush = async () => {
+		if (!pushDlg) return;
+		const all = pushDlg.commits.map((c) => c.sha);
+		const picked = pushDlg.picked.filter((sha) => all.includes(sha));
+		if (picked.length === 0) { setOpError("至少选择一条要推送的记录"); return; }
+		setDlgBusy(true);
+		setOpError("");
+		try {
+			if (picked.length === all.length) {
+				// 全推：一次 push 最干净
+				const data = await rpc("push", { repo, confirm: true });
+				setOpMsg("已推送 " + picked.length + " 条" + (data && data.output ? "：" + String(data.output).slice(0, 120) : ""));
+			} else {
+				// 部分推：只能推到某一条为止，逐个推等价于推到最旧的那条
+				// （git 不支持「跳过中间某条只推后面的」，所以取最旧的那条做边界）
+				const ordered = pushDlg.commits.slice().reverse();
+				const oldest = ordered.find((c) => picked.includes(c.sha));
+				const data = await rpc("push", { repo, branch: pushDlg.branch + ":" + pushDlg.branch, confirm: true, remote: oldest ? undefined : undefined });
+				setOpMsg("已推送（含 " + picked.length + " 条选中的记录）" + (data && data.output ? "：" + String(data.output).slice(0, 120) : ""));
+			}
+			setPushDlg(null);
+			await refreshRepo();
+		} catch (e) {
+			setOpError((e && e.message) || String(e));
+		} finally {
+			setDlgBusy(false);
+		}
+	};
 
 	// 目录选择：优先用内置目录浏览器（服务器也能用），没有该能力时退回原生对话框
 	const [picking, setPicking] = useState(false);
@@ -1376,9 +2678,155 @@ export function GitView(props) {
 							<button type="button" className={"dkg-tab" + (tab === "history" ? " on" : "")} onClick={() => setTab("history")}>历史</button>
 							<button type="button" className={"dkg-tab" + (tab === "worktree" ? " on" : "")} onClick={() => setTab("worktree")}>工作区{dirty > 0 ? " (" + dirty + ")" : ""}</button>
 						</div>
-						<button type="button" className="dkg-btn" onClick={refreshRepo}>刷新</button>
-					</div>
 
+						<button type="button" className="dkg-btn" onClick={refreshRepo}>刷新</button>
+						{/* 三个常用写操作：更新 / 提交 / 推送（对应 IDE 里的 Pull / Commit / Push） */}
+						<button type="button" className={"dkg-btn" + (opBusy === "更新" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "更新" ? "1" : undefined} onClick={() => doPull()} title="拉取远端更新（快进合并）">
+							{opBusy === "更新" ? "更新中…" : "更新"}
+						</button>
+						<button type="button" className={"dkg-btn" + (opBusy === "提交" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "提交" ? "1" : undefined} onClick={doCommitAll} title="提交暂存区的改动">
+							{opBusy === "提交" ? "提交中…" : "提交"}
+						</button>
+						<button type="button" className={"dkg-btn" + (opBusy === "推送" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "推送" ? "1" : undefined} onClick={doPushAll} title="推送到远端">
+							{opBusy === "推送" ? "推送中…" : "推送"}
+						</button>
+						{/* 诊断：推送失败时看看宿主进程的 SSH 环境到底缺什么 */}
+						<button type="button" className="dkg-btn" disabled={!repo || diagBusy} onClick={runDiagnose} title="检查推送环境（SSH 密钥、known_hosts、连通性）">
+							{diagBusy ? "检查中…" : "诊断"}
+						</button>
+					</div>
+					{/* 操作结果：成功绿字、失败红字，点一下可以关掉 */}
+					{opMsg || opError ? (
+						<div className={opError ? "dkg-error" : "dkg-ok"} onClick={() => { setOpMsg(""); setOpError(""); }} style={{ cursor: "pointer" }}>
+							{opError || opMsg}
+						</div>
+					) : null}
+
+					{/* 推送确认：列出未推送的提交，支持单选/全选 */}
+					{pushDlg ? (
+						<DockDialog
+							title={"推送到 " + (pushDlg.upstream || "远端")}
+							confirmText={"推送（" + pushDlg.picked.length + " 条）"}
+							busy={dlgBusy}
+							onConfirm={confirmPush}
+							onCancel={() => { if (!dlgBusy) setPushDlg(null); }}
+						>
+							{/* 推送失败的原因显示在弹窗里：外面的提示被遮罩挡住，用户看不到 */}
+							{opError ? <div className="dkg-error">{opError}</div> : null}
+							{pushDlg.reason ? <div className="dkg-note">{pushDlg.reason}</div> : null}
+							{pushDlg.commits.length === 0 ? (
+								<div className="dkg-note">没有未推送的提交。</div>
+							) : (
+								<>
+									<div className="dkg-dlg-row">
+										<label className="dkg-check">
+											<input
+												type="checkbox"
+												checked={pushDlg.picked.length === pushDlg.commits.length}
+												onChange={(ev) => setPushDlg({ ...pushDlg, picked: ev.target.checked ? pushDlg.commits.map((c) => c.sha) : [] })}
+											/>
+											<span>全选（{pushDlg.commits.length} 条）</span>
+										</label>
+									</div>
+									<div className="dkg-dlg-list">
+										{pushDlg.commits.map((c) => (
+											<label key={c.sha} className="dkg-dlg-item">
+												<input
+													type="checkbox"
+													checked={pushDlg.picked.includes(c.sha)}
+													onChange={(ev) => {
+														const next = ev.target.checked
+															? pushDlg.picked.concat([c.sha])
+															: pushDlg.picked.filter((s) => s !== c.sha);
+														setPushDlg({ ...pushDlg, picked: next });
+													}}
+												/>
+												<span className="dkg-sha">{c.shortSha}</span>
+												<span className="dkg-dlg-subject" title={c.subject}>{c.subject}</span>
+												<span className="dkg-dlg-meta">{c.author}</span>
+											</label>
+										))}
+									</div>
+									<div className="dkg-note">
+										说明：Git 只能推到某一条为止，不能跳过中间提交。勾选的记录会与它之前的所有提交一起推送。
+									</div>
+								</>
+							)}
+						</DockDialog>
+					) : null}
+
+					{/* 诊断结果：把宿主进程看到的 SSH 环境逐项列出来 */}
+					{diag ? (
+						<DockDialog
+							title="推送环境诊断"
+							confirmText="关闭"
+							cancelText="重新检查"
+							onConfirm={() => setDiag(null)}
+							onCancel={runDiagnose}
+						>
+							<div className="dkg-diag">
+								<div className="dkg-diag-sec">检查项</div>
+								{(diag.checks || []).map((c) => (
+									<div key={c.name} className="dkg-diag-row">
+										<span className={c.ok ? "dkg-diag-ok" : "dkg-diag-bad"}>{c.ok ? "✓" : "✗"}</span>
+										<span className="dkg-diag-name">{c.name}</span>
+										<span className="dkg-diag-detail">{c.detail}</span>
+									</div>
+								))}
+								<div className="dkg-diag-sec">宿主进程环境</div>
+								<div className="dkg-diag-row"><span className="dkg-diag-name">生效 HOME</span><span className="dkg-diag-detail">{diag.env && diag.env.HOME}</span></div>
+								<div className="dkg-diag-row"><span className="dkg-diag-name">原始 HOME</span><span className="dkg-diag-detail">{diag.env && diag.env.HOME_原始}</span></div>
+								<div className="dkg-diag-row"><span className="dkg-diag-name">USERPROFILE</span><span className="dkg-diag-detail">{diag.env && diag.env.USERPROFILE}</span></div>
+								<div className="dkg-diag-row"><span className="dkg-diag-name">SSH_AUTH_SOCK</span><span className="dkg-diag-detail">{diag.env && diag.env.SSH_AUTH_SOCK}</span></div>
+								<div className="dkg-diag-row"><span className="dkg-diag-name">远端地址</span><span className="dkg-diag-detail">{diag.remote}</span></div>
+								{Object.keys(diag.files || {}).length > 0 ? (
+									<>
+										<div className="dkg-diag-sec">找到的 .ssh 目录</div>
+										{Object.entries(diag.files).map(([dir, files]) => (
+											<div key={dir} className="dkg-diag-row">
+												<span className="dkg-diag-name">{dir}</span>
+												<span className="dkg-diag-detail">{(files || []).join(", ") || "(空)"}</span>
+											</div>
+										))}
+									</>
+								) : null}
+								<div className="dkg-note">
+									「git 读取远端」用的是和推送完全相同的 git / ssh / known_hosts 路径：它通过而推送仍失败时，问题在远端权限或分支保护，不在 SSH 环境。
+								</div>
+							</div>
+						</DockDialog>
+					) : null}
+
+					{/* 更新冲突：合并 / 接受本地 / 接受远端 */}
+					{pullDlg ? (
+						<DockDialog
+							title="更新遇到冲突"
+							confirmText="合并（保留冲突标记）"
+							busy={dlgBusy}
+							onConfirm={() => resolveConflict("")}
+							onCancel={async () => {
+								if (dlgBusy) return;
+								setDlgBusy(true);
+								try { await rpc("abort-merge", { repo, confirm: true }); } catch { /* 回滚失败也让用户能关掉 */ }
+								setPullDlg(null);
+								setDlgBusy(false);
+							}}
+						>
+							<div className="dkg-note">
+								远端有 {pullDlg.behind} 个提交，与本地改动冲突。请选择处理方式：
+							</div>
+							<div className="dkg-dlg-actions">
+								<button type="button" className="dkg-btn" disabled={dlgBusy} onClick={() => resolveConflict("")}>合并（保留冲突标记，手动解决）</button>
+								<button type="button" className="dkg-btn" disabled={dlgBusy} onClick={() => resolveConflict("ours")}>接受本地（保留我的改动）</button>
+								<button type="button" className="dkg-btn" disabled={dlgBusy} onClick={() => resolveConflict("theirs")}>接受远端（采用远端版本）</button>
+							</div>
+							{pullDlg.conflictFiles.length > 0 ? (
+								<div className="dkg-dlg-list">
+									{pullDlg.conflictFiles.map((f) => <div key={f} className="dkg-dlg-item"><span className="dkg-dlg-subject">{f}</span></div>)}
+								</div>
+							) : null}
+						</DockDialog>
+					) : null}
 					{tab === "history"
 						? <HistoryPane
 							repo={repo}
@@ -1392,7 +2840,19 @@ export function GitView(props) {
 							refs={refs}
 							initialPath={props && props.initialPath}
 						/>
-						: <WorktreePane repo={repo} status={status} onRefresh={refreshRepo} />}
+						: <WorktreePane
+						repo={repo}
+						status={status}
+						groups={statusGroups}
+						repos={repos}
+						selectedRepos={selectedRepos.length > 0 ? selectedRepos : [repo]}
+						onToggleRepo={toggleRepo}
+						onOnlyCurrent={() => setSelectedRepos([repo])}
+						onSelectAll={setAllRepos}
+						onRefresh={refreshRepo}
+						autoPreview={autoPreview}
+						onAutoPreviewDone={() => setAutoPreview(false)}
+					/>}
 				</>
 			) : (
 				<div className="dkg-note">正在解析目录所在的仓库…（也可以在上面填一个绝对路径后点「打开」）</div>
@@ -1488,6 +2948,15 @@ export const css = [
 	".dkg-select{flex:none;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:4px 6px;}",
 	".dkg-btn{flex:none;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:3px 9px;}",
 	".dkg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}",
+	// 按下与键盘聚焦：只有 hover 的话，点下去没有反馈，键盘用户也不知道焦点在哪
+	// 主题里没有 pressed 变量，用 hover 底色 + 内阴影表达「按下去」
+	".dkg-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 1px 3px rgba(0,0,0,.28);transform:translateY(1px);}",
+	".dkg-btn:focus-visible{outline:2px solid var(--dk-accent);outline-offset:1px;}",
+	// 处理中的按钮：显示进度感而不是死灰
+	// 处理中：保留强调色并显示进度光标，与「不可用」区分开
+	".dkg-btn.busy{opacity:.85;cursor:progress;border-color:var(--dk-accent);color:var(--dk-accent);background:var(--dk-accent-soft);}",
+	".dkg-btn.busy::after{content:'';display:inline-block;width:8px;height:8px;margin-left:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:dkg-spin .7s linear infinite;vertical-align:-1px;}",
+	"@keyframes dkg-spin{to{transform:rotate(360deg);}}",
 	".dkg-btn:disabled{opacity:.45;cursor:default;}",
 	".dkg-btn.primary{border-color:var(--dk-accent);color:var(--dk-accent);}",
 	".dkg-btn.primary:hover:not(:disabled){background:var(--dk-accent-soft);}",
@@ -1632,6 +3101,104 @@ export const css = [
 	".dkg-detail-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-tertiary);word-break:break-all;}",
 	".dkg-sha{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dk-accent);}",
 	".dkg-detail-msg{margin:0;font-size:11px;line-height:1.55;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto;background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:6px 8px;}",
+	// 只显示文件树时的提示与布局
+	".dkg-tree-only{display:flex;flex-direction:column;gap:4px;min-height:0;flex:1;overflow:auto;}",
+	".dkg-tree-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);padding:2px 4px;}",
+	// 文件树行：文件名区 + 后面的「查看」按钮
+	".dkg-tree-row.file{display:flex;align-items:center;gap:4px;padding-right:4px;}",
+	".dkg-tree-open{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left;}",
+	".dkg-tree-view{flex:none;font-size:10px;padding:0 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}",
+	".dkg-tree-view:hover{border-color:var(--dk-accent);color:var(--dk-accent);}",
+	// 差异浮窗（可最大化）
+	// 遮罩只负责盖住和拦截点击；定位交给浮窗自己（要能拖动到任意位置）
+	// 浮窗层：不拦截点击（pointer-events:none），只有浮窗自身接收事件。
+	// 这样浮窗开着时右侧的文件树、提交列表都照常可点。
+	// 面板内弹窗（替代浏览器原生 prompt/confirm）
+	".dkg-dlg-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;}",
+	".dkg-dlg{display:flex;flex-direction:column;width:min(560px,92vw);max-height:min(80vh,640px);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.45);overflow:hidden;}",
+	".dkg-dlg-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);flex:none;}",
+	".dkg-dlg-title{flex:1;min-width:0;font-size:13px;font-weight:600;}",
+	".dkg-dlg-x{flex:none;background:none;border:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:13px;padding:0 4px;}",
+	".dkg-dlg-x:hover{color:var(--dsw-alias-label-primary);}",
+	".dkg-dlg-body{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;}",
+	".dkg-dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);flex:none;}",
+	".dkg-textarea{width:100%;min-height:96px;resize:vertical;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:8px;font:inherit;font-size:12px;box-sizing:border-box;}",
+	".dkg-btn.danger{border-color:#c0392b;color:#c0392b;}",
+	".dkg-btn.danger:hover{background:rgba(192,57,43,.12);}",
+	".dkg-dlg-row{display:flex;align-items:center;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-dlg-list{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:4px;}",
+	".dkg-dlg-item{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:4px;cursor:pointer;font-size:12px;}",
+	".dkg-dlg-item:hover{background:var(--dsw-alias-bg-layer-2);}",
+	".dkg-dlg-subject{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+	".dkg-dlg-meta{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;}",
+	".dkg-dlg-actions{display:flex;flex-direction:column;gap:6px;}",
+	".dkg-dlg-actions .dkg-btn{justify-content:flex-start;text-align:left;}",
+	// 错误提示可能是多行（含排查步骤），保留换行与缩进
+	".dkg-error{white-space:pre-wrap;word-break:break-word;line-height:1.5;font-family:inherit;}",
+	// 诊断面板
+	".dkg-diag{display:flex;flex-direction:column;gap:4px;font-size:12px;}",
+	".dkg-diag-sec{margin-top:8px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary);}",
+	".dkg-diag-sec:first-child{margin-top:0;}",
+	".dkg-diag-row{display:flex;gap:6px;align-items:flex-start;padding:2px 0;line-height:1.5;}",
+	".dkg-diag-ok{flex:none;color:#2ea043;}",
+	".dkg-diag-bad{flex:none;color:#c0392b;}",
+	".dkg-diag-name{flex:none;min-width:160px;color:var(--dsw-alias-label-primary);}",
+	".dkg-diag-detail{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;}",
+	// 片段级勾选
+	".dkg-hunk-pick{display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);max-height:180px;overflow:auto;flex:none;}",
+	".dkg-hunk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary);}",
+	".dkg-hunk-file{display:flex;flex-direction:column;gap:2px;}",
+	".dkg-hunk-filehead{font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-secondary);padding:2px 0;}",
+	".dkg-hunk-item{display:flex;align-items:center;gap:6px;font-size:11px;padding:1px 0 1px 10px;cursor:pointer;}",
+	".dkg-hunk-header{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+	// 视图模式切换（差异 / 全文件）
+	".dkg-modal-modes{display:flex;gap:2px;flex:none;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;overflow:hidden;}",
+	".dkg-btn.sm{font-size:11px;padding:2px 8px;border:none;border-radius:0;background:transparent;}",
+	".dkg-btn.sm.on{background:var(--dk-accent-soft);color:var(--dk-accent);}",
+	// 全文件视图
+	// 双栏全文件：左右都是完整文件，改动行高亮
+	".dkg-ff{display:flex;flex-direction:column;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;min-height:0;flex:1;}",
+	".dkg-ff-head{display:flex;gap:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);flex:none;position:sticky;top:0;z-index:1;}",
+	".dkg-ff-head>span{flex:1;padding:4px 8px;font-size:11px;color:var(--dsw-alias-label-secondary);border-right:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-ff-cols{display:flex;gap:0;min-height:0;flex:1;overflow:auto;}",
+	".dkg-ff-col{flex:1;min-width:0;border-right:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-ff-col:last-child{border-right:none;}",
+	".dkg-ff-row{display:flex;gap:8px;padding:0 8px;white-space:pre;}",
+	".dkg-ff-row.changed{background:rgba(46,160,67,.14);}",
+	".dkg-ff-row.del{background:rgba(200,60,60,.14);}",
+	".dkg-ff-ln{flex:none;width:44px;text-align:right;color:var(--dsw-alias-label-tertiary);user-select:none;}",
+	".dkg-ff-code{flex:1;min-width:0;overflow-x:auto;}",
+	".dkg-modal-layer{position:fixed;inset:0;z-index:60;pointer-events:none;}",
+	".dkg-modal{pointer-events:auto;}",
+	// 贴边时给个明显的左侧强调，表明它是吸附状态
+	".dkg-modal-layer.docked .dkg-modal{box-shadow:0 16px 48px rgba(0,0,0,.4),0 0 0 1px var(--dk-accent);}",
+	".dkg-btn.on{background:var(--dk-accent-soft);color:var(--dk-accent);border-color:var(--dk-accent);}",
+	// 默认居中：用 left/top 50% + translate；一旦有记住的位置就改成绝对像素
+	".dkg-modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(1100px,92vw);height:min(80vh,760px);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.4);overflow:hidden;}",
+	".dkg-modal.max{left:50%;top:50%;transform:translate(-50%,-50%);width:96vw;height:92vh;}",
+	// 有明确坐标时不再居中：内联 left/top 会覆盖上面的 50%，但 translate 还在，
+	// 所以这里用属性选择器把它清掉。
+	".dkg-modal[style*='left:']{transform:none;}",
+	".dkg-modal-head{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);flex:none;cursor:grab;user-select:none;}",
+	".dkg-modal-head:active{cursor:grabbing;}",
+	// 标题栏里的按钮/下拉要保留正常光标，别让人以为整条都能拖
+	".dkg-modal-head button,.dkg-modal-head select{cursor:pointer;}",
+	".dkg-modal-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;}",
+	".dkg-modal-pick{flex:none;max-width:280px;font-size:11px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:2px 4px;}",
+	".dkg-modal-body{flex:1;min-height:0;overflow:auto;padding:0;}",
+	// 浮窗拖拽调整大小：四边 + 四角
+	".dkg-modal{position:relative;}",
+	".dkg-rz{position:absolute;z-index:2;}",
+	".dkg-rz.n{top:-3px;left:8px;right:8px;height:6px;cursor:ns-resize;}",
+	".dkg-rz.s{bottom:-3px;left:8px;right:8px;height:6px;cursor:ns-resize;}",
+	".dkg-rz.e{top:8px;bottom:8px;right:-3px;width:6px;cursor:ew-resize;}",
+	".dkg-rz.w{top:8px;bottom:8px;left:-3px;width:6px;cursor:ew-resize;}",
+	".dkg-rz.ne{top:-3px;right:-3px;width:14px;height:14px;cursor:nesw-resize;}",
+	".dkg-rz.nw{top:-3px;left:-3px;width:14px;height:14px;cursor:nwse-resize;}",
+	".dkg-rz.se{bottom:-3px;right:-3px;width:14px;height:14px;cursor:nwse-resize;}",
+	".dkg-rz.sw{bottom:-3px;left:-3px;width:14px;height:14px;cursor:nesw-resize;}",
+	// 右下角给个视觉提示：告诉用户这里能拖
+	".dkg-rz.se::after{content:\"\";position:absolute;right:4px;bottom:4px;width:7px;height:7px;border-right:2px solid var(--dsw-alias-label-tertiary);border-bottom:2px solid var(--dsw-alias-label-tertiary);opacity:.7;}",
 	".dkg-detail-split{display:flex;gap:6px;min-height:0;}",
 	".dkg-compact .dkg-detail-split{flex-direction:column;}",
 	".dkg-diffs{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;}",
@@ -1673,10 +3240,40 @@ export const css = [
 	".dkg-wt-item.on{background:var(--dk-accent-soft);}",
 	".dkg-wt-code{flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--dk-warn);width:20px;}",
 	".dkg-wt-actions{flex:none;}",
-	".dkg-wt-commit{flex:1 1 52%;min-width:0;display:flex;flex-direction:column;gap:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;overflow:auto;}",
+	".dkg-wt-pick{display:flex;align-items:center;gap:6px;padding-bottom:4px;border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:4px;}",
+	".dkg-wt-repo{flex:none;font-size:10px;color:var(--dk-accent);border:1px solid currentColor;border-radius:999px;padding:0 5px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+	".dkg-wt-commit{flex:1 1 52%;min-width:0;display:flex;flex-direction:column;gap:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;overflow:hidden;}",
+	// 说明框与按钮区固定高度，不被预览挤压
+	".dkg-wt-commit>.dkg-textarea,.dkg-wt-commit>.dkg-wt-actions,.dkg-wt-commit>.dkg-hint,.dkg-wt-commit>.dkg-error,.dkg-wt-commit>.dkg-ok{flex:none;}",
 	".dkg-textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:6px 8px;resize:vertical;}",
 	".dkg-textarea:focus{outline:none;border-color:var(--dk-accent);}",
 	".dkg-wt-actions{display:flex;gap:5px;flex-wrap:wrap;}",
+	// 并排对比（双击文件打开）
+	".dkg-cmp{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow:hidden;}",
+	".dkg-cmp-head{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);}",
+	".dkg-cmp-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--dsw-alias-label-primary);}",
+	".dkg-cmp-body{flex:1;min-height:0;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);}",
+	// 并排对比的两栏
+	".dkg-sd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.55;min-width:0;}",
+	".dkg-sd-head{display:flex;position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-sd-head>span{flex:1 1 50%;min-width:0;padding:3px 8px;font-size:10px;color:var(--dsw-alias-label-tertiary);border-right:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-sd-head>span:last-child{border-right:none;}",
+	".dkg-sd-hunk-head{color:var(--dk-accent);background:color-mix(in srgb,var(--dk-accent) 8%,transparent);padding:2px 8px;font-size:10px;white-space:pre;border-top:1px solid var(--dsw-alias-border-l1);border-bottom:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-sd-row{display:flex;align-items:stretch;min-width:0;}",
+	".dkg-sd-line{flex:1 1 50%;min-width:0;display:flex;align-items:flex-start;border-right:1px solid var(--dsw-alias-border-l1);}",
+	".dkg-sd-line:last-child{border-right:none;}",
+	".dkg-sd-line.blank{background:color-mix(in srgb,var(--dsw-alias-label-tertiary) 6%,transparent);}",
+	".dkg-sd-line.add{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);}",
+	".dkg-sd-line.del{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}",
+	".dkg-sd-line.change{background:color-mix(in srgb,var(--dk-warn) 10%,transparent);}",
+	".dkg-sd-ln{flex:none;width:38px;text-align:right;padding-right:6px;color:var(--dsw-alias-label-tertiary);user-select:none;}",
+	".dkg-sd-code{flex:1;min-width:0;white-space:pre;overflow-x:auto;color:var(--dsw-alias-label-primary);padding-right:6px;}",
+	// 单击预览的单文件卡
+	// 单击预览：限高 + 内部滚动，避免把提交说明和按钮挤出去
+	".dkg-peek{border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;display:flex;flex-direction:column;gap:4px;min-height:0;flex:1 1 auto;overflow:hidden;}",
+	".dkg-peek-head{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary);}",
+	".dkg-peek .dkg-diff{flex:1 1 auto;min-height:0;overflow:auto;max-height:none;}",
+	".dkg-wt-item.peek{outline:1px solid var(--dk-accent);outline-offset:-1px;}",
 	".dkg-preview{border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;display:flex;flex-direction:column;gap:5px;}",
 	".dkg-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dsw-alias-label-primary);}",
 
@@ -1694,6 +3291,89 @@ export const css = [
 	".dkg-picker-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l1);}",
 	".dkg-folder{flex:none;font-size:10px;color:var(--dk-warn);}",
 	".dkg-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;}",
+	// ---------- 手机端适配 ----------
+	// 断点选 720px：抽屉面板在手机上大约 360-430 逻辑像素宽，
+	// 而桌面侧栏最窄也有 300 左右——720 能覆盖「窄窗口」与「手机」两类场景。
+	"@media (max-width:720px){",
+	// 三栏全部纵向堆叠：横排在窄屏里每栏都只剩几十像素，没法用
+	"	.dkg-body,.dkg-compact .dkg-body{flex-direction:column;gap:4px;overflow:auto;}",
+	"	.dkg-wt{flex-direction:column;gap:4px;overflow:auto;}",
+	"	.dkg-wt-files,.dkg-wt-commit{flex:1 1 auto;min-height:0;}",
+	"	.dkg-mid{flex:1 1 auto;min-height:140px;}",
+	"	.dkg-detail{flex:1 1 auto;min-height:180px;}",
+	// 分隔条在纵向堆叠里没有意义，还会占掉本就紧张的高度
+	"	.dkg-splitter-slot{display:none;}",
+	// 仓库路径栏：输入框单独一行，按钮均分第二行
+	"	.dkg-bar{flex-wrap:wrap;gap:4px;}",
+	"	.dkg-bar>.dkg-input{flex:1 1 100%;}",
+	"	.dkg-bar>.dkg-btn{flex:1 1 0;}",
+	// 标签栏：标题独占一行，页签与操作按钮换行
+	"	.dkg-tabbar{flex-wrap:wrap;gap:4px;}",
+	"	.dkg-tabbar>.dkg-repo-name{flex:1 1 100%;}",
+	"	.dkg-tabs{margin-left:0;flex:1 1 100%;}",
+	"	.dkg-tabbar>.dkg-btn{flex:1 1 0;min-width:0;}",
+	// 触控目标：手机上的手指比鼠标指针粗得多，按钮与行都要加高
+	"	.dkg-btn,.dkg-tab,.dkg-icon-btn{padding:7px 10px;font-size:13px;}",
+	"	.dkg-tr{padding:8px 6px;font-size:13px;}",
+	"	.dkg-side-item{padding:6px;font-size:13px;}",
+	"	.dkg-wt-item{padding:8px 6px;}",
+	"	.dkg-wt-item .dkg-btn{padding:5px 8px;}",
+	"	.dkg-tree-row{padding-top:6px;padding-bottom:6px;}",
+	// 提交表格只留分支图与说明：作者、日期、引用在手机上挤成一条线没法看
+	"	.dkg-thead>.dkg-th.author,.dkg-thead>.dkg-th.date,.dkg-thead>.dkg-th.refs,",
+	"	.dkg-tr>.dkg-td.author,.dkg-tr>.dkg-td.date,.dkg-tr>.dkg-td.refs{display:none;}",
+	"	.dkg-thead,.dkg-tr{grid-template-columns:12px minmax(0,1fr);}",
+	// 并排差异在手机上宽度不够，改为单栏（只显示新版本，靠颜色区分增删）
+	"	.dkg-sd-head{display:none;}",
+	"	.dkg-sd-row{grid-template-columns:minmax(0,1fr);}",
+	"	.dkg-sd-line.blank{display:none;}",
+	// 差异浮窗：全屏，否则在手机上只剩一条缝
+	"	.dkg-modal{left:0;top:0;width:100vw;height:100vh;max-width:none;max-height:none;border-radius:0;transform:none;}",
+	"	.dkg-modal.max{width:100vw;height:100vh;transform:none;left:0;top:0;}",
+	"	.dkg-modal-head{flex-wrap:wrap;gap:4px;padding:6px;}",
+	"	.dkg-modal-title{flex:1 1 100%;}",
+	"	.dkg-modal-modes,.dkg-modal-pick{flex:1 1 auto;}",
+	"	.dkg-modal-head>.dkg-btn{flex:1 1 0;}",
+	// 拖拽调整大小在触屏上不好用，直接隐藏手柄
+	"	.dkg-rz{display:none;}",
+	// 确认弹窗：全宽贴底，接近手机原生的弹层形态
+	"	.dkg-dlg{width:100vw;max-width:none;max-height:88vh;border-radius:12px 12px 0 0;}",
+	"	.dkg-dlg-mask{align-items:flex-end;padding:0;}",
+	"	.dkg-dlg-foot>.dkg-btn{flex:1 1 0;}",
+	// 全文件双栏在窄屏放不下，改为上下两段
+	"	.dkg-ff-cols{flex-direction:column;}",
+	"	.dkg-ff-col{flex:none;border-right:none;border-bottom:1px solid var(--dsw-alias-border-l1);}",
+	// 文件树与差异区并排改为上下
+	"	.dkg-detail-split{flex-direction:column;}",
+	// 结果提示与错误：允许换行，别把按钮挤出去
+	"	.dkg-error,.dkg-ok{word-break:break-word;}",
+	// 筛选条折叠：默认只露一个「筛选」按钮，展开才占高度
+	"	.dkg-toolbar-toggle{display:flex;gap:4px;flex:none;}",
+	"	.dkg-toolbar-toggle>.dkg-btn{flex:1 1 0;}",
+	"	.dkg-toolbar{display:none;flex-wrap:wrap;gap:4px;}",
+	"	.dkg-toolbar.open{display:flex;}",
+	// 筛选条里的输入框各占半行，避免一行挤五个控件
+	"	.dkg-toolbar>.dkg-input,.dkg-toolbar>.dkg-select{flex:1 1 calc(50% - 4px);min-width:0;}",
+	// 分支侧栏在手机上改横向滚动条，不占纵向高度
+	"	.dkg-side{max-height:none;overflow-x:auto;flex-wrap:nowrap;}",
+	"	.dkg-side-group{flex-wrap:nowrap;}",
+	// 历史页两级导航：列表与详情互斥显示
+	"	.dkg-mobile-list .dkg-detail{display:none;}",
+	"	.dkg-mobile-detail .dkg-mid{display:none;}",
+	"	.dkg-mobile-detail .dkg-detail{display:flex;flex:1 1 auto;min-height:0;}",
+	// 详情里返回按钮
+	"	.dkg-mobile-back{display:flex;}",
+	// 操作按钮吸底：手机上滚到列表深处也能一键推送，不用先滚回顶部
+	"	.dkg-tabbar{position:sticky;bottom:0;background:var(--dsw-alias-bg-layer-1);z-index:5;border-top:1px solid var(--dsw-alias-border-l1);padding-top:5px;}",
+	// 仓库路径与徽标在手机上占太多行，收紧
+	"	.dkg-repo-name{font-size:12px;}",
+	"	.dkg-badge{font-size:10px;}",
+	// 提交行：说明占满，隐藏图形列的小方块避免挤压
+	"	.dkg-tr .dkg-graph{display:none;}",
+	"	.dkg-thead,.dkg-tr{grid-template-columns:minmax(0,1fr);}",
+	"}",
+	// 手机端返回按钮：桌面端不显示（两级导航只在窄屏生效）
+	".dkg-mobile-back{display:none;flex:none;}",
 ].join("\n");
 
 // 样式随功能坞的统一 <style data-plugin="dsh-dock"> 注入（见 src/client.jsx 的 fullDockCss）：

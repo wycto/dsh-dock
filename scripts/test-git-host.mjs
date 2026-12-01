@@ -13,9 +13,9 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { feature, discoverRepos, readCommits, readCommit, parseLog, assertDirectory } from '../features/git/host.js'
 import { seedDockConfig } from '../src/host-core.js'
 
@@ -106,6 +106,15 @@ function initRepo(dir, commits) {
 		gitIn(dir, ['commit', '-q', '-m', subject])
 	})
 	return dir
+}
+
+/**
+ * 路径等价比较。
+ * Windows 上 git 输出的路径是 / 分隔（C:/Users/...），realpathSync 是 \\ 分隔，
+ * 字面量相等在 Windows 必然失败；按路径解析后比较才反映「是不是同一个仓库」。
+ */
+function samePath(actual, expected) {
+	return resolve(String(actual)) === resolve(String(expected))
 }
 
 const root = mkdtempSync(join(tmpdir(), 'dsh-dock-git-test-'))
@@ -320,6 +329,42 @@ try {
 		assert.equal(entry.untracked, true)
 	}
 
+	// status：多仓库（工作区勾选子仓库时走这条）
+	{
+		const res = await call('status', { repos: [repo, repo] })
+		assert.equal(res.status, 200)
+		const d = jsonOf(res).data
+		assert.ok(Array.isArray(d.results), '多仓查询应返回 results')
+		assert.equal(d.results.length, 2)
+		assert.ok(d.results.every((r) => r.ok === true && r.status && Array.isArray(r.status.entries)), '每个仓库都要带自己的状态')
+	}
+
+	// status：单个仓库失败不拖垮其它
+	{
+		const res = await call('status', { repos: [repo, join(repo, 'not-a-repo')] })
+		assert.equal(res.status, 200)
+		const d = jsonOf(res).data
+		assert.equal(d.results[0].ok, true, '正常仓库应成功')
+		assert.equal(d.results[1].ok, false, '非仓库应标记失败而不是整单失败')
+		assert.ok(d.results[1].error, '失败项应带原因')
+	}
+
+	// diff：未跟踪文件的差异（单击预览/双击对比都走这条）
+	{
+		const res = await call('diff', { repo, path: 'new-file.txt', untracked: true })
+		assert.equal(res.status, 200)
+		const d = jsonOf(res).data
+		assert.equal(d.source, 'untracked')
+		assert.equal(d.files.length, 1)
+		const f = d.files[0]
+		// 路径必须是仓库内相对路径：传绝对路径给 git 时它会把整个路径当文件名，
+		// 解析出来就成了 Users/xxx/repo/new-file.txt，界面上显示错误。
+		assert.equal(f.path, 'new-file.txt', '未跟踪文件的路径必须是相对路径')
+		assert.ok(f.hunks.length > 0, '未跟踪文件应有内容差异')
+		const texts = f.hunks[0].lines.filter((l) => l.kind === '+').map((l) => l.text)
+		assert.ok(texts.includes('brand new'), '未跟踪文件内容应作为新增行出现')
+	}
+
 	// diff：工作区差异
 	{
 		const res = await call('diff', { repo })
@@ -405,6 +450,122 @@ try {
 		assert.match(jsonOf(res).error.message, /confirm/)
 	}
 
+	// push 失败必须报错，不能被 allowFail 吞掉（否则界面显示「已推送」但实际没推）
+	{
+		const hostSrc = readFileSync(new URL("../features/git/host.js", import.meta.url), "utf8")
+		const pushFn = hostSrc.slice(hostSrc.indexOf("async function pushRepo"), hostSrc.indexOf("async function pullRepo"))
+		assert.ok(!/allowFail:\s*true/.test(pushFn), "pushRepo 不能用 allowFail：失败会被当成成功")
+	}
+
+	// 常见 git 报错要被翻译成可操作的中文说明
+	{
+		const { explainGitError } = await import('../features/git/host.js')
+		assert.equal(typeof explainGitError, 'function')
+		// 主机指纹未信任：必须给出 ssh-keyscan 的排查步骤
+		const hostKey = explainGitError('Host key verification failed.\nfatal: Could not read from remote repository.')
+		assert.match(hostKey, /known_hosts/)
+		assert.match(hostKey, /ssh-keyscan/)
+		assert.match(hostKey, /原始报错/)
+		// 非快进：提示先更新
+		assert.match(explainGitError('! [rejected] main -> main (non-fast-forward)'), /先点「更新」/)
+		// 公钥被拒：提示加公钥
+		assert.match(explainGitError('Permission denied (publickey).'), /公钥/)
+		// 认不出来的原样返回，不瞎猜
+		assert.equal(explainGitError('some unknown failure'), 'some unknown failure')
+	}
+
+	// 环境诊断：能跑通，且能识别出 HOME 里没有 .ssh 的情况
+	{
+		const { diagnoseRemote } = await import('../features/git/host.js')
+		assert.equal(typeof diagnoseRemote, 'function')
+		const d = await diagnoseRemote(repo)
+		assert.ok(Array.isArray(d.checks) && d.checks.length >= 3, '诊断项太少')
+		assert.ok(d.env && typeof d.env.HOME === 'string', '没有报告 HOME')
+		// 必须区分「原始 HOME」与「生效 HOME」：HOME 被重定向时两者不同
+		assert.ok('HOME_原始' in d.env, '没有区分原始与生效的 HOME')
+		// Windows 上 USERPROFILE 与 HOME 可能是两个目录，必须都报出来
+		assert.ok('USERPROFILE' in d.env, '没有报告 USERPROFILE')
+		// 诊断必须走 git 自己那条路：之前用系统 ssh + accept-new，会把主机指纹问题藏起来
+		const hostSrc = readFileSync(new URL('../features/git/host.js', import.meta.url), 'utf8')
+		const diagFn = hostSrc.slice(hostSrc.indexOf('export async function diagnoseRemote'), hostSrc.indexOf('/** 路由主体'))
+		assert.match(diagFn, /ls-remote/, '诊断没有用 git ls-remote 实测远端')
+		assert.doesNotMatch(diagFn, /accept-new/, '诊断仍用 accept-new 掩盖主机指纹问题')
+		// 每一项都要有名字、结论与说明
+		for (const c of d.checks) {
+			assert.ok(typeof c.name === 'string' && c.name.length > 0)
+			assert.equal(typeof c.ok, 'boolean')
+			assert.ok(typeof c.detail === 'string')
+		}
+	}
+
+	// 家目录选择：不能被「有 .ssh 但只有 known_hosts」的空壳骗到
+	{
+		const { pickSshHome } = await import('../features/git/host.js')
+		assert.equal(typeof pickSshHome, 'function')
+		const base = mkdtempSync(join(tmpdir(), 'dsh-dock-sshhome-'))
+		try {
+			const shell = join(base, 'shell')
+			const full = join(base, 'full')
+			const none = join(base, 'none')
+			mkdirSync(join(shell, '.ssh'), { recursive: true })
+			writeFileSync(join(shell, '.ssh', 'known_hosts'), '[example.com]:22 ssh-ed25519 AAAA\n')
+			mkdirSync(join(full, '.ssh'), { recursive: true })
+			writeFileSync(join(full, '.ssh', 'known_hosts'), '[example.com]:22 ssh-ed25519 AAAA\n')
+			writeFileSync(join(full, '.ssh', 'id_ed25519'), 'fake-key\n')
+			mkdirSync(none, { recursive: true })
+			// 私钥在 full 里：即使 shell 排在前面，也必须选 full（选空壳就会报主机指纹未信任）
+			assert.equal(await pickSshHome([shell, full, none]), full, '选中了只有 known_hosts 的空壳家目录')
+			// 都没有 .ssh 时返回空串，让 git 用自己的默认行为
+			assert.equal(await pickSshHome([none, join(base, 'missing')]), '')
+		} finally {
+			rmSync(base, { recursive: true, force: true })
+		}
+	}
+
+	// pull 缺 confirm 被拒（不真的联网）
+	{
+		const res = await call('pull', { repo })
+		assert.equal(res.status, 500)
+		assert.match(jsonOf(res).error.message, /confirm/)
+	}
+
+	// unpushed：没有上游分支时返回可读原因，而不是报错
+	{
+		const res = await call('unpushed', { repo })
+		assert.equal(res.status, 200)
+		const data = jsonOf(res).data
+		assert.equal(data.upstream, '')
+		assert.deepEqual(data.commits, [])
+		assert.match(data.reason, /上游分支/)
+	}
+
+	// abort-merge 缺 confirm 被拒
+	{
+		const res = await call('abort-merge', { repo })
+		assert.equal(res.status, 500)
+		assert.match(jsonOf(res).error.message, /confirm/)
+	}
+
+	// stage-hunks：缺 confirm / 缺片段 / 缺路径 都被拒
+	{
+		const a = await call('stage-hunks', { repo, path: 'a.txt' })
+		assert.equal(a.status, 500)
+		assert.match(jsonOf(a).error.message, /confirm/)
+		const b2 = await call('stage-hunks', { repo, path: 'a.txt', confirm: true })
+		assert.equal(b2.status, 500)
+		assert.match(jsonOf(b2).error.message, /至少选择一个片段/)
+		const c2 = await call('stage-hunks', { repo, path: '/etc/passwd', hunks: [0], confirm: true })
+		assert.equal(c2.status, 500)
+		assert.match(jsonOf(c2).error.message, /相对路径/)
+	}
+
+	// pull：没有上游分支时给出可读的拒绝理由，而不是抛原始 git 错误
+	{
+		const res = await call('pull', { repo, confirm: true })
+		assert.equal(res.status, 500)
+		assert.match(jsonOf(res).error.message, /上游分支/)
+	}
+
 	// 未知接口
 	{
 		const res = await call('nope', {})
@@ -428,7 +589,7 @@ try {
 			assert.equal(res.status, 200)
 			const data = jsonOf(res).data
 			// macOS 的 /var 是 /private/var 的符号链接，git 返回真实路径，按 realpath 比
-			assert.equal(data.repo, realpathSync(repo), '解析出的仓库根应等于该目录')
+			assert.ok(samePath(data.repo, realpathSync(repo)), '解析出的仓库根应等于该目录')
 			assert.equal(data.relPath, '.')
 			assert.equal(data.isDirectory, true)
 			assert.equal(data.repoName, 'resolvable')
@@ -440,7 +601,7 @@ try {
 			const res = await call('resolve', { path: file })
 			assert.equal(res.status, 200)
 			const data = jsonOf(res).data
-			assert.equal(data.repo, realpathSync(repo))
+			assert.ok(samePath(data.repo, realpathSync(repo)))
 			assert.equal(data.relPath, 'file-0.txt')
 			assert.equal(data.isDirectory, false)
 		}
@@ -450,7 +611,7 @@ try {
 			mkdirSync(join(repo, 'sub', 'deep'), { recursive: true })
 			const res = await call('resolve', { path: join(repo, 'sub', 'deep') })
 			const data = jsonOf(res).data
-			assert.equal(data.repo, realpathSync(repo))
+			assert.ok(samePath(data.repo, realpathSync(repo)))
 			assert.equal(data.relPath, 'sub/deep')
 		}
 

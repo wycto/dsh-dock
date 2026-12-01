@@ -33,7 +33,7 @@ import { feature as fDshTools, installClient as installDshTools } from "../featu
 import { installClient as installGit, css as GIT_CSS, DirBrowser as GitDirBrowser, GitView as GitPanelView } from "../features/git/view.jsx";
 
 const name = "dsh-dock";
-const DOCK_VERSION = "0.25.1";
+const DOCK_VERSION = "0.26.0";
 
 // ---- 内置功能注册表：新功能 = features/<id>/ 加模块 + 这里 import 一行 ----
 const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fRunState, fTts, fGames, fMobileRelay, fDshTools];
@@ -806,6 +806,6 @@ export { currentSessionDir as readSessionDir } from "../features/git/rpc.js";
 // 测试探针：时间格式化（验证列表里的绝对时间精确到秒）
 export { fmtDateTime } from "../features/git/rpc.js";
 // 测试探针：提交表格的列定义与列宽计算（验证「列可勾选」）
-export { COMMIT_COLUMNS, DEFAULT_VISIBLE_COLUMNS, columnsTemplate, toggleRepoSelection } from "../features/git/view.jsx";
+export { COMMIT_COLUMNS, DEFAULT_VISIBLE_COLUMNS, columnsTemplate, toggleRepoSelection, pairHunkLines, readModalSize, writeModalSize, clampModalSize, readModalPos, writeModalPos, clampModalPos, snapToPanel, dockToPanel, readModalDock, writeModalDock, changedLinesOf } from "../features/git/view.jsx";
 // 测试探针：拖动分隔条（验证上下拖动确实改变高度比例）
 export { DragSplitter as GitDragSplitter, clampPercent, splitterStep, dragToPercent } from "../features/git/view.jsx";
