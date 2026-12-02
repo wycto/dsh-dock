@@ -8,8 +8,93 @@
 模型余额、用量记录、模型能力、图片理解代理……这些散落的小功能，全部收进一个「功能坞」：
 每个功能是独立模块，有注册表、有开关、有错误隔离。新功能按模块追加，老功能互不牵连。
 
-> **关于截图**：本版起暂停随包与随仓库分发界面截图 —— 旧截图是真实开发机画面，含真实用量、金额与业务项目名，
-> 属未脱敏内容。界面效果请直接照下文各功能的文字说明与「使用」步骤查看；用虚构数据重拍的截图会在后续版本补回。
+
+![功能坞首页：全部功能一屏总览，每个模块一张卡片，带开关与运行概要](docs/screenshots/dock-home.png)
+
+---
+
+## 界面一览
+
+下面按功能分组，每组一张真实界面截图（**全部用虚构数据拍摄**，不含真实用量、金额与项目名）。
+
+### 用量与成本
+
+**用量记录** —— 记录全部 LLM 调用，按时间 / 会话 / 供应商 / 模型 / 状态多维筛选，
+KPI 与明细表联动，支持按维度分组统计与 CSV 导出。
+
+![用量记录](docs/screenshots/dock-tokenlog.png)
+
+**模型余额** —— 全部已配置 Provider 的余额与配额一屏查看，5 分钟自动刷新。
+
+![模型余额](docs/screenshots/dock-balance.png)
+
+### 模型配置
+
+**模型管理** —— 自定义 Provider 的增删改，API Key 写入本机凭据库、输入框永不回显。
+
+![模型管理](docs/screenshots/dock-providerconfig.png)
+
+**模型能力** —— 每个 Provider 的模型目录：输入类型（文本 / 图片 / 音频 / 文档）与思考强度档位。
+
+![模型能力](docs/screenshots/dock-modelconfig.png)
+
+### 任务体验
+
+**任务动画** —— 19 种运行动画，速度随任务活动联动；设置里可直接预览每种效果。
+
+![任务动画](docs/screenshots/dock-animation.png)
+
+**任务通知** —— 按「事件 × 渠道」勾选：页内卡片、提示音、系统通知、语音播报、钉钉、飞书。
+
+![任务通知](docs/screenshots/dock-notify.png)
+
+**运行状态** —— 进行中任务的阶段 / 耗时 / 回合 / 步骤 / 工具 / Token，以及等人介入提醒。
+
+![运行状态](docs/screenshots/dock-runstate.png)
+
+**语音朗读** —— 每条回复下方一个喇叭，点一下读出来；可设自动朗读、音色与语速。
+
+![语音朗读](docs/screenshots/dock-tts.png)
+
+**趣味游戏** —— 十款小游戏在浮动窗口里运行，可拖动缩放最小化，不遮挡会话。
+
+![趣味游戏](docs/screenshots/dock-games.png)
+
+### 集成与访问
+
+**MCP 管理** —— DSH 使用的 MCP 服务器：列表 / 启停 / 工具名，写回 profile 后热生效。
+
+![MCP 管理](docs/screenshots/dock-mcp.png)
+
+**远程访问** —— 账号密码登录的远程入口，手机 / 平板 / 局域网设备访问同一实例。
+
+![远程访问](docs/screenshots/dock-remote.png)
+
+### Git 管理
+
+入口在「DSH功能 → 界面增强 → Git仓库操作」：右侧抽屉多一个页签，工作区右键多一条「查看 Git 历史」。
+
+![Git 管理：提交历史与逐行差异](docs/screenshots/git-history.png)
+
+![Git 管理：工作区提交预览与按片段勾选](docs/screenshots/git-worktree.png)
+
+![差异浮窗：左右对照](docs/screenshots/git-diff.png)
+
+![差异浮窗：全文件模式（左改动前、右改动后）](docs/screenshots/git-fullfile.png)
+
+---
+
+## 暗色主题
+
+界面跟随系统主题，亮色与暗色两套配色都已适配。
+
+![功能坞首页（暗色）](docs/screenshots/dark/dock-home.png)
+
+![任务动画（暗色）](docs/screenshots/dark/dock-animation.png)
+
+![Git 管理：提交历史（暗色）](docs/screenshots/dark/git-history.png)
+
+![差异浮窗（暗色）](docs/screenshots/dark/git-diff.png)
 
 ---
 

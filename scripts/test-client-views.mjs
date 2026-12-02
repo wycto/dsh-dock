@@ -2575,6 +2575,29 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		else if (!/dkg-mobile-back/.test(viewSrc)) detail = "窄屏详情没有返回列表的出口";
 		else if (!/\.dkg-tabbar\{[^}]*position:sticky/.test(viewSrc)) detail = "窄屏操作按钮没有吸底";
 	}
+	// 写操作与只读操作必须在视觉上区分：以前四个按钮长得一样，分不清哪个会改仓库
+	if (!detail) {
+		const viewSrc = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const writeBtns = (viewSrc.match(/className={"dkg-btn write"/g) || []).length;
+		if (writeBtns < 3) detail = "更新/提交/推送没有标记为写操作（只有 " + writeBtns + " 个）";
+		else if (!/\.dkg-btn\.write\{/.test(viewSrc)) detail = "写操作按钮没有独立样式";
+	}
+	// 仓库下拉不能顶出面板：按钮在工具栏左端，右对齐会把菜单推到左边界外被裁掉
+	if (!detail) {
+		const viewSrc2 = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		const menuRule = viewSrc2.match(/\.dkg-repopick-menu\{[^}]*\}/);
+		if (!menuRule) detail = "找不到仓库下拉菜单样式";
+		else if (!/left:0/.test(menuRule[0])) detail = "仓库下拉没有左对齐（按钮在左端，右对齐会溢出面板）";
+		else if (!/\.dkg-repopick-menu\.flip\{/.test(viewSrc2)) detail = "仓库下拉没有右边界翻转规则";
+		else if (!/getBoundingClientRect\(\)/.test(viewSrc2)) detail = "仓库下拉没有做边界测量";
+	}
+	// 默认全选：扫描到子仓库后应自动勾上，而不是只显示当前仓库
+	if (!detail) {
+		const vs = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/setSelectedRepos\(all\)/.test(vs)) detail = "扫描到子仓库后没有默认全选";
+		else if (!/userPickedRef/.test(vs)) detail = "没有记录用户是否手动改过勾选";
+		else if (!/if \(userPickedRef\.current\) return/.test(vs)) detail = "自动全选会覆盖用户的手动选择";
+	}
 	if (detail) {
 		console.log("✗ 勾选即可提交：失败于「" + detail + "」");
 		process.exit(1);
@@ -5180,6 +5203,122 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	if (detail) { console.log(`✗ 任务通知卡片口径三挡：${detail}`); process.exit(1); }
 	console.log("✓ 任务通知卡片口径三挡：结束卡/需确认卡/卡住卡按简洁·适中·详细裁剪正文，默认详细不缩水，子任务完成卡三挡都点名主任务；语音三挡由用例 21 覆盖");
 }
+// ---------- 用例：仓库勾选记忆 ----------
+// 用户要求「这次勾选了某三个，以后刷新也是勾选这三个」，且只存浏览器本地，
+// 多人共用同一实例时各自的偏好不互相覆盖。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const read = b.dock.readPickedRepos;
+		const write = b.dock.writePickedRepos;
+		if (typeof read !== "function" || typeof write !== "function") throw new Error("勾选记忆函数没有导出");
+		const mem = new Map();
+		const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+		if (read(store) !== null) throw new Error("空存储应返回 null");
+		write("/demo/root", ["/demo/root", "/demo/root/sub"], store);
+		const back = read(store);
+		if (!back || back.root !== "/demo/root") throw new Error("根仓库读不回来");
+		if (back.paths.length !== 2) throw new Error("勾选数量不对：" + back.paths.length);
+		if (read({ getItem: () => "not json" }) !== null) throw new Error("存储损坏时应返回 null");
+		if (read({ getItem: () => JSON.stringify({ root: "", paths: [] }) }) !== null) throw new Error("空内容应返回 null");
+		write("/x", ["/x"], { setItem: () => { throw new Error("quota"); } });
+	} catch (e) {
+		detail = (e && e.message) || String(e);
+	}
+	if (detail) {
+		console.error("✗ 仓库勾选记忆：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 仓库勾选记忆：读写往返正确，损坏内容与存储不可用都不崩");
+}
+// ---------- 用例：加载态与请求去重 ----------
+// 用户反馈「仓库选中出来的很慢，估计是在加载中」——之前加载期间列表区完全空白，
+// 看不出是在读还是没数据。
+{
+	let detail = "";
+	try {
+		const vs = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		// 加载中要有骨架，不能是空白
+		if (!/function CommitSkeleton/.test(vs)) throw new Error("没有加载骨架组件");
+		if (!/<CommitSkeleton/.test(vs)) throw new Error("加载骨架没有被渲染");
+		if (!/\.dkg-skeleton\{/.test(vs)) throw new Error("加载骨架没有样式");
+		// 详情必须异步补，不能 await 阻塞列表
+		if (!/void selectCommit\(flat\[0\]\)/.test(vs)) throw new Error("详情仍在阻塞列表渲染");
+		// 过期请求要丢弃，否则先发的慢请求会覆盖新结果
+		if (!/loadSeqRef/.test(vs)) throw new Error("没有请求序号，过期响应会覆盖新结果");
+		if (!/seq !== loadSeqRef\.current/.test(vs)) throw new Error("没有丢弃过期响应");
+	} catch (e) {
+		detail = (e && e.message) || String(e);
+	}
+	if (detail) {
+		console.error("✗ 加载态与请求去重：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 加载态与请求去重：加载中显示骨架、详情不阻塞列表、过期响应被丢弃");
+}
+// ---------- 用例：仓库标签用相对路径 ----------
+// 用户反馈子仓库标签显示成完整绝对路径，太长把提交说明挤没了。
+{
+	let detail = "";
+	try {
+		const enabled = {};
+		for (const f of FEATURES) enabled[f.id] = f.id === "dshtools";
+		const b = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS);
+		const fn = b.dock.shortRepoLabel;
+		if (typeof fn !== "function") throw new Error("shortRepoLabel 没有导出");
+		const cases = [
+			["/demo/root/repos/svc-a", "/demo/root", "repos/svc-a"],
+			["/a/b/root/sub", "/a/b/root", "sub"],
+			["/a/b/root", "/a/b/root", "root"],
+			["/elsewhere/other", "/a/b/root", "other"],
+		];
+		for (const [full, root, want] of cases) {
+			const got = fn(full, root);
+			if (got !== want) throw new Error(full + " 期望 " + want + " 实得 " + got);
+		}
+		// 标签不能用完整路径
+		const vs = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		if (!/shortRepoLabel\(c\.__repo, rootDir\)/.test(vs)) throw new Error("提交行没有用相对路径标签");
+		if (!/shortRepoLabel\(e\.__repo, rootDir\)/.test(vs)) throw new Error("工作区没有用相对路径标签");
+	} catch (e) {
+		detail = (e && e.message) || String(e);
+	}
+	if (detail) {
+		console.error("✗ 仓库标签相对路径：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 仓库标签相对路径：根目录下的仓库只显示相对段，不在根目录下退回目录名");
+}
+// ---------- 用例：多仓库的推送状态汇总 ----------
+// 用户反馈：提交后顶部不显示待推送、推送时报 Could not resolve hostname master。
+{
+	let detail = "";
+	try {
+		const vs = readFileSync(join(root, "features/git/view.jsx"), "utf8");
+		// 顶部徽标必须汇总所有仓库，不能只取当前仓库
+		if (!/sumAhead/.test(vs)) throw new Error("顶部待推送没有汇总多仓库");
+		if (!/sumBehind/.test(vs)) throw new Error("顶部落后数没有汇总多仓库");
+		if (!/dirtyCount/.test(vs)) throw new Error("改动数没有汇总多仓库");
+		// 不能把 branch 拼成 master:master 当 remote 传（会被当成主机名）
+		if (/branch:\s*pushDlg\.branch\s*\+\s*":"/.test(vs)) throw new Error("推送仍把分支拼成 remote:branch");
+		// 推送弹窗要查所有勾选的仓库
+		if (!/for \(const owner of list\)/.test(vs)) throw new Error("推送弹窗只查当前仓库");
+	} catch (e) {
+		detail = (e && e.message) || String(e);
+	}
+	if (detail) {
+		console.error("✗ 多仓库推送状态：失败于「" + detail + "」");
+		process.exit(1);
+	}
+	console.log("✓ 多仓库推送状态：待推送与改动数汇总全部仓库，推送不再把分支当主机名");
+}
+
+
+
+
 
 // 全部用例都是顶层 await，跑完即终局。显式退出：浮层用例留下的轮询 setTimeout 挂在
 // 真实计时器上（沙箱透传 setTimeout），不退出进程就一直吊着（2026-10-27 实测）。

@@ -474,6 +474,17 @@ try {
 		assert.equal(explainGitError('some unknown failure'), 'some unknown failure')
 	}
 
+	// 多仓库查询上限：原来写死 20，29 个子仓库的仓库直接报错、什么都看不到
+	{
+		const src = readFileSync(new URL("../features/git/host.js", import.meta.url), "utf8")
+		assert.ok(!/list\.length > 20/.test(src), "还残留写死的 20 个仓库上限")
+		const m = src.match(/const MAX_REPOS_PER_QUERY = (\d+)/)
+		assert.ok(m, "找不到多仓库查询上限常量")
+		assert.ok(Number(m[1]) >= 50, "上限太小：" + m[1])
+		// 必须有并发控制：串行查几十个仓库会非常慢
+		assert.ok(/mapWithConcurrency/.test(src), "多仓库查询没有并发控制")
+	}
+
 	// 环境诊断：能跑通，且能识别出 HOME 里没有 .ssh 的情况
 	{
 		const { diagnoseRemote } = await import('../features/git/host.js')

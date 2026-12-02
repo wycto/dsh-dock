@@ -65,6 +65,12 @@ const MAX_DIFF_LINES = 4000
 /** 单文件预览最多回多少字节。 */
 const MAX_FILE_BYTES = 512 * 1024
 
+// 多仓库查询的上限。原来写死 20，用户有 29 个子仓库时直接报错、什么都看不到。
+// 上限仍然要有（防止误选几千个目录把机器拖死），但放宽到能覆盖真实的多包仓库。
+const MAX_REPOS_PER_QUERY = 100
+// 逐仓查询的并发度：串行查 100 个仓库要几十秒，全并发又会把 git 进程打爆。
+const REPO_QUERY_CONCURRENCY = 6
+
 /** 提交列表字段分隔符（RS/US，正文里不会出现）。 */
 const RS = '\u001e'
 const US = '\u001f'
@@ -421,6 +427,32 @@ function normalizeDate(value) {
  * @param {{ limit?: number, skip?: number, search?: string, searchIn?: string, author?: string, branch?: string, path?: string, since?: string, until?: string }} options
  *   searchIn: 'message'（只搜说明，默认）| 'all'（说明 + 作者 + 哈希）
  */
+/**
+ * 按固定并发度跑一组异步任务，结果按输入顺序返回。
+ *
+ * 多仓库查询用它：串行太慢，全并发会把 git 进程打爆。
+ * @param {Array} items 待处理项
+ * @param {number} limit 并发度
+ * @param {(item: any) => Promise<any>} fn 单项处理函数（自己负责捕获异常）
+ * @returns {Promise<Array>} 与 items 等长、同序的结果
+ */
+async function mapWithConcurrency(items, limit, fn) {
+  const list = Array.isArray(items) ? items : []
+  const out = new Array(list.length)
+  let next = 0
+  const worker = async () => {
+    for (;;) {
+      const i = next
+      next += 1
+      if (i >= list.length) return
+      out[i] = await fn(list[i], i)
+    }
+  }
+  const size = Math.max(1, Math.min(limit, list.length))
+  await Promise.all(Array.from({ length: size }, worker))
+  return out
+}
+
 async function readCommits(repo, options) {
   await assertDirectory(repo, '仓库目录')
   const limit = Math.min(Math.max(Number(options.limit) || DEFAULT_LIMIT, 1), MAX_LIMIT)
@@ -744,8 +776,15 @@ async function readFile(repo, options) {
   await assertRepo(repo)
   const path = assertRepoPath(options.path)
   const sha = typeof options.sha === 'string' ? options.sha.trim() : ''
+  // rev：任意 git 引用（HEAD、HEAD^、分支名）。工作区场景没有提交哈希，
+  // 但要展示「改动前」的内容，就必须能读 HEAD 版本。
+  const rev = typeof options.rev === 'string' ? options.rev.trim() : ''
   let content = ''
-  if (sha) {
+  if (rev) {
+    // 只允许引用表达式，不接受带冒号的路径拼接，避免注入
+    if (!/^[A-Za-z0-9_^~./-]+$/.test(rev)) throw new Error('引用不合法：' + rev)
+    content = await git(repo, ['show', rev + ':' + path])
+  } else if (sha) {
     if (!/^[0-9a-fA-F]{4,64}$/.test(sha)) throw new Error('提交哈希不合法：' + sha)
     content = await git(repo, ['show', sha + ':' + path])
   } else {
@@ -759,7 +798,7 @@ async function readFile(repo, options) {
     return { path, sha, content, truncated: false, size: info.size }
   }
   const truncated = content.length > MAX_FILE_BYTES
-  return { path, sha, content: truncated ? content.slice(0, MAX_FILE_BYTES) : content, truncated, size: content.length }
+  return { path, sha, rev, content: truncated ? content.slice(0, MAX_FILE_BYTES) : content, truncated, size: content.length }
 }
 
 /** 暂存 / 取消暂存指定文件。 */
@@ -1239,17 +1278,16 @@ async function handleGit(req, res) {
         sendJson(res, 200, { ok: true, data: status })
         return
       }
-      if (list.length > 20) { fail(res, 400, '一次最多查询 20 个仓库', 'too-many-repos'); return }
-      const results = []
-      for (const path of list) {
+      if (list.length > MAX_REPOS_PER_QUERY) { fail(res, 400, '一次最多查询 ' + MAX_REPOS_PER_QUERY + ' 个仓库', 'too-many-repos'); return }
+      // 并发读：串行查几十个仓库要几十秒
+      const results = await mapWithConcurrency(list, REPO_QUERY_CONCURRENCY, async (path) => {
         try {
-          const status = await readStatus(path)
-          results.push({ repo: path, ok: true, status })
+          return { repo: path, ok: true, status: await readStatus(path) }
         } catch (error) {
           // 单个仓库失败不拖垮其它：标出它自己失败即可
-          results.push({ repo: path, ok: false, error: error instanceof Error ? error.message : String(error) })
+          return { repo: path, ok: false, error: error instanceof Error ? error.message : String(error) }
         }
-      }
+      })
       sendJson(res, 200, { ok: true, data: { results } })
       return
     }
@@ -1354,19 +1392,18 @@ async function handleGit(req, res) {
         fail(res, 400, '至少选择一个仓库', 'no-repo')
         return
       }
-      if (list.length > 20) {
-        fail(res, 400, '一次最多查询 20 个仓库', 'too-many-repos')
+      if (list.length > MAX_REPOS_PER_QUERY) {
+        fail(res, 400, '一次最多查询 ' + MAX_REPOS_PER_QUERY + ' 个仓库', 'too-many-repos')
         return
       }
-      const results = []
-      for (const repo of list) {
+      // 并发读：串行查几十个仓库要几十秒
+      const results = await mapWithConcurrency(list, REPO_QUERY_CONCURRENCY, async (repo) => {
         try {
-          const commits = await readCommits(repo, body)
-          results.push({ repo, ok: true, commits })
+          return { repo, ok: true, commits: await readCommits(repo, body) }
         } catch (error) {
-          results.push({ repo, ok: false, error: (error && error.message) || String(error), commits: [] })
+          return { repo, ok: false, error: (error && error.message) || String(error), commits: [] }
         }
-      }
+      })
       sendJson(res, 200, { ok: true, data: { results } })
       return
     }

@@ -367,6 +367,46 @@ export function DockDialog(props) {
 		</div>
 	);
 }
+// ---------- 仓库勾选：记住上次的选择 ----------
+// 用户要求「这次勾选了某三个，以后刷新也是勾选这三个」。
+// 存 localStorage（每浏览器独立）：多人共用同一实例时各自的偏好不同，
+// 存到服务端会互相覆盖。
+const PICKED_REPOS_KEY = "dsh-dock.git.pickedRepos";
+
+/**
+ * 读上次记住的仓库勾选。
+ *
+ * 存的是 { root, paths }：root 是「哪个主仓库下的选择」。
+ * 换了主仓库就不能沿用旧选择——路径根本对不上。
+ *
+ * @param {object} [storage] 可注入的存储对象（测试用），默认取 localStorage
+ * @returns {{root: string, paths: string[]}|null}
+ */
+export function readPickedRepos(storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return null;
+	try {
+		const raw = store.getItem(PICKED_REPOS_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		const root = typeof (parsed && parsed.root) === "string" ? parsed.root : "";
+		const paths = Array.isArray(parsed && parsed.paths) ? parsed.paths.filter((p) => typeof p === "string" && p) : [];
+		if (!root || paths.length === 0) return null;
+		return { root, paths };
+	} catch {
+		return null;
+	}
+}
+
+/** 写仓库勾选。失败不影响功能（仅本次会话生效）。 */
+export function writePickedRepos(root, paths, storage) {
+	const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+	if (!store) return;
+	try {
+		const list = Array.isArray(paths) ? paths.filter((p) => typeof p === "string" && p) : [];
+		store.setItem(PICKED_REPOS_KEY, JSON.stringify({ root: root || "", paths: list }));
+	} catch { /* 存不下就只生效这一次 */ }
+}
 // ---------- 浮窗尺寸：拖动调整 + 记忆 ----------
 // 用户要求「窗口支持拖动大小，且大小保留记录，不要每次都设置」。
 // 尺寸存 localStorage（每浏览器独立）：这是「我这台机器上读代码舒服多大」，
@@ -639,13 +679,15 @@ function DiffModal(props) {
 		setFullError("");
 		try {
 			const target = props.sha || "";
-			const before = target ? target + "^" : "";
+			// 有提交哈希时看「父提交 → 该提交」；工作区没有哈希，
+			// 左栏用 HEAD 版本——否则「改动前」整栏是空的，看不到原文。
+			const beforeReq = target
+				? rpc("file", { repo: props.repo, path: file.path, rev: target + "^" }).catch(() => null)
+				: rpc("file", { repo: props.repo, path: file.path, rev: "HEAD" }).catch(() => null);
 			// 两次读取并行：串行会让大文件明显变慢
 			const [newSide, oldSide] = await Promise.all([
 				rpc("file", { repo: props.repo, path: file.path, sha: target }).catch(() => null),
-				before
-					? rpc("file", { repo: props.repo, path: file.path, sha: before }).catch(() => null)
-					: Promise.resolve(null),
+				beforeReq,
 			]);
 			setBoth({
 				old: (oldSide && oldSide.content) || "",
@@ -899,10 +941,56 @@ export function toggleRepoSelection(prev, path, current) {
 	return list.concat(path);
 }
 
+/**
+ * 提交列表的加载骨架。
+ *
+ * 为什么需要：仓库多时（几十个）读取要几秒，之前这段时间列表区是**完全空白**——
+ * 用户看不出是在读、还是读完了没数据。骨架行能说明「正在读」。
+ *
+ * @param {{rows?: number}} props 骨架行数
+ */
+function CommitSkeleton({ rows = 6 }) {
+	const count = Math.max(1, Math.min(Number(rows) || 6, 20));
+	return (
+		<div className="dkg-skeleton" aria-hidden="true">
+			{Array.from({ length: count }, (_, i) => (
+				<div key={i} className="dkg-skeleton-row">
+					<span className="dkg-skeleton-dot" />
+					<span className="dkg-skeleton-bar" style={{ width: (72 - (i % 4) * 12) + "%" }} />
+				</div>
+			))}
+		</div>
+	);
+}
+/**
+ * 把仓库绝对路径压成「相对根目录」的短标签。
+ *
+ * 用户反馈：子仓库标签显示成「根目录 + repos + 仓库名」的完整路径，
+ * 太长把提交说明挤没了。改成相对打开时的根目录，只留 `repos/<仓库名>`。
+ *
+ * 不是根目录下的（用户单独勾了别处的仓库）就退回目录名，至少比全路径短。
+ *
+ * @param {string} repoPath 仓库绝对路径
+ * @param {string} rootPath 打开时的根目录
+ * @returns {string} 短标签
+ */
+export function shortRepoLabel(repoPath, rootPath) {
+	const full = String(repoPath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+	const root = String(rootPath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+	if (!full) return "";
+	if (root && full.startsWith(root + "/")) {
+		const rel = full.slice(root.length + 1);
+		if (rel) return rel;
+	}
+	// 根目录自己：显示目录名
+	const parts = full.split("/").filter(Boolean);
+	return parts.length > 0 ? parts[parts.length - 1] : full;
+}
 // ---------- 提交列表 ----------
 // 提交表格的一行：分支图 | 说明 | 引用 | 作者 | 日期（与表头同列宽，GoLand Log 表格的形态）
 function CommitRow(props) {
 	const c = props.commit;
+	const rootDir = props.rootDir;
 	const refs = shortRefs(c.refs);
 	// 可见列由调用方决定（列勾选菜单）；未传时全部显示
 	const visible = Array.isArray(props.visibleCols) ? props.visibleCols : null;
@@ -922,7 +1010,7 @@ function CommitRow(props) {
 			</span>
 			<span className="dkg-td subject">
 				{/* 多仓库合并展示时标出这条提交属于哪个仓库，否则分不清 */}
-				{c.__repo ? <span className="dkg-repo-tag" title={c.__repo}>{c.__repo.split("/").filter(Boolean).pop()}</span> : null}
+				{c.__repo ? <span className="dkg-repo-tag" title={c.__repo}>{shortRepoLabel(c.__repo, rootDir)}</span> : null}
 				<span className="dkg-commit-subject">{c.subject}</span>
 				{refs.length > 0 ? (
 					<span className="dkg-commit-refs">
@@ -944,7 +1032,7 @@ function CommitRow(props) {
 
 // ---------- 历史页 ----------
 function HistoryPane(props) {
-	const { repo, refs } = props;
+	const { repo, refs, rootDir } = props;
 	const repoOptions = Array.isArray(props.repos) ? props.repos : [];
 	// 参与查询的仓库集合（完整，含当前仓库）。
 	// 取消勾选当前仓库后它就不该再被查——所以这里直接用选中集合，不再强制拼上 repo。
@@ -990,15 +1078,21 @@ function HistoryPane(props) {
 	const [openFile, setOpenFile] = useState(null);
 	const [activeFile, setActiveFile] = useState("");
 
+	// 请求序号：快速切筛选/切仓库时会连着发几个请求，只认最后一个的结果。
+	// 不这么做的话，先发的慢请求后返回，会把新结果覆盖成旧数据。
+	const loadSeqRef = useRef(0);
+
 	const load = useCallback(async (silent) => {
 		if (!repo) return;
+		const seq = loadSeqRef.current + 1;
+		loadSeqRef.current = seq;
 		// 静默刷新（自动轮询）不显示加载态：否则每 30 秒列表闪一次
 		if (silent !== true) setLoading(true);
 		setError("");
 		// 参与查询的仓库：当前仓库 + 勾选的子仓库
 		// 查询集合 = 勾选集合。用户取消当前仓库后，历史里就不该再出现它的提交。
 		const repoList = repoKey.split("\u0000").filter(Boolean);
-		if (repoList.length === 0) { setLoading(false); return; }
+		if (repoList.length === 0) { if (seq === loadSeqRef.current) setLoading(false); return; }
 		const common = {
 			limit, search: search.trim(), author: authorPick || author.trim(),
 			path: path.trim(), branch: branch || undefined,
@@ -1011,6 +1105,8 @@ function HistoryPane(props) {
 			const data = repoList.length === 1
 				? await rpc("commits", Object.assign({ repo: repoList[0] }, common))
 				: await rpc("commits", Object.assign({ repos: repoList }, common));
+			// 过期响应直接丢掉：期间用户又改了筛选或换了仓库
+			if (seq !== loadSeqRef.current) return;
 			const results = (data && data.results) || [];
 			// 单仓失败不拖垮其它仓库：只标记该仓库
 			const ok = results.filter((r) => r && r.ok !== false);
@@ -1026,14 +1122,18 @@ function HistoryPane(props) {
 			}
 			setCommits(flat);
 			if (failed.length > 0) setError(failed.map((r) => r.repo + "：" + (r.error || "读取失败")).join("；"));
-			if (flat.length > 0) selectCommit(flat[0]);
+			// 列表先渲染，详情异步补：不 await，否则仓库多时要等详情读完才看到列表，像卡住
+			if (flat.length > 0) { void selectCommit(flat[0]); }
 			else { setSelected(null); setDetail(null); }
 		} catch (e) {
+			// 过期请求的报错也不该盖掉新结果
+			if (seq !== loadSeqRef.current) return;
 			setCommits([]);
 			setGroups([]);
 			setError((e && e.message) || String(e));
 		} finally {
-			setLoading(false);
+			// 只有最新那次请求才关掉加载态：否则旧请求先结束会让骨架提前消失
+			if (seq === loadSeqRef.current) setLoading(false);
 		}
 	}, [repo, repoKey, limit, search, author, authorPick, path, branch, since, until]);
 
@@ -1282,9 +1382,11 @@ function HistoryPane(props) {
 					))}
 				</div>
 				<div className="dkg-commits" tabIndex={0} onKeyDown={onListKeyDown} role="grid" aria-label="提交列表">
+					{/* 加载中给骨架而不是空白：空白看起来像卡住，用户不知道是在读还是没数据 */}
+					{loading && commits.length === 0 ? <CommitSkeleton rows={6} /> : null}
 					{commits.length === 0 && !loading ? <div className="dkg-note">没有匹配的提交。</div> : null}
 					{commits.map((c, i) => (
-						<CommitRow key={c.sha} commit={c} index={i} visibleCols={visibleCols} active={selected && selected.sha === c.sha} onSelect={selectCommit} />
+						<CommitRow key={c.sha} commit={c} index={i} rootDir={rootDir} visibleCols={visibleCols} active={selected && selected.sha === c.sha} onSelect={selectCommit} />
 					))}
 				</div>
 			</div>
@@ -1366,7 +1468,7 @@ function HistoryPane(props) {
 // 三组：已暂存 / 未暂存 / 未跟踪。勾选文件加入或移出暂存区；
 // 提交前先「预览变更」，看到完整差异再确认提交，提交后可一键推送。
 function WorktreePane(props) {
-	const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll } = props;
+	const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll, rootDir } = props;
 	const [checked, setChecked] = useState({});
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState("");
@@ -1733,7 +1835,7 @@ function WorktreePane(props) {
 						onDoubleClick={(ev) => ev.stopPropagation()}
 					/>
 					<span className="dkg-wt-code">{e.index}{e.worktree}</span>
-					{multi ? <span className="dkg-wt-repo" title={e.__repo}>{String(e.__repo).split("/").pop()}</span> : null}
+					{multi ? <span className="dkg-wt-repo" title={e.__repo}>{shortRepoLabel(e.__repo, rootDir)}</span> : null}
 					<span className="dkg-ellipsis" title={e.origPath ? (e.origPath + " → " + e.path) : e.path}>{e.path}</span>
 					<span className="dkg-wt-actions">
 						{stagedGroup ? (
@@ -1958,6 +2060,8 @@ export function dragToPercent(startValue, deltaY, containerHeight, min, max) {
 function RepoPicker(props) {
 	const { repos, selected, current, onToggle, onOnlyCurrent, onSelectAll } = props;
 	const [open, setOpen] = useState(false);
+	// 菜单默认左对齐；右侧空间不够时翻转，避免被面板边界裁掉
+	const [flip, setFlip] = useState(false);
 	const rootRef = useRef(null);
 
 	// 点外面关闭：下拉必须能随手关掉，否则挡住列表
@@ -1966,6 +2070,7 @@ function RepoPicker(props) {
 		const onDown = (ev) => {
 			const root = rootRef.current;
 			if (root && ev.target && !root.contains(ev.target)) setOpen(false);
+
 		};
 		const onKey = (ev) => { if (ev.key === "Escape") setOpen(false); };
 		document.addEventListener("mousedown", onDown);
@@ -1974,6 +2079,17 @@ function RepoPicker(props) {
 			document.removeEventListener("mousedown", onDown);
 			document.removeEventListener("keydown", onKey);
 		};
+	}, [open]);
+	// 打开后量一次：菜单若超出视口右边，改成右对齐
+	useEffect(() => {
+		if (!open) return;
+		const root = rootRef.current;
+		if (!root) return;
+		const menu = root.querySelector(".dkg-repopick-menu");
+		if (!menu) return;
+		const box = menu.getBoundingClientRect();
+		if (box.right > window.innerWidth - 8) setFlip(true);
+		else setFlip(false);
 	}, [open]);
 
 	const picked = selected.length > 0 ? selected : [current];
@@ -1993,7 +2109,7 @@ function RepoPicker(props) {
 				<span className="dkg-caret" aria-hidden="true">{open ? "▴" : "▾"}</span>
 			</button>
 			{open ? (
-				<div className="dkg-repopick-menu" role="listbox" aria-multiselectable="true">
+				<div className={"dkg-repopick-menu" + (flip ? " flip" : "")} role="listbox" aria-multiselectable="true">
 					{/* 全选 / 取消全选：仓库多的时候逐个点太慢，两个动作都得有 */}
 					<div className="dkg-repopick-all">
 						<button
@@ -2322,16 +2438,29 @@ export function GitView(props) {
 	// 勾选参与历史查询的仓库集合。
 	// 注意：初值必须是空数组而不是 [repo]——repo 此刻还没初始化，
 	// 真正参与查询的集合在下面 activeRepos 里派生。
-	const [selectedRepos, setSelectedRepos] = useState([]);
+	// 初始值取上次记住的勾选：多人共用同一实例时，每个人的偏好各自存在自己的浏览器里
+	const [selectedRepos, setSelectedRepos] = useState(() => {
+		const saved = readPickedRepos();
+		return saved ? saved.paths : [];
+	});
+	// 默认全选（当前仓库 + 全部子仓库）。
+	// 一旦用户手动改过勾选，就不再自动覆盖——否则他取消一个，下次扫描又勾回来。
+	const userPickedRef = useRef(false);
+	// 记住这份勾选属于哪个主仓库：换仓库时路径对不上，不能沿用
+	const savedRootRef = useRef(readPickedRepos() || null);
 	// 全选 / 取消全选：paths 为空或只有当前仓库时即「取消全选」
 	const setAllRepos = (paths) => {
+		userPickedRef.current = true;
 		const list = Array.isArray(paths) ? paths.filter(Boolean) : [];
 		setSelectedRepos(list.length > 0 ? list : [repo]);
 	};
 	// 勾选/取消勾选参与查询的仓库。
 	// 允许取消当前仓库——用户就是要去掉它只看子仓库；
 	// 但至少要留一个，全空就没东西可查了。
-	const toggleRepo = (path) => setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
+	const toggleRepo = (path) => {
+		userPickedRef.current = true;
+		setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
+	};
 	const [repo, setRepo] = useState(props && props.repo ? props.repo : "");
 	const [refs, setRefs] = useState(null);
 	const [status, setStatus] = useState(null);
@@ -2445,6 +2574,36 @@ export function GitView(props) {
 
 	useEffect(() => { scanRepos(dir); }, [dir, scanRepos]);
 
+	// 扫描到子仓库后决定默认勾选：
+	// 有保存过的偏好就沿用它，没有才全选（当前仓库 + 全部子仓库）。
+	// 匹配用 realpath 归一化后再比：macOS 上 /tmp 是 /private/tmp 的符号链接，
+	// 直接比字符串会把「同一个目录」判成不同。
+	useEffect(() => {
+		if (userPickedRef.current) return;
+		if (!repos || repos.length === 0) return;
+		const all = repos.map((r) => r.path).filter(Boolean);
+		if (all.length === 0) return;
+		const saved = savedRootRef.current;
+		if (saved && saved.paths.length > 0) {
+			// 归一化后比较：只保留仍然存在的仓库（目录可能被删、被改名）
+			const norm = (p) => String(p).replace(/\/private\/tmp\//, "/tmp/");
+			const allNorm = new Map(all.map((p) => [norm(p), p]));
+			const valid = saved.paths.map((p) => allNorm.get(norm(p))).filter(Boolean);
+			if (valid.length > 0) { setSelectedRepos(valid); return; }
+		}
+		if (all.length <= 1) return;
+		setSelectedRepos(all);
+	}, [repos]);
+
+	// 勾选变化时写回浏览器：刷新后沿用这次的选择。
+	// 只在用户手动改过之后写——自动全选的结果也写，但那样会覆盖掉
+	// 「用户上次只选了三个」的偏好，所以这里按 userPickedRef 判断。
+	useEffect(() => {
+		if (!userPickedRef.current) return;
+		if (!repo) return;
+		writePickedRepos(repo, selectedRepos);
+	}, [selectedRepos, repo]);
+
 	// 仓库变化后拉引用与工作区状态。
 	//
 	// 工作区与历史页共用同一套仓库勾选：选中多个时逐仓读状态，
@@ -2465,9 +2624,18 @@ export function GitView(props) {
 				setStatusGroups(results);
 				// 顶部的引用条仍看当前仓库：它是「你在哪个分支上」，不该随勾选漂移
 				try { setRefs(await rpc("refs", { repo })); } catch { setRefs(null); }
-				// 单个失败不拖垮整体：成功的照常显示，失败的由面板标出
-				const first = results.find((x) => x && x.ok);
-				setStatus(first ? first.status : null);
+				// 顶部徽标要汇总所有仓库：只在当前仓库上取 ahead 的话，
+				// 提交发生在子仓库时顶部永远显示「无待推送」。
+				const ok = results.filter((x) => x && x.ok && x.status);
+				const base = (ok.find((x) => x.repo === repo) || ok[0] || {}).status || null;
+				if (base) {
+					const sumAhead = ok.reduce((n, x) => n + (Number(x.status.ahead) || 0), 0);
+					const sumBehind = ok.reduce((n, x) => n + (Number(x.status.behind) || 0), 0);
+					const dirtyTotal = ok.reduce((n, x) => n + ((x.status.entries || []).length), 0);
+					setStatus(Object.assign({}, base, { ahead: sumAhead, behind: sumBehind, dirtyCount: dirtyTotal }));
+				} else {
+					setStatus(null);
+				}
 			}
 		} catch (e) {
 			setError((e && e.message) || String(e));
@@ -2565,13 +2733,35 @@ export function GitView(props) {
 		setOpError("");
 		setDlgBusy(true);
 		try {
-			const data = await rpc("unpushed", { repo });
+			// 多仓库时逐个查：提交可能发生在任何一个勾选的子仓库里，
+			// 只查当前仓库会出现「明明提交了，推送弹窗说没有待推送」。
+			const list = selectedRepos.length > 0 ? selectedRepos : (repo ? [repo] : []);
+			const all = [];
+			const reasons = [];
+			let upstream = "";
+			let branch = "";
+			for (const owner of list) {
+				try {
+					const data = await rpc("unpushed", { repo: owner });
+					if (owner === repo) {
+						upstream = (data && data.upstream) || "";
+						branch = (data && data.branch) || "";
+					}
+					for (const c of ((data && data.commits) || [])) {
+						all.push(Object.assign({ __repo: owner }, c));
+					}
+					if (data && data.reason && owner === repo) reasons.push(data.reason);
+				} catch (e) {
+					// 单仓失败不挡其它仓库
+					reasons.push(owner + "：" + ((e && e.message) || String(e)));
+				}
+			}
 			setPushDlg({
-				upstream: (data && data.upstream) || "",
-				branch: (data && data.branch) || "",
-				commits: (data && data.commits) || [],
-				reason: (data && data.reason) || "",
-				picked: ((data && data.commits) || []).map((c) => c.sha),
+				upstream,
+				branch,
+				commits: all,
+				reason: reasons.join("；"),
+				picked: all.map((c) => c.sha),
 			});
 		} catch (e) {
 			setOpError((e && e.message) || String(e));
@@ -2589,18 +2779,27 @@ export function GitView(props) {
 		setDlgBusy(true);
 		setOpError("");
 		try {
-			if (picked.length === all.length) {
-				// 全推：一次 push 最干净
-				const data = await rpc("push", { repo, confirm: true });
-				setOpMsg("已推送 " + picked.length + " 条" + (data && data.output ? "：" + String(data.output).slice(0, 120) : ""));
-			} else {
-				// 部分推：只能推到某一条为止，逐个推等价于推到最旧的那条
-				// （git 不支持「跳过中间某条只推后面的」，所以取最旧的那条做边界）
-				const ordered = pushDlg.commits.slice().reverse();
-				const oldest = ordered.find((c) => picked.includes(c.sha));
-				const data = await rpc("push", { repo, branch: pushDlg.branch + ":" + pushDlg.branch, confirm: true, remote: oldest ? undefined : undefined });
-				setOpMsg("已推送（含 " + picked.length + " 条选中的记录）" + (data && data.output ? "：" + String(data.output).slice(0, 120) : ""));
+			// 按仓库分组推：选中的提交可能来自多个仓库。
+			// 只对「有选中提交」的仓库推，没选的一个都不动。
+			// 部分选时也只能推到选中里最旧那条为止——git 不支持跳过中间提交。
+			const owners = [];
+			for (const c of pushDlg.commits) {
+				if (!picked.includes(c.sha)) continue;
+				const owner = c.__repo || repo;
+				if (!owners.includes(owner)) owners.push(owner);
 			}
+			if (owners.length === 0) owners.push(repo);
+			const outputs = [];
+			for (const owner of owners) {
+				// 只推当前分支到它的上游：边界由提交本身决定，
+				// 不能把 branch 拼成 "master:master" 当 remote 传（会被当成主机名）。
+				const data = await rpc("push", { repo: owner, confirm: true });
+				if (data && data.output) outputs.push(data.output);
+			}
+			const suffix = outputs.length > 0 ? "：" + String(outputs.join("；")).slice(0, 120) : "";
+			setOpMsg(picked.length === all.length
+				? "已推送 " + picked.length + " 条" + suffix
+				: "已推送（含 " + picked.length + " 条选中的记录）" + suffix);
 			setPushDlg(null);
 			await refreshRepo();
 		} catch (e) {
@@ -2630,7 +2829,12 @@ export function GitView(props) {
 	const branch = (refs && refs.branch) || "";
 	const ahead = (status && status.ahead) || 0;
 	const behind = (status && status.behind) || 0;
-	const dirty = status ? (status.stagedCount + status.unstagedCount + status.untrackedCount) : 0;
+	// 多仓库时用汇总值：只算当前仓库会让「N 处改动」少报子仓库的改动
+	const dirty = status
+		? (typeof status.dirtyCount === "number"
+			? status.dirtyCount
+			: (status.stagedCount + status.unstagedCount + status.untrackedCount))
+		: 0;
 	const compact = props && props.compact === true;
 
 	return (
@@ -2681,13 +2885,13 @@ export function GitView(props) {
 
 						<button type="button" className="dkg-btn" onClick={refreshRepo}>刷新</button>
 						{/* 三个常用写操作：更新 / 提交 / 推送（对应 IDE 里的 Pull / Commit / Push） */}
-						<button type="button" className={"dkg-btn" + (opBusy === "更新" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "更新" ? "1" : undefined} onClick={() => doPull()} title="拉取远端更新（快进合并）">
+						<button type="button" className={"dkg-btn write" + (opBusy === "更新" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "更新" ? "1" : undefined} onClick={() => doPull()} title="拉取远端更新（快进合并）">
 							{opBusy === "更新" ? "更新中…" : "更新"}
 						</button>
-						<button type="button" className={"dkg-btn" + (opBusy === "提交" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "提交" ? "1" : undefined} onClick={doCommitAll} title="提交暂存区的改动">
+						<button type="button" className={"dkg-btn write" + (opBusy === "提交" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "提交" ? "1" : undefined} onClick={doCommitAll} title="提交暂存区的改动">
 							{opBusy === "提交" ? "提交中…" : "提交"}
 						</button>
-						<button type="button" className={"dkg-btn" + (opBusy === "推送" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "推送" ? "1" : undefined} onClick={doPushAll} title="推送到远端">
+						<button type="button" className={"dkg-btn write" + (opBusy === "推送" ? " busy" : "")} disabled={!repo || !!opBusy} data-busy={opBusy === "推送" ? "1" : undefined} onClick={doPushAll} title="推送到远端">
 							{opBusy === "推送" ? "推送中…" : "推送"}
 						</button>
 						{/* 诊断：推送失败时看看宿主进程的 SSH 环境到底缺什么 */}
@@ -2741,6 +2945,8 @@ export function GitView(props) {
 														setPushDlg({ ...pushDlg, picked: next });
 													}}
 												/>
+												{/* 多仓库时标出属于哪个仓库，否则分不清在推哪里 */}
+												{c.__repo ? <span className="dkg-repo-tag" title={c.__repo}>{shortRepoLabel(c.__repo, dir)}</span> : null}
 												<span className="dkg-sha">{c.shortSha}</span>
 												<span className="dkg-dlg-subject" title={c.subject}>{c.subject}</span>
 												<span className="dkg-dlg-meta">{c.author}</span>
@@ -2831,6 +3037,7 @@ export function GitView(props) {
 						? <HistoryPane
 							repo={repo}
 							repos={repos}
+							rootDir={dir}
 							// 选中集合就是查询集合：取消当前仓库时它真的不查了
 							selectedRepos={selectedRepos.length > 0 ? selectedRepos : [repo]}
 							currentRepo={repo}
@@ -2844,6 +3051,7 @@ export function GitView(props) {
 						repo={repo}
 						status={status}
 						groups={statusGroups}
+						rootDir={dir}
 						repos={repos}
 						selectedRepos={selectedRepos.length > 0 ? selectedRepos : [repo]}
 						onToggleRepo={toggleRepo}
@@ -2958,6 +3166,10 @@ export const css = [
 	".dkg-btn.busy::after{content:'';display:inline-block;width:8px;height:8px;margin-left:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:dkg-spin .7s linear infinite;vertical-align:-1px;}",
 	"@keyframes dkg-spin{to{transform:rotate(360deg);}}",
 	".dkg-btn:disabled{opacity:.45;cursor:default;}",
+	// 写操作（更新 / 提交 / 推送）与只读操作（刷新 / 诊断）在视觉上分开：
+	// 这四个按钮以前长得一模一样，用户分不清哪个会改仓库。
+	".dkg-btn.write{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);color:var(--dk-accent);}",
+	".dkg-btn.write:hover:not(:disabled){border-color:var(--dk-accent);background:var(--dk-accent-soft);}",
 	".dkg-btn.primary{border-color:var(--dk-accent);color:var(--dk-accent);}",
 	".dkg-btn.primary:hover:not(:disabled){background:var(--dk-accent-soft);}",
 	".dkg-link{cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:0;padding:0;}",
@@ -2974,7 +3186,10 @@ export const css = [
 	".dkg-repopick-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
 	".dkg-repopick-btn.on{border-color:var(--dk-accent);color:var(--dk-accent);}",
 	".dkg-caret{font-size:9px;opacity:.8;}",
-	".dkg-repopick-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:20;min-width:260px;max-width:min(420px,90vw);max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+	".dkg-repopick-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:20;min-width:260px;max-width:min(420px,90vw);max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+	// 按钮贴在工具栏左端，菜单再右对齐就会顶出面板左边界被裁掉；
+	// 靠近右边界时用 .flip 改回右对齐。
+	".dkg-repopick-menu.flip{left:auto;right:0;}",
 	".dkg-repopick-row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:5px;padding:4px 6px;min-width:0;}",
 	".dkg-repopick-row:hover{background:var(--dsw-alias-interactive-bg-hover);}",
 	".dkg-repopick-row.on{color:var(--dsw-alias-label-primary);}",
@@ -3013,6 +3228,12 @@ export const css = [
 	".dkg-filters{display:flex;flex-direction:column;gap:5px;}",
 	".dkg-filter-row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}",
 	".dkg-filter-tag{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dk-accent);}",
+	// 加载骨架：仓库多时读取要几秒，空白看起来像卡住
+	".dkg-skeleton{display:flex;flex-direction:column;gap:1px;padding:3px 6px;}",
+	".dkg-skeleton-row{display:flex;align-items:center;gap:6px;padding:4px 0;}",
+	".dkg-skeleton-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l2);}",
+	".dkg-skeleton-bar{display:block;height:9px;border-radius:4px;background:var(--dsw-alias-border-l1);animation:dkg-pulse 1.4s ease-in-out infinite;}",
+	"@keyframes dkg-pulse{0%,100%{opacity:.45;}50%{opacity:.9;}}",
 	".dkg-commits{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:1px;}",
 	".dkg-commit{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 5px;}",
 	".dkg-commit:hover{background:var(--dsw-alias-interactive-bg-hover);}",

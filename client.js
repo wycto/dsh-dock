@@ -2142,13 +2142,16 @@ __export(client_exports, {
   readModalDock: () => readModalDock,
   readModalPos: () => readModalPos,
   readModalSize: () => readModalSize,
+  readPickedRepos: () => readPickedRepos,
   readSessionDir: () => currentSessionDir,
+  shortRepoLabel: () => shortRepoLabel,
   snapToPanel: () => snapToPanel,
   splitterStep: () => splitterStep,
   toggleRepoSelection: () => toggleRepoSelection,
   writeModalDock: () => writeModalDock,
   writeModalPos: () => writeModalPos,
-  writeModalSize: () => writeModalSize
+  writeModalSize: () => writeModalSize,
+  writePickedRepos: () => writePickedRepos
 });
 module.exports = __toCommonJS(client_exports);
 var import_react24 = __toESM(require("react"), 1);
@@ -16212,6 +16215,31 @@ function DockDialog(props) {
     ] })
   ] }) });
 }
+var PICKED_REPOS_KEY = "dsh-dock.git.pickedRepos";
+function readPickedRepos(storage) {
+  const store2 = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+  if (!store2) return null;
+  try {
+    const raw = store2.getItem(PICKED_REPOS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const root = typeof (parsed && parsed.root) === "string" ? parsed.root : "";
+    const paths = Array.isArray(parsed && parsed.paths) ? parsed.paths.filter((p) => typeof p === "string" && p) : [];
+    if (!root || paths.length === 0) return null;
+    return { root, paths };
+  } catch {
+    return null;
+  }
+}
+function writePickedRepos(root, paths, storage) {
+  const store2 = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+  if (!store2) return;
+  try {
+    const list = Array.isArray(paths) ? paths.filter((p) => typeof p === "string" && p) : [];
+    store2.setItem(PICKED_REPOS_KEY, JSON.stringify({ root: root || "", paths: list }));
+  } catch {
+  }
+}
 var MODAL_SIZE_KEY = "dsh-dock.git.modalSize";
 var MODAL_MIN_W = 420;
 var MODAL_MIN_H = 260;
@@ -16364,10 +16392,10 @@ function DiffModal(props) {
     setFullError("");
     try {
       const target = props.sha || "";
-      const before = target ? target + "^" : "";
+      const beforeReq = target ? rpc2("file", { repo: props.repo, path: file.path, rev: target + "^" }).catch(() => null) : rpc2("file", { repo: props.repo, path: file.path, rev: "HEAD" }).catch(() => null);
       const [newSide, oldSide] = await Promise.all([
         rpc2("file", { repo: props.repo, path: file.path, sha: target }).catch(() => null),
-        before ? rpc2("file", { repo: props.repo, path: file.path, sha: before }).catch(() => null) : Promise.resolve(null)
+        beforeReq
       ]);
       setBoth({
         old: oldSide && oldSide.content || "",
@@ -16565,8 +16593,27 @@ function toggleRepoSelection(prev, path, current) {
   }
   return list.concat(path);
 }
+function CommitSkeleton({ rows = 6 }) {
+  const count = Math.max(1, Math.min(Number(rows) || 6, 20));
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-skeleton", "aria-hidden": "true", children: Array.from({ length: count }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-skeleton-row", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-skeleton-dot" }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-skeleton-bar", style: { width: 72 - i % 4 * 12 + "%" } })
+  ] }, i)) });
+}
+function shortRepoLabel(repoPath, rootPath) {
+  const full = String(repoPath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const root = String(rootPath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  if (!full) return "";
+  if (root && full.startsWith(root + "/")) {
+    const rel = full.slice(root.length + 1);
+    if (rel) return rel;
+  }
+  const parts = full.split("/").filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : full;
+}
 function CommitRow(props) {
   const c = props.commit;
+  const rootDir = props.rootDir;
   const refs = shortRefs(c.refs);
   const visible = Array.isArray(props.visibleCols) ? props.visibleCols : null;
   const show = (id) => visible ? visible.includes(id) : true;
@@ -16590,7 +16637,7 @@ function CommitRow(props) {
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-graph-dot" })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-td subject", children: [
-          c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: c.__repo.split("/").filter(Boolean).pop() }) : null,
+          c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, rootDir) }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-subject", children: c.subject }),
           refs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-refs", children: refs.map((r) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ref" + (/^(origin|upstream)\//.test(r) ? " remote" : ""), children: r }, r)) }) : null
         ] }),
@@ -16603,7 +16650,7 @@ function CommitRow(props) {
   );
 }
 function HistoryPane(props) {
-  const { repo, refs } = props;
+  const { repo, refs, rootDir } = props;
   const repoOptions = Array.isArray(props.repos) ? props.repos : [];
   const pickedRepos = Array.isArray(props.selectedRepos) && props.selectedRepos.length > 0 ? props.selectedRepos : [repo];
   const repoKey = pickedRepos.join("\0");
@@ -16634,13 +16681,16 @@ function HistoryPane(props) {
   const [treeSel, setTreeSel] = (0, import_react23.useState)("");
   const [openFile, setOpenFile] = (0, import_react23.useState)(null);
   const [activeFile, setActiveFile] = (0, import_react23.useState)("");
+  const loadSeqRef = (0, import_react23.useRef)(0);
   const load = (0, import_react23.useCallback)(async (silent) => {
     if (!repo) return;
+    const seq = loadSeqRef.current + 1;
+    loadSeqRef.current = seq;
     if (silent !== true) setLoading(true);
     setError("");
     const repoList = repoKey.split("\0").filter(Boolean);
     if (repoList.length === 0) {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
       return;
     }
     const common = {
@@ -16654,6 +16704,7 @@ function HistoryPane(props) {
     };
     try {
       const data = repoList.length === 1 ? await rpc2("commits", Object.assign({ repo: repoList[0] }, common)) : await rpc2("commits", Object.assign({ repos: repoList }, common));
+      if (seq !== loadSeqRef.current) return;
       const results = data && data.results || [];
       const ok = results.filter((r) => r && r.ok !== false);
       const failed = results.filter((r) => r && r.ok === false);
@@ -16667,17 +16718,19 @@ function HistoryPane(props) {
       }
       setCommits(flat);
       if (failed.length > 0) setError(failed.map((r) => r.repo + "\uFF1A" + (r.error || "\u8BFB\u53D6\u5931\u8D25")).join("\uFF1B"));
-      if (flat.length > 0) selectCommit(flat[0]);
-      else {
+      if (flat.length > 0) {
+        void selectCommit(flat[0]);
+      } else {
         setSelected(null);
         setDetail(null);
       }
     } catch (e) {
+      if (seq !== loadSeqRef.current) return;
       setCommits([]);
       setGroups([]);
       setError(e && e.message || String(e));
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, [repo, repoKey, limit, search, author, authorPick, path, branch, since, until]);
   const selectCommit = async (c) => {
@@ -16870,8 +16923,9 @@ function HistoryPane(props) {
       error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-thead", children: COMMIT_COLUMNS.filter((c) => c.fixed || showCol(c.id)).map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-th " + c.id, children: c.title }, c.id)) }),
       /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-commits", tabIndex: 0, onKeyDown: onListKeyDown, role: "grid", "aria-label": "\u63D0\u4EA4\u5217\u8868", children: [
+        loading && commits.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitSkeleton, { rows: 6 }) : null,
         commits.length === 0 && !loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u5339\u914D\u7684\u63D0\u4EA4\u3002" }) : null,
-        commits.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitRow, { commit: c, index: i, visibleCols, active: selected && selected.sha === c.sha, onSelect: selectCommit }, c.sha))
+        commits.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitRow, { commit: c, index: i, rootDir, visibleCols, active: selected && selected.sha === c.sha, onSelect: selectCommit }, c.sha))
       ] })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-splitter-slot dkg-splitter-main", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DragSplitter, { value: mainPct, onChange: setMainPct, min: 20, max: 85, containerRef: bodyRef }) }),
@@ -16943,7 +16997,7 @@ function HistoryPane(props) {
   ] });
 }
 function WorktreePane(props) {
-  const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll } = props;
+  const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll, rootDir } = props;
   const [checked, setChecked] = (0, import_react23.useState)({});
   const [message, setMessage] = (0, import_react23.useState)("");
   const [busy, setBusy] = (0, import_react23.useState)("");
@@ -17257,7 +17311,7 @@ function WorktreePane(props) {
             e.index,
             e.worktree
           ] }),
-          multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-repo", title: e.__repo, children: String(e.__repo).split("/").pop() }) : null,
+          multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-repo", title: e.__repo, children: shortRepoLabel(e.__repo, rootDir) }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", title: e.origPath ? e.origPath + " \u2192 " + e.path : e.path, children: e.path }),
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-actions", children: stagedGroup ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: (ev) => {
             ev.preventDefault();
@@ -17431,6 +17485,7 @@ function dragToPercent(startValue, deltaY, containerHeight, min, max) {
 function RepoPicker(props) {
   const { repos, selected, current, onToggle, onOnlyCurrent, onSelectAll } = props;
   const [open, setOpen] = (0, import_react23.useState)(false);
+  const [flip, setFlip] = (0, import_react23.useState)(false);
   const rootRef = (0, import_react23.useRef)(null);
   (0, import_react23.useEffect)(() => {
     if (!open) return;
@@ -17447,6 +17502,16 @@ function RepoPicker(props) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
+  }, [open]);
+  (0, import_react23.useEffect)(() => {
+    if (!open) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const menu = root.querySelector(".dkg-repopick-menu");
+    if (!menu) return;
+    const box = menu.getBoundingClientRect();
+    if (box.right > window.innerWidth - 8) setFlip(true);
+    else setFlip(false);
   }, [open]);
   const picked = selected.length > 0 ? selected : [current];
   const onlyCurrent = picked.length === 1 && picked[0] === current;
@@ -17468,7 +17533,7 @@ function RepoPicker(props) {
         ]
       }
     ),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-menu", role: "listbox", "aria-multiselectable": "true", children: [
+    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-menu" + (flip ? " flip" : ""), role: "listbox", "aria-multiselectable": "true", children: [
       /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-all", children: [
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
           "button",
@@ -17745,12 +17810,21 @@ function GitView(props) {
   const [dir, setDir] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
   const [includeSubdirs, setIncludeSubdirs] = (0, import_react23.useState)(true);
   const [repos, setRepos] = (0, import_react23.useState)([]);
-  const [selectedRepos, setSelectedRepos] = (0, import_react23.useState)([]);
+  const [selectedRepos, setSelectedRepos] = (0, import_react23.useState)(() => {
+    const saved = readPickedRepos();
+    return saved ? saved.paths : [];
+  });
+  const userPickedRef = (0, import_react23.useRef)(false);
+  const savedRootRef = (0, import_react23.useRef)(readPickedRepos() || null);
   const setAllRepos = (paths) => {
+    userPickedRef.current = true;
     const list = Array.isArray(paths) ? paths.filter(Boolean) : [];
     setSelectedRepos(list.length > 0 ? list : [repo]);
   };
-  const toggleRepo = (path) => setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
+  const toggleRepo = (path) => {
+    userPickedRef.current = true;
+    setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
+  };
   const [repo, setRepo] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
   const [refs, setRefs] = (0, import_react23.useState)(null);
   const [status, setStatus] = (0, import_react23.useState)(null);
@@ -17848,6 +17922,29 @@ function GitView(props) {
   (0, import_react23.useEffect)(() => {
     scanRepos(dir);
   }, [dir, scanRepos]);
+  (0, import_react23.useEffect)(() => {
+    if (userPickedRef.current) return;
+    if (!repos || repos.length === 0) return;
+    const all = repos.map((r) => r.path).filter(Boolean);
+    if (all.length === 0) return;
+    const saved = savedRootRef.current;
+    if (saved && saved.paths.length > 0) {
+      const norm = (p) => String(p).replace(/\/private\/tmp\//, "/tmp/");
+      const allNorm = new Map(all.map((p) => [norm(p), p]));
+      const valid = saved.paths.map((p) => allNorm.get(norm(p))).filter(Boolean);
+      if (valid.length > 0) {
+        setSelectedRepos(valid);
+        return;
+      }
+    }
+    if (all.length <= 1) return;
+    setSelectedRepos(all);
+  }, [repos]);
+  (0, import_react23.useEffect)(() => {
+    if (!userPickedRef.current) return;
+    if (!repo) return;
+    writePickedRepos(repo, selectedRepos);
+  }, [selectedRepos, repo]);
   const refreshRepo = (0, import_react23.useCallback)(async () => {
     if (!repo) {
       setRefs(null);
@@ -17872,8 +17969,16 @@ function GitView(props) {
         } catch {
           setRefs(null);
         }
-        const first = results.find((x) => x && x.ok);
-        setStatus(first ? first.status : null);
+        const ok = results.filter((x) => x && x.ok && x.status);
+        const base = (ok.find((x) => x.repo === repo) || ok[0] || {}).status || null;
+        if (base) {
+          const sumAhead = ok.reduce((n, x) => n + (Number(x.status.ahead) || 0), 0);
+          const sumBehind = ok.reduce((n, x) => n + (Number(x.status.behind) || 0), 0);
+          const dirtyTotal = ok.reduce((n, x) => n + (x.status.entries || []).length, 0);
+          setStatus(Object.assign({}, base, { ahead: sumAhead, behind: sumBehind, dirtyCount: dirtyTotal }));
+        } else {
+          setStatus(null);
+        }
       }
     } catch (e) {
       setError(e && e.message || String(e));
@@ -17947,13 +18052,32 @@ function GitView(props) {
     setOpError("");
     setDlgBusy(true);
     try {
-      const data = await rpc2("unpushed", { repo });
+      const list = selectedRepos.length > 0 ? selectedRepos : repo ? [repo] : [];
+      const all = [];
+      const reasons = [];
+      let upstream = "";
+      let branch2 = "";
+      for (const owner of list) {
+        try {
+          const data = await rpc2("unpushed", { repo: owner });
+          if (owner === repo) {
+            upstream = data && data.upstream || "";
+            branch2 = data && data.branch || "";
+          }
+          for (const c of data && data.commits || []) {
+            all.push(Object.assign({ __repo: owner }, c));
+          }
+          if (data && data.reason && owner === repo) reasons.push(data.reason);
+        } catch (e) {
+          reasons.push(owner + "\uFF1A" + (e && e.message || String(e)));
+        }
+      }
       setPushDlg({
-        upstream: data && data.upstream || "",
-        branch: data && data.branch || "",
-        commits: data && data.commits || [],
-        reason: data && data.reason || "",
-        picked: (data && data.commits || []).map((c) => c.sha)
+        upstream,
+        branch: branch2,
+        commits: all,
+        reason: reasons.join("\uFF1B"),
+        picked: all.map((c) => c.sha)
       });
     } catch (e) {
       setOpError(e && e.message || String(e));
@@ -17972,15 +18096,20 @@ function GitView(props) {
     setDlgBusy(true);
     setOpError("");
     try {
-      if (picked.length === all.length) {
-        const data = await rpc2("push", { repo, confirm: true });
-        setOpMsg("\u5DF2\u63A8\u9001 " + picked.length + " \u6761" + (data && data.output ? "\uFF1A" + String(data.output).slice(0, 120) : ""));
-      } else {
-        const ordered = pushDlg.commits.slice().reverse();
-        const oldest = ordered.find((c) => picked.includes(c.sha));
-        const data = await rpc2("push", { repo, branch: pushDlg.branch + ":" + pushDlg.branch, confirm: true, remote: oldest ? void 0 : void 0 });
-        setOpMsg("\u5DF2\u63A8\u9001\uFF08\u542B " + picked.length + " \u6761\u9009\u4E2D\u7684\u8BB0\u5F55\uFF09" + (data && data.output ? "\uFF1A" + String(data.output).slice(0, 120) : ""));
+      const owners = [];
+      for (const c of pushDlg.commits) {
+        if (!picked.includes(c.sha)) continue;
+        const owner = c.__repo || repo;
+        if (!owners.includes(owner)) owners.push(owner);
       }
+      if (owners.length === 0) owners.push(repo);
+      const outputs = [];
+      for (const owner of owners) {
+        const data = await rpc2("push", { repo: owner, confirm: true });
+        if (data && data.output) outputs.push(data.output);
+      }
+      const suffix = outputs.length > 0 ? "\uFF1A" + String(outputs.join("\uFF1B")).slice(0, 120) : "";
+      setOpMsg(picked.length === all.length ? "\u5DF2\u63A8\u9001 " + picked.length + " \u6761" + suffix : "\u5DF2\u63A8\u9001\uFF08\u542B " + picked.length + " \u6761\u9009\u4E2D\u7684\u8BB0\u5F55\uFF09" + suffix);
       setPushDlg(null);
       await refreshRepo();
     } catch (e) {
@@ -18009,7 +18138,7 @@ function GitView(props) {
   const branch = refs && refs.branch || "";
   const ahead = status && status.ahead || 0;
   const behind = status && status.behind || 0;
-  const dirty = status ? status.stagedCount + status.unstagedCount + status.untrackedCount : 0;
+  const dirty = status ? typeof status.dirtyCount === "number" ? status.dirtyCount : status.stagedCount + status.unstagedCount + status.untrackedCount : 0;
   const compact = props && props.compact === true;
   return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg" + (compact ? " dkg-compact" : ""), children: [
     /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-bar", children: [
@@ -18062,9 +18191,9 @@ function GitView(props) {
           ] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: refreshRepo, children: "\u5237\u65B0" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn" + (opBusy === "\u66F4\u65B0" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u66F4\u65B0" ? "1" : void 0, onClick: () => doPull(), title: "\u62C9\u53D6\u8FDC\u7AEF\u66F4\u65B0\uFF08\u5FEB\u8FDB\u5408\u5E76\uFF09", children: opBusy === "\u66F4\u65B0" ? "\u66F4\u65B0\u4E2D\u2026" : "\u66F4\u65B0" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn" + (opBusy === "\u63D0\u4EA4" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63D0\u4EA4" ? "1" : void 0, onClick: doCommitAll, title: "\u63D0\u4EA4\u6682\u5B58\u533A\u7684\u6539\u52A8", children: opBusy === "\u63D0\u4EA4" ? "\u63D0\u4EA4\u4E2D\u2026" : "\u63D0\u4EA4" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn" + (opBusy === "\u63A8\u9001" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63A8\u9001" ? "1" : void 0, onClick: doPushAll, title: "\u63A8\u9001\u5230\u8FDC\u7AEF", children: opBusy === "\u63A8\u9001" ? "\u63A8\u9001\u4E2D\u2026" : "\u63A8\u9001" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u66F4\u65B0" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u66F4\u65B0" ? "1" : void 0, onClick: () => doPull(), title: "\u62C9\u53D6\u8FDC\u7AEF\u66F4\u65B0\uFF08\u5FEB\u8FDB\u5408\u5E76\uFF09", children: opBusy === "\u66F4\u65B0" ? "\u66F4\u65B0\u4E2D\u2026" : "\u66F4\u65B0" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63D0\u4EA4" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63D0\u4EA4" ? "1" : void 0, onClick: doCommitAll, title: "\u63D0\u4EA4\u6682\u5B58\u533A\u7684\u6539\u52A8", children: opBusy === "\u63D0\u4EA4" ? "\u63D0\u4EA4\u4E2D\u2026" : "\u63D0\u4EA4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63A8\u9001" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63A8\u9001" ? "1" : void 0, onClick: doPushAll, title: "\u63A8\u9001\u5230\u8FDC\u7AEF", children: opBusy === "\u63A8\u9001" ? "\u63A8\u9001\u4E2D\u2026" : "\u63A8\u9001" }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: !repo || diagBusy, onClick: runDiagnose, title: "\u68C0\u67E5\u63A8\u9001\u73AF\u5883\uFF08SSH \u5BC6\u94A5\u3001known_hosts\u3001\u8FDE\u901A\u6027\uFF09", children: diagBusy ? "\u68C0\u67E5\u4E2D\u2026" : "\u8BCA\u65AD" })
       ] }),
       opMsg || opError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: opError ? "dkg-error" : "dkg-ok", onClick: () => {
@@ -18112,6 +18241,7 @@ function GitView(props) {
                     }
                   }
                 ),
+                c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, dir) }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sha", children: c.shortSha }),
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-subject", title: c.subject, children: c.subject }),
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-meta", children: c.author })
@@ -18205,6 +18335,7 @@ function GitView(props) {
         {
           repo,
           repos,
+          rootDir: dir,
           selectedRepos: selectedRepos.length > 0 ? selectedRepos : [repo],
           currentRepo: repo,
           onToggleRepo: toggleRepo,
@@ -18219,6 +18350,7 @@ function GitView(props) {
           repo,
           status,
           groups: statusGroups,
+          rootDir: dir,
           repos,
           selectedRepos: selectedRepos.length > 0 ? selectedRepos : [repo],
           onToggleRepo: toggleRepo,
@@ -18276,6 +18408,10 @@ var css6 = [
   ".dkg-btn.busy::after{content:'';display:inline-block;width:8px;height:8px;margin-left:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:dkg-spin .7s linear infinite;vertical-align:-1px;}",
   "@keyframes dkg-spin{to{transform:rotate(360deg);}}",
   ".dkg-btn:disabled{opacity:.45;cursor:default;}",
+  // 写操作（更新 / 提交 / 推送）与只读操作（刷新 / 诊断）在视觉上分开：
+  // 这四个按钮以前长得一模一样，用户分不清哪个会改仓库。
+  ".dkg-btn.write{border-color:color-mix(in srgb,var(--dk-accent) 60%,transparent);color:var(--dk-accent);}",
+  ".dkg-btn.write:hover:not(:disabled){border-color:var(--dk-accent);background:var(--dk-accent-soft);}",
   ".dkg-btn.primary{border-color:var(--dk-accent);color:var(--dk-accent);}",
   ".dkg-btn.primary:hover:not(:disabled){background:var(--dk-accent-soft);}",
   ".dkg-link{cursor:pointer;font-family:inherit;font-size:11px;color:var(--dk-accent);background:transparent;border:0;padding:0;}",
@@ -18291,7 +18427,10 @@ var css6 = [
   ".dkg-repopick-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
   ".dkg-repopick-btn.on{border-color:var(--dk-accent);color:var(--dk-accent);}",
   ".dkg-caret{font-size:9px;opacity:.8;}",
-  ".dkg-repopick-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:20;min-width:260px;max-width:min(420px,90vw);max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+  ".dkg-repopick-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:20;min-width:260px;max-width:min(420px,90vw);max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:4px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}",
+  // 按钮贴在工具栏左端，菜单再右对齐就会顶出面板左边界被裁掉；
+  // 靠近右边界时用 .flip 改回右对齐。
+  ".dkg-repopick-menu.flip{left:auto;right:0;}",
   ".dkg-repopick-row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:11px;color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid transparent;border-radius:5px;padding:4px 6px;min-width:0;}",
   ".dkg-repopick-row:hover{background:var(--dsw-alias-interactive-bg-hover);}",
   ".dkg-repopick-row.on{color:var(--dsw-alias-label-primary);}",
@@ -18330,6 +18469,12 @@ var css6 = [
   ".dkg-filters{display:flex;flex-direction:column;gap:5px;}",
   ".dkg-filter-row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}",
   ".dkg-filter-tag{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dk-accent);}",
+  // 加载骨架：仓库多时读取要几秒，空白看起来像卡住
+  ".dkg-skeleton{display:flex;flex-direction:column;gap:1px;padding:3px 6px;}",
+  ".dkg-skeleton-row{display:flex;align-items:center;gap:6px;padding:4px 0;}",
+  ".dkg-skeleton-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l2);}",
+  ".dkg-skeleton-bar{display:block;height:9px;border-radius:4px;background:var(--dsw-alias-border-l1);animation:dkg-pulse 1.4s ease-in-out infinite;}",
+  "@keyframes dkg-pulse{0%,100%{opacity:.45;}50%{opacity:.9;}}",
   ".dkg-commits{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:1px;}",
   ".dkg-commit{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 5px;}",
   ".dkg-commit:hover{background:var(--dsw-alias-interactive-bg-hover);}",
@@ -18926,7 +19071,7 @@ function GitHistoryIcon() {
 }
 
 // src/client.jsx
-var DOCK_VERSION = "0.26.0";
+var DOCK_VERSION = "0.26.1";
 var BUILTIN_FEATURES = [feature, feature2, feature3, feature11, feature4, feature5, feature6, feature7, feature8, feature9, feature10, feature12];
 var PLANNED_FEATURES = [];
 var PLANNED_NOTES = {};
