@@ -9,7 +9,8 @@
 //                  卡住判定的口径统一在 src/shared.js 的 taskStalled：等人介入、命令还在跑、
 //                  正在压缩上下文都不算卡住（那都是「在干活」），只有真的安静下来才报。
 //                  所有卡片受「页内卡片」总开关与各类型开关控制（见 View 的通知事件区）。
-//                  结束卡常驻到「看过」（点卡直达会话 / 点进会话 / 手动 ✕），≥3 张叠放收纳。
+//                  结束卡常驻到「看过」（点卡直达会话 / 点进会话 / 手动 ✕），≥3 张叠放收纳；
+//                  卡片顶部支持多选删除与全部清除，含待确认/卡住卡时二次确认。
 //
 // 与【任务动画】【运行状态】完全独立：动效在 features/animation/、任务状态一览在
 // features/runstate/，本模块只管通知（页内卡片 / 提示音 / 系统通知 / 钉钉飞书群机器人推送）。
@@ -704,17 +705,22 @@ function Toast(props) {
 	return (
 		<div className={"dknt-toast" + (t.kind === "confirm" ? " dknt-toast-confirm" : "")
 				+ (t.sessionTitle || t.sessionId ? " clickable" : "")
+				+ (props.selectMode ? " selectable" : "")
+				+ (props.selected ? " selected" : "")
 				+ (props.collapsed ? " collapsed" : "")
 				+ (closing ? " out" : "")}
-			onClick={t.sessionTitle || t.sessionId ? jump : undefined}>
+			onClick={props.selectMode ? () => props.onToggleSelect(t.id) : (t.sessionTitle || t.sessionId ? jump : undefined)}>
 			<div className="dknt-toast-head">
+				{props.selectMode ? <button type="button" className="dknt-toast-select" role="checkbox"
+					aria-checked={props.selected} aria-label={(props.selected ? "取消选择通知：" : "选择通知：") + (t.sessionTitle || t.title)}
+					onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); props.onToggleSelect(t.id); }}>{props.selected ? "✓" : ""}</button> : null}
 				<span className="dknt-toast-mark" style={{ background: markColor }} />
 				<span className="dknt-toast-title" title={t.sessionTitle || t.title}>
 					{t.kind === "confirm" ? "✋ " : t.kind === "stuck" ? "⏳ " : ""}{props.collapsed ? (t.sessionTitle || t.title) : t.title}
 					{!props.collapsed && t.sessionTitle && t.kind !== "confirm" ? " · " + t.sessionTitle : ""}
 				</span>
-				<button type="button" className="dknt-toast-close" aria-label="关闭"
-					onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); close(); }}>✕</button>
+				{!props.selectMode ? <button type="button" className="dknt-toast-close" aria-label="关闭"
+					onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); close(); }}>✕</button> : null}
 			</div>
 			{!props.collapsed && t.body ? <div className="dknt-toast-body">{t.body}</div> : null}
 		</div>
@@ -727,7 +733,11 @@ export function NotifyOverlay(props) {
 	if (props && props.ctx) overlayCtx = props.ctx;
 	const snap = useNotify();
 	const [toasts, setToasts] = useState([]);
+	const [selectMode, setSelectMode] = useState(false);
+	const [selectedIds, setSelectedIds] = useState([]);
+	const [pendingClear, setPendingClear] = useState(null);
 	const [stackHover, setStackHover] = useState(false); // 卡片栈被悬停（叠放时整体展开）
+	const manageButtonRef = useRef(null);
 	const prevActiveRef = useRef(null);
 	const remindedApprovalsRef = useRef(new Map()); // sessionId -> 提醒过的 approvalId 集合
 	const remindedQuestionsRef = useRef(new Map()); // sessionId -> 提醒过的提问 callId 集合
@@ -742,6 +752,72 @@ export function NotifyOverlay(props) {
 		// 上限 12：结束卡现在常驻到看过才收，4 张容易见底；多了靠叠放收纳而不是丢弃。
 		setToasts((prev) => prev.concat([toast]).slice(-12));
 	}, []);
+
+	const selectedCount = toasts.reduce((count, toast) => count + (selectedIds.includes(toast.id) ? 1 : 0), 0);
+	const allSelected = toasts.length > 0 && selectedCount === toasts.length;
+	const toggleToastSelected = useCallback((id) => {
+		setPendingClear(null);
+		setSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.concat([id]));
+	}, []);
+	const toggleSelectAll = useCallback(() => {
+		setPendingClear(null);
+		setSelectedIds(allSelected ? [] : toasts.map((toast) => toast.id));
+	}, [allSelected, toasts]);
+	const deleteSelectedToasts = useCallback(() => {
+		if (selectedIds.length === 0) return;
+		const ids = new Set(selectedIds);
+		setToasts((prev) => prev.filter((toast) => !ids.has(toast.id)));
+		setSelectedIds([]);
+		setPendingClear(null);
+		// 删除后原按钮会因零选中而禁用；把焦点交回稳定的「多选」入口，避免键盘焦点掉到 body。
+		setTimeout(() => {
+			const button = manageButtonRef.current;
+			if (button && typeof button.focus === "function") button.focus();
+		}, 0);
+	}, [selectedIds]);
+	const clearAllToasts = useCallback(() => {
+		setToasts([]);
+		setSelectedIds([]);
+		setSelectMode(false);
+		setPendingClear(null);
+	}, []);
+	const requestDeleteSelected = useCallback(() => {
+		const targets = toasts.filter((toast) => selectedIds.includes(toast.id));
+		const activeCount = targets.filter((toast) => toast.kind === "confirm" || toast.kind === "stuck").length;
+		if (activeCount > 0 && !(pendingClear && pendingClear.kind === "selected")) {
+			setPendingClear({ kind: "selected", count: targets.length, activeCount });
+			return;
+		}
+		deleteSelectedToasts();
+	}, [toasts, selectedIds, pendingClear, deleteSelectedToasts]);
+	const requestClearAll = useCallback(() => {
+		const activeCount = toasts.filter((toast) => toast.kind === "confirm" || toast.kind === "stuck").length;
+		if (activeCount > 0 && !(pendingClear && pendingClear.kind === "all")) {
+			setPendingClear({ kind: "all", count: toasts.length, activeCount });
+			return;
+		}
+		clearAllToasts();
+	}, [toasts, pendingClear, clearAllToasts]);
+	const closeToast = useCallback((id) => {
+		setToasts((prev) => prev.filter((toast) => toast.id !== id));
+	}, []);
+
+	// 卡片被单张关闭、自动对账收起或超出上限挤出后，选择集同步去掉失效 id。
+	useEffect(() => {
+		setSelectedIds((prev) => {
+			const live = new Set(toasts.map((toast) => toast.id));
+			const next = prev.filter((id) => live.has(id));
+			return next.length === prev.length ? prev : next;
+		});
+	}, [toasts]);
+	useEffect(() => {
+		if (toasts.length === 0) {
+			setSelectMode(false);
+			setStackHover(false);
+		}
+	}, [toasts.length]);
+	// 选择或卡片集合变化后，旧的二次确认上下文失效，避免确认提示指向另一批卡片。
+	useEffect(() => { setPendingClear(null); }, [selectedIds, toasts]);
 
 	// 总开关中途关闭：已挂着的卡片也一并收掉（否则「设置里关了、右边还挂着」像开关失灵）。
 	// 返回原数组避免空转重渲染。
@@ -1166,15 +1242,35 @@ export function NotifyOverlay(props) {
 	if (toasts.length === 0) return null;
 	// 卡片多了叠放收纳：≥3 张时只完整展开最新一张，其余收成"只剩标题条"；
 	// 鼠标移到卡片栈上整体展开，移开收回。跳转/收起对每张卡照常可用。
-	const stack = toasts.length >= 3 && !stackHover;
+	// 多选时强制展开全部卡片，避免叠放态遮挡复选框与正文。
+	const stack = toasts.length >= 3 && !stackHover && !selectMode;
 	return (
 		<div className={"dknt-toasts" + (stack ? " stacked" : "")}
 			onMouseEnter={() => setStackHover(true)}
 			onMouseLeave={() => setStackHover(false)}>
-			{toasts.map((t, i) => (
-				<Toast key={t.id} t={t} collapsed={stack && i < toasts.length - 1}
-					onClose={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
-			))}
+			<div className="dknt-toastbar" role="group" aria-label="通知卡片管理">
+				<button ref={manageButtonRef} type="button" className="dknt-toastbar-btn dknt-toastbar-manage"
+					onClick={() => { setSelectMode((prev) => !prev); setSelectedIds([]); setPendingClear(null); }}>{selectMode ? "完成多选" : "多选"}</button>
+				{selectMode ? <>
+					<button type="button" className="dknt-toastbar-btn dknt-toastbar-select-all" aria-pressed={allSelected}
+						onClick={toggleSelectAll}>{allSelected ? "取消全选" : "全选"}</button>
+					<span className="dknt-toastbar-count" aria-live="polite">已选 {selectedCount} 项</span>
+					<button type="button" className="dknt-toastbar-btn dknt-toastbar-delete" disabled={selectedCount === 0}
+						onClick={requestDeleteSelected}>{pendingClear && pendingClear.kind === "selected" ? "确认删除" : "删除所选"}</button>
+				</> : null}
+				<button type="button" className="dknt-toastbar-btn dknt-toastbar-clear" onClick={requestClearAll}>{pendingClear && pendingClear.kind === "all" ? "确认清除" : "全部清除"}</button>
+				{pendingClear ? <div className="dknt-toastbar-confirm" role="alert">
+					<span>含 {pendingClear.activeCount} 张待确认/卡住提醒，确认清除这 {pendingClear.count} 张？</span>
+					<button type="button" className="dknt-toastbar-btn" onClick={() => setPendingClear(null)}>取消</button>
+				</div> : null}
+			</div>
+			<div className="dknt-toast-list">
+				{toasts.map((t, i) => (
+					<Toast key={t.id} t={t} collapsed={stack && i < toasts.length - 1}
+						selectMode={selectMode} selected={selectedIds.includes(t.id)} onToggleSelect={toggleToastSelected}
+						onClose={closeToast} />
+				))}
+			</div>
 		</div>
 	);
 }
@@ -1841,8 +1937,22 @@ function NotifyStat(props) {
 // ---------- 样式（dknt- 前缀；全部走主题变量，暗/亮色自适应） ----------
 const css = [
 	// 通知卡片栈（右上角，不遮 dsh 自身 UI）
-	".dknt-toasts{position:fixed;top:16px;right:16px;z-index:7;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));}",
+	".dknt-toasts{position:fixed;top:16px;right:16px;z-index:7;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);}",
+	".dknt-toastbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 36px rgb(0 0 0 / .18);pointer-events:auto;}",
+	".dknt-toastbar-confirm{display:flex;align-items:center;gap:8px;flex:1 0 100%;padding-top:4px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:1.5;}",
+	".dknt-toastbar-confirm span{flex:1;min-width:0;}",
+	".dknt-toastbar-btn{cursor:pointer;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);border-radius:6px;padding:3px 8px;font-family:inherit;font-size:11px;line-height:18px;}",
+	".dknt-toastbar-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+	".dknt-toastbar-btn[disabled]{opacity:.45;cursor:default;}",
+	".dknt-toastbar-count{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;}",
+	".dknt-toastbar-clear{margin-left:auto;color:var(--dsw-alias-state-error-primary);}",
+	".dknt-toastbar-delete{color:var(--dsw-alias-state-error-primary);}",
+	".dknt-toast-list{display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px;margin:-2px;}",
 	".dknt-toast{border-radius:12px;padding:12px 14px;pointer-events:auto;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--dsw-alias-border-l1);box-shadow:0 10px 36px rgb(0 0 0 / .22);animation:dknt-toast-in .32s var(--ds-ease-in-out);}",
+	".dknt-toast.selectable{cursor:pointer;}",
+	".dknt-toast.selected{border-color:var(--dk-accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dk-accent) 45%,transparent),0 10px 36px rgb(0 0 0 / .22);}",
+	".dknt-toast-select{cursor:pointer;flex:none;width:18px;height:18px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-state-success-primary);font-family:inherit;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;}",
+	'.dknt-toast-select[aria-checked="true"]{border-color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);}',
 	".dknt-toast.out{animation:dknt-toast-out .24s var(--ds-ease-in-out) forwards;}",
 	"@keyframes dknt-toast-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}",
 	"@keyframes dknt-toast-out{to{opacity:0;transform:translateX(10px)}}",
@@ -1861,6 +1971,7 @@ const css = [
 	".dknt-toast.clickable:hover{border-color:var(--dk-accent);}",
 	// 叠放收纳：≥3 张时旧卡收成"只剩标题条"，悬停卡片栈整体展开
 	".dknt-toasts.stacked{gap:4px;}",
+	".dknt-toasts.stacked .dknt-toast-list{gap:4px;}",
 	".dknt-toast.collapsed{padding:6px 14px;opacity:.85;margin-left:14px;}",
 	".dknt-toast.collapsed .dknt-toast-head{margin-bottom:0;}",
 	// 面板页布局

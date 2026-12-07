@@ -8000,17 +8000,32 @@ function Toast(props) {
   return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
     "div",
     {
-      className: "dknt-toast" + (t.kind === "confirm" ? " dknt-toast-confirm" : "") + (t.sessionTitle || t.sessionId ? " clickable" : "") + (props.collapsed ? " collapsed" : "") + (closing ? " out" : ""),
-      onClick: t.sessionTitle || t.sessionId ? jump : void 0,
+      className: "dknt-toast" + (t.kind === "confirm" ? " dknt-toast-confirm" : "") + (t.sessionTitle || t.sessionId ? " clickable" : "") + (props.selectMode ? " selectable" : "") + (props.selected ? " selected" : "") + (props.collapsed ? " collapsed" : "") + (closing ? " out" : ""),
+      onClick: props.selectMode ? () => props.onToggleSelect(t.id) : t.sessionTitle || t.sessionId ? jump : void 0,
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "dknt-toast-head", children: [
+          props.selectMode ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dknt-toast-select",
+              role: "checkbox",
+              "aria-checked": props.selected,
+              "aria-label": (props.selected ? "\u53D6\u6D88\u9009\u62E9\u901A\u77E5\uFF1A" : "\u9009\u62E9\u901A\u77E5\uFF1A") + (t.sessionTitle || t.title),
+              onClick: (e) => {
+                if (e && e.stopPropagation) e.stopPropagation();
+                props.onToggleSelect(t.id);
+              },
+              children: props.selected ? "\u2713" : ""
+            }
+          ) : null,
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "dknt-toast-mark", style: { background: markColor } }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "dknt-toast-title", title: t.sessionTitle || t.title, children: [
             t.kind === "confirm" ? "\u270B " : t.kind === "stuck" ? "\u23F3 " : "",
             props.collapsed ? t.sessionTitle || t.title : t.title,
             !props.collapsed && t.sessionTitle && t.kind !== "confirm" ? " \xB7 " + t.sessionTitle : ""
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          !props.selectMode ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
             "button",
             {
               type: "button",
@@ -8022,7 +8037,7 @@ function Toast(props) {
               },
               children: "\u2715"
             }
-          )
+          ) : null
         ] }),
         !props.collapsed && t.body ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "dknt-toast-body", children: t.body }) : null
       ]
@@ -8033,7 +8048,11 @@ function NotifyOverlay(props) {
   if (props && props.ctx) overlayCtx = props.ctx;
   const snap = useNotify();
   const [toasts, setToasts] = (0, import_react7.useState)([]);
+  const [selectMode, setSelectMode] = (0, import_react7.useState)(false);
+  const [selectedIds, setSelectedIds] = (0, import_react7.useState)([]);
+  const [pendingClear, setPendingClear] = (0, import_react7.useState)(null);
   const [stackHover, setStackHover] = (0, import_react7.useState)(false);
+  const manageButtonRef = (0, import_react7.useRef)(null);
   const prevActiveRef = (0, import_react7.useRef)(null);
   const remindedApprovalsRef = (0, import_react7.useRef)(/* @__PURE__ */ new Map());
   const remindedQuestionsRef = (0, import_react7.useRef)(/* @__PURE__ */ new Map());
@@ -8044,6 +8063,69 @@ function NotifyOverlay(props) {
     if (cfg && cfg.notifyCards === false) return;
     setToasts((prev) => prev.concat([toast]).slice(-12));
   }, []);
+  const selectedCount = toasts.reduce((count, toast) => count + (selectedIds.includes(toast.id) ? 1 : 0), 0);
+  const allSelected = toasts.length > 0 && selectedCount === toasts.length;
+  const toggleToastSelected = (0, import_react7.useCallback)((id) => {
+    setPendingClear(null);
+    setSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.concat([id]));
+  }, []);
+  const toggleSelectAll = (0, import_react7.useCallback)(() => {
+    setPendingClear(null);
+    setSelectedIds(allSelected ? [] : toasts.map((toast) => toast.id));
+  }, [allSelected, toasts]);
+  const deleteSelectedToasts = (0, import_react7.useCallback)(() => {
+    if (selectedIds.length === 0) return;
+    const ids = new Set(selectedIds);
+    setToasts((prev) => prev.filter((toast) => !ids.has(toast.id)));
+    setSelectedIds([]);
+    setPendingClear(null);
+    setTimeout(() => {
+      const button = manageButtonRef.current;
+      if (button && typeof button.focus === "function") button.focus();
+    }, 0);
+  }, [selectedIds]);
+  const clearAllToasts = (0, import_react7.useCallback)(() => {
+    setToasts([]);
+    setSelectedIds([]);
+    setSelectMode(false);
+    setPendingClear(null);
+  }, []);
+  const requestDeleteSelected = (0, import_react7.useCallback)(() => {
+    const targets = toasts.filter((toast) => selectedIds.includes(toast.id));
+    const activeCount = targets.filter((toast) => toast.kind === "confirm" || toast.kind === "stuck").length;
+    if (activeCount > 0 && !(pendingClear && pendingClear.kind === "selected")) {
+      setPendingClear({ kind: "selected", count: targets.length, activeCount });
+      return;
+    }
+    deleteSelectedToasts();
+  }, [toasts, selectedIds, pendingClear, deleteSelectedToasts]);
+  const requestClearAll = (0, import_react7.useCallback)(() => {
+    const activeCount = toasts.filter((toast) => toast.kind === "confirm" || toast.kind === "stuck").length;
+    if (activeCount > 0 && !(pendingClear && pendingClear.kind === "all")) {
+      setPendingClear({ kind: "all", count: toasts.length, activeCount });
+      return;
+    }
+    clearAllToasts();
+  }, [toasts, pendingClear, clearAllToasts]);
+  const closeToast = (0, import_react7.useCallback)((id) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  }, []);
+  (0, import_react7.useEffect)(() => {
+    setSelectedIds((prev) => {
+      const live = new Set(toasts.map((toast) => toast.id));
+      const next = prev.filter((id) => live.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [toasts]);
+  (0, import_react7.useEffect)(() => {
+    if (toasts.length === 0) {
+      setSelectMode(false);
+      setStackHover(false);
+    }
+  }, [toasts.length]);
+  (0, import_react7.useEffect)(() => {
+    setPendingClear(null);
+  }, [selectedIds, toasts]);
   (0, import_react7.useEffect)(() => {
     const cfg = snap.status ? effectiveNotifyConfig(snap.status.config) : null;
     if (cfg && cfg.notifyCards === false) setToasts((prev) => prev.length ? [] : prev);
@@ -8387,22 +8469,81 @@ function NotifyOverlay(props) {
   };
   if (!snap.status) return null;
   if (toasts.length === 0) return null;
-  const stack = toasts.length >= 3 && !stackHover;
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+  const stack = toasts.length >= 3 && !stackHover && !selectMode;
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
     "div",
     {
       className: "dknt-toasts" + (stack ? " stacked" : ""),
       onMouseEnter: () => setStackHover(true),
       onMouseLeave: () => setStackHover(false),
-      children: toasts.map((t, i) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-        Toast,
-        {
-          t,
-          collapsed: stack && i < toasts.length - 1,
-          onClose: (id) => setToasts((prev) => prev.filter((x) => x.id !== id))
-        },
-        t.id
-      ))
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "dknt-toastbar", role: "group", "aria-label": "\u901A\u77E5\u5361\u7247\u7BA1\u7406", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "button",
+            {
+              ref: manageButtonRef,
+              type: "button",
+              className: "dknt-toastbar-btn dknt-toastbar-manage",
+              onClick: () => {
+                setSelectMode((prev) => !prev);
+                setSelectedIds([]);
+                setPendingClear(null);
+              },
+              children: selectMode ? "\u5B8C\u6210\u591A\u9009" : "\u591A\u9009"
+            }
+          ),
+          selectMode ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "dknt-toastbar-btn dknt-toastbar-select-all",
+                "aria-pressed": allSelected,
+                onClick: toggleSelectAll,
+                children: allSelected ? "\u53D6\u6D88\u5168\u9009" : "\u5168\u9009"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "dknt-toastbar-count", "aria-live": "polite", children: [
+              "\u5DF2\u9009 ",
+              selectedCount,
+              " \u9879"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "dknt-toastbar-btn dknt-toastbar-delete",
+                disabled: selectedCount === 0,
+                onClick: requestDeleteSelected,
+                children: pendingClear && pendingClear.kind === "selected" ? "\u786E\u8BA4\u5220\u9664" : "\u5220\u9664\u6240\u9009"
+              }
+            )
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "dknt-toastbar-btn dknt-toastbar-clear", onClick: requestClearAll, children: pendingClear && pendingClear.kind === "all" ? "\u786E\u8BA4\u6E05\u9664" : "\u5168\u90E8\u6E05\u9664" }),
+          pendingClear ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "dknt-toastbar-confirm", role: "alert", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+              "\u542B ",
+              pendingClear.activeCount,
+              " \u5F20\u5F85\u786E\u8BA4/\u5361\u4F4F\u63D0\u9192\uFF0C\u786E\u8BA4\u6E05\u9664\u8FD9 ",
+              pendingClear.count,
+              " \u5F20\uFF1F"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "dknt-toastbar-btn", onClick: () => setPendingClear(null), children: "\u53D6\u6D88" })
+          ] }) : null
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "dknt-toast-list", children: toasts.map((t, i) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          Toast,
+          {
+            t,
+            collapsed: stack && i < toasts.length - 1,
+            selectMode,
+            selected: selectedIds.includes(t.id),
+            onToggleSelect: toggleToastSelected,
+            onClose: closeToast
+          },
+          t.id
+        )) })
+      ]
     }
   );
 }
@@ -9193,8 +9334,22 @@ function NotifyStat(props) {
 }
 var css3 = [
   // 通知卡片栈（右上角，不遮 dsh 自身 UI）
-  ".dknt-toasts{position:fixed;top:16px;right:16px;z-index:7;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));}",
+  ".dknt-toasts{position:fixed;top:16px;right:16px;z-index:7;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);}",
+  ".dknt-toastbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 36px rgb(0 0 0 / .18);pointer-events:auto;}",
+  ".dknt-toastbar-confirm{display:flex;align-items:center;gap:8px;flex:1 0 100%;padding-top:4px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:1.5;}",
+  ".dknt-toastbar-confirm span{flex:1;min-width:0;}",
+  ".dknt-toastbar-btn{cursor:pointer;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);border-radius:6px;padding:3px 8px;font-family:inherit;font-size:11px;line-height:18px;}",
+  ".dknt-toastbar-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dknt-toastbar-btn[disabled]{opacity:.45;cursor:default;}",
+  ".dknt-toastbar-count{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;}",
+  ".dknt-toastbar-clear{margin-left:auto;color:var(--dsw-alias-state-error-primary);}",
+  ".dknt-toastbar-delete{color:var(--dsw-alias-state-error-primary);}",
+  ".dknt-toast-list{display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px;margin:-2px;}",
   ".dknt-toast{border-radius:12px;padding:12px 14px;pointer-events:auto;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--dsw-alias-border-l1);box-shadow:0 10px 36px rgb(0 0 0 / .22);animation:dknt-toast-in .32s var(--ds-ease-in-out);}",
+  ".dknt-toast.selectable{cursor:pointer;}",
+  ".dknt-toast.selected{border-color:var(--dk-accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dk-accent) 45%,transparent),0 10px 36px rgb(0 0 0 / .22);}",
+  ".dknt-toast-select{cursor:pointer;flex:none;width:18px;height:18px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-state-success-primary);font-family:inherit;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;}",
+  '.dknt-toast-select[aria-checked="true"]{border-color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);}',
   ".dknt-toast.out{animation:dknt-toast-out .24s var(--ds-ease-in-out) forwards;}",
   "@keyframes dknt-toast-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}",
   "@keyframes dknt-toast-out{to{opacity:0;transform:translateX(10px)}}",
@@ -9213,6 +9368,7 @@ var css3 = [
   ".dknt-toast.clickable:hover{border-color:var(--dk-accent);}",
   // 叠放收纳：≥3 张时旧卡收成"只剩标题条"，悬停卡片栈整体展开
   ".dknt-toasts.stacked{gap:4px;}",
+  ".dknt-toasts.stacked .dknt-toast-list{gap:4px;}",
   ".dknt-toast.collapsed{padding:6px 14px;opacity:.85;margin-left:14px;}",
   ".dknt-toast.collapsed .dknt-toast-head{margin-bottom:0;}",
   // 面板页布局
@@ -15966,7 +16122,10 @@ function DiffFile(props) {
         f.deletions
       ] })
     ] }),
-    open ? f.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : f.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: f.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) }) : null
+    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      f.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null,
+      f.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : f.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: f.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) })
+    ] }) : null
   ] });
 }
 function buildTree(files) {
@@ -16003,16 +16162,30 @@ function FileTree(props) {
       if (!isCollapsed) out.push(...render(dir, depth + 1));
     }
     for (const f of node.files) {
-      const selected = props.selected === f.path;
+      const key = f.__key || f.path;
+      const selected = props.selected === key;
       out.push(
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tree-row file" + (selected ? " on" : ""), style: { paddingLeft: depth * 12 + 18 + "px" }, title: f.path, children: [
+          props.checked ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            "input",
+            {
+              type: "checkbox",
+              className: "dkg-tree-check",
+              "aria-label": "\u9009\u62E9 " + f.path,
+              checked: !!props.checked(key),
+              disabled: props.checkDisabled ? !!props.checkDisabled(key) : false,
+              onClick: (ev) => ev.stopPropagation(),
+              onDoubleClick: (ev) => ev.stopPropagation(),
+              onChange: (ev) => props.onCheck && props.onCheck(key, ev.target.checked)
+            }
+          ) : null,
           /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
             "button",
             {
               type: "button",
               className: "dkg-tree-open",
-              onClick: () => props.onSelect(f.path),
-              onDoubleClick: () => props.onOpen && props.onOpen(f.path),
+              onClick: () => props.onSelect(key),
+              onDoubleClick: () => props.onOpen && props.onOpen(key),
               children: [
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tree-name", children: f.path.split("/").pop() }),
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
@@ -16026,13 +16199,100 @@ function FileTree(props) {
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-tree-view", onClick: () => props.onOpen && props.onOpen(f.path), title: "\u67E5\u770B\u53D8\u66F4", children: "\u67E5\u770B" })
-        ] }, "f:" + f.path)
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-tree-view", onClick: () => props.onOpen && props.onOpen(key), title: "\u67E5\u770B\u53D8\u66F4", children: "\u67E5\u770B" })
+        ] }, "f:" + key)
       );
     }
     return out;
   };
   return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-tree", children: render(tree, 0) });
+}
+function isTestPath(path) {
+  return /(^|\/)(__tests__|tests?|specs?)(\/|$)|(\.|\/)(test|spec)\.[^/]+$/i.test(String(path || ""));
+}
+function fileGlyph(path) {
+  const name = String(path || "").split("/").pop() || "";
+  const ext = name.includes(".") ? name.split("/").pop().split(".").pop().toUpperCase() : "FILE";
+  const label = ext.length <= 4 ? ext : ext.slice(0, 4);
+  const tone = /^(MD|MARKDOWN)$/.test(label) ? "md" : /^(JS|JSX|TS|TSX|MJS|CJS)$/.test(label) ? "js" : /^(JSON|YAML|YML|TOML)$/.test(label) ? "data" : /^(CSS|SCSS|LESS)$/.test(label) ? "css" : "plain";
+  return { label, tone };
+}
+function ChangeFileCard(props) {
+  const entry = props.entry;
+  const cardRef = (0, import_react23.useRef)(null);
+  const [nearViewport, setNearViewport] = (0, import_react23.useState)(false);
+  const [file, setFile] = (0, import_react23.useState)(null);
+  const [loading, setLoading] = (0, import_react23.useState)(false);
+  const [error, setError] = (0, import_react23.useState)("");
+  (0, import_react23.useEffect)(() => {
+    if (!props.open) return;
+    if (typeof IntersectionObserver === "undefined" || !cardRef.current) {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver((items) => {
+      if (items.some((item) => item.isIntersecting)) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "400px 0px" });
+    observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [props.open]);
+  (0, import_react23.useEffect)(() => {
+    if (!props.open || !nearViewport) return;
+    let stopped = false;
+    setLoading(true);
+    setError("");
+    Promise.resolve(props.loadFile(entry)).then((next) => {
+      if (!stopped) setFile(next);
+    }).catch((e) => {
+      if (!stopped) {
+        setFile(null);
+        setError(e && e.message || String(e));
+      }
+    }).finally(() => {
+      if (!stopped) setLoading(false);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [props.open, nearViewport, props.loadFile, props.revision, entry.__repo, entry.path, entry.staged, entry.untracked, entry.index, entry.worktree, entry.additions, entry.deletions]);
+  const glyph = fileGlyph(entry.path);
+  const status = entry.untracked ? "A" : entry.origPath && entry.origPath !== entry.path ? "R" : String(entry.index || "").includes("D") || String(entry.worktree || "").includes("D") ? "D" : String(entry.index || "").includes("A") ? "A" : "M";
+  const repoLabel = props.repoLabel || "";
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("section", { ref: cardRef, className: "dkg-changes-file" + (props.open ? " open" : ""), "data-change-key": props.fileKey, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-file-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-file-toggle", "aria-label": (props.open ? "\u6298\u53E0\u6587\u4EF6 " : "\u5C55\u5F00\u6587\u4EF6 ") + entry.path, "aria-expanded": props.open, onClick: props.onToggle, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-caret" + (props.open ? " open" : ""), children: "\u25BE" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-file-icon " + glyph.tone, "aria-hidden": "true", children: glyph.label }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-file-title", title: entry.origPath && entry.origPath !== entry.path ? entry.origPath + " \u2192 " + entry.path : entry.path, children: [
+        repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-tag", title: entry.__repo, children: repoLabel }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-file-path", children: entry.path })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-status " + status.toLowerCase(), children: status }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-counts", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+          "+",
+          entry.additions || 0
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+          "\u2212",
+          entry.deletions || 0
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-stage", "aria-label": (entry.staged ? "\u53D6\u6D88\u6682\u5B58 " : "\u6682\u5B58 ") + entry.path, disabled: props.busy, onClick: props.onStage, children: entry.staged ? "\u53D6\u6D88\u6682\u5B58" : "\u6682\u5B58" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-viewed" + (props.viewed ? " on" : ""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", "aria-label": "\u6807\u8BB0 " + entry.path + " \u4E3A\u5DF2\u5BA1\u9605", checked: !!props.viewed, onChange: props.onToggleViewed }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-viewed-mark", "aria-hidden": "true", children: props.viewed ? "\u2713" : "\u25CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-viewed-label", children: "\u5DF2\u5BA1\u9605" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-file-open", title: "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00", "aria-label": "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00 " + entry.path, onClick: props.onOpenModal, children: "\u2197" })
+    ] }),
+    props.open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-body" + (props.wrap ? " wrap" : "") + (props.split ? " split" : ""), tabIndex: 0, "aria-label": entry.path + " \u5DEE\u5F02\u5185\u5BB9", children: !nearViewport ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6EDA\u52A8\u5230\u6B64\u5904\u540E\u52A0\u8F7D\u5DEE\u5F02\u2026" }) : loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6B63\u5728\u8BFB\u53D6\u5DEE\u5F02\u2026" }) : error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : !file ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }) : file.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : props.split ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideBySideDiff, { file }) : (file.hunks || []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: (file.hunks || []).map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) }),
+      file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null
+    ] }) }) : null
+  ] });
 }
 function pairHunkLines(lines, oldStart, newStart) {
   const out = [];
@@ -16530,10 +16790,13 @@ function DiffModal(props) {
           "select",
           {
             className: "dkg-modal-pick",
-            value: file.path,
+            value: file.__key || file.path,
             onChange: (ev) => onPick(ev.target.value),
             title: "\u5207\u6362\u5230\u5176\u5B83\u6587\u4EF6",
-            children: files.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: f.path, children: f.path }, f.path))
+            children: files.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: f.__key || f.path, children: [
+              f.__repo && f.__repo !== props.repo ? shortRepoLabel(f.__repo, props.rootDir || "") + " \xB7 " : "",
+              f.path
+            ] }, f.__key || f.path))
           }
         ) : null,
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal-modes", children: [
@@ -16557,7 +16820,10 @@ function DiffModal(props) {
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setMax((v) => !v), title: "\u6700\u5927\u5316 / \u8FD8\u539F\uFF08F\uFF09", children: max ? "\u8FD8\u539F" : "\u6700\u5927\u5316" }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: onClose, title: "\u5173\u95ED\uFF08Esc\uFF09", children: "\u5173\u95ED" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-modal-body", children: mode === "full" ? fullLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u6587\u4EF6\u2026" }) : fullError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: fullError }) : both ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FullFileView, { oldContent: both.old, newContent: both.new, hunks: file.hunks, truncated: both.truncated }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u8BFB\u5230\u6587\u4EF6\u5185\u5BB9\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideBySideDiff, { file }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal-body", children: [
+        file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u8C28\u614E\u786E\u8BA4\u63D0\u4EA4\u5185\u5BB9\u3002" }) : null,
+        mode === "full" ? fullLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u6587\u4EF6\u2026" }) : fullError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: fullError }) : both ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FullFileView, { oldContent: both.old, newContent: both.new, hunks: file.hunks, truncated: both.truncated }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u8BFB\u5230\u6587\u4EF6\u5185\u5BB9\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideBySideDiff, { file })
+      ] }),
       max || docked ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_react23.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz n", onMouseDown: (e) => startResize(e, "n") }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz s", onMouseDown: (e) => startResize(e, "s") }),
@@ -16991,7 +17257,8 @@ function HistoryPane(props) {
             setOpenFile(null);
             setActiveFile("");
           }
-        }
+        },
+        openFile.__key || (selected && selected.sha ? selected.sha + ":" : "") + openFile.path
       ) : null
     ] })
   ] });
@@ -17003,14 +17270,44 @@ function WorktreePane(props) {
   const [busy, setBusy] = (0, import_react23.useState)("");
   const [error, setError] = (0, import_react23.useState)("");
   const [preview, setPreview] = (0, import_react23.useState)(null);
+  const [hunkPreview, setHunkPreview] = (0, import_react23.useState)(null);
   const [previewLoading, setPreviewLoading] = (0, import_react23.useState)(false);
+  const previewSeqRef = (0, import_react23.useRef)(0);
+  const compareSeqRef = (0, import_react23.useRef)(0);
+  const [contentVersion, setContentVersion] = (0, import_react23.useState)(0);
+  const [restoreConfirm, setRestoreConfirm] = (0, import_react23.useState)(false);
   const [hunkPick, setHunkPick] = (0, import_react23.useState)({});
   const [result, setResult] = (0, import_react23.useState)(null);
   const [activeFile, setActiveFile] = (0, import_react23.useState)("");
-  const [peek, setPeek] = (0, import_react23.useState)(null);
-  const [peekLoading, setPeekLoading] = (0, import_react23.useState)(false);
-  const [peekPath, setPeekPath] = (0, import_react23.useState)("");
   const [compare, setCompare] = (0, import_react23.useState)(null);
+  const [fileFilter, setFileFilter] = (0, import_react23.useState)("");
+  const [hideTests, setHideTests] = (0, import_react23.useState)(false);
+  const [splitDiff, setSplitDiff] = (0, import_react23.useState)(false);
+  const [wrapDiff, setWrapDiff] = (0, import_react23.useState)(false);
+  const [treeOpen, setTreeOpen] = (0, import_react23.useState)(true);
+  const [openKeys, setOpenKeys] = (0, import_react23.useState)(() => /* @__PURE__ */ new Set());
+  const [viewedKeys, setViewedKeys] = (0, import_react23.useState)(() => /* @__PURE__ */ new Set());
+  const [selectedKey, setSelectedKey] = (0, import_react23.useState)("");
+  const [commitOpen, setCommitOpen] = (0, import_react23.useState)(false);
+  const repoSelectionKey = (Array.isArray(selectedRepos) ? selectedRepos : []).join("\0");
+  (0, import_react23.useEffect)(() => {
+    previewSeqRef.current += 1;
+    compareSeqRef.current += 1;
+    setPreview(null);
+    setHunkPreview(null);
+    setHunkPick({});
+    setCompare(null);
+    setChecked({});
+    setOpenKeys(/* @__PURE__ */ new Set());
+    setViewedKeys(/* @__PURE__ */ new Set());
+    setSelectedKey("");
+    setRestoreConfirm(false);
+  }, [repo, repoSelectionKey]);
+  (0, import_react23.useEffect)(() => {
+    setContentVersion((value) => value + 1);
+    setHunkPick({});
+    setViewedKeys(/* @__PURE__ */ new Set());
+  }, [groups]);
   const repoGroups = Array.isArray(groups) && groups.length > 0 ? groups : [{ repo, ok: true, status }];
   const multi = repoGroups.length > 1;
   const entries = [];
@@ -17021,28 +17318,93 @@ function WorktreePane(props) {
   const failedRepos = repoGroups.filter((g) => g && g.ok === false);
   const staged = entries.filter((e) => e.staged);
   const untracked = entries.filter((e) => e.untracked);
-  const keyOf = (e) => multi ? e.__repo + "\0" + e.path : e.path;
+  const keyOf = (e) => (e.__repo || repo) + "\0" + e.path;
+  const viewedKeyOf = (e) => keyOf(e) + "#" + (Number(e.additions) || 0) + ":" + (Number(e.deletions) || 0);
+  const visibleEntries = entries.filter((e) => {
+    const query = fileFilter.trim().toLowerCase();
+    if (query && !String(e.path || "").toLowerCase().includes(query)) return false;
+    if (hideTests && isTestPath(e.path)) return false;
+    return true;
+  });
+  const allOpen = visibleEntries.length > 0 && visibleEntries.every((e) => openKeys.has(keyOf(e)));
+  const allChecked = visibleEntries.length > 0 && visibleEntries.every((e) => e.staged || checked[keyOf(e)]);
+  const firstVisibleKey = visibleEntries.length > 0 ? keyOf(visibleEntries[0]) : "";
+  const currentGroup = repoGroups.find((g) => g && g.repo === repo) || repoGroups[0] || null;
+  const currentStatus = currentGroup && currentGroup.status || status || {};
+  const totalAdd = visibleEntries.reduce((n, e) => n + (Number(e.additions) || 0), 0);
+  const totalDel = visibleEntries.reduce((n, e) => n + (Number(e.deletions) || 0), 0);
+  const viewedCount = visibleEntries.filter((e) => viewedKeys.has(viewedKeyOf(e))).length;
+  const toggleFile = (entry) => {
+    const key = keyOf(entry);
+    setSelectedKey(key);
+    setOpenKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const selectTreeFile = (key) => {
+    const entry = visibleEntries.find((e) => keyOf(e) === key);
+    if (!entry) return;
+    setSelectedKey(key);
+    setOpenKeys((prev) => new Set(prev).add(key));
+  };
+  const openTreeFile = (key) => {
+    const entry = visibleEntries.find((e) => keyOf(e) === key);
+    if (entry) compareFile(entry);
+  };
+  const toggleAllFiles = () => {
+    setOpenKeys(allOpen ? /* @__PURE__ */ new Set() : new Set(visibleEntries.map(keyOf)));
+  };
+  const toggleAllChecked = () => {
+    setChecked((prev) => {
+      const next = Object.assign({}, prev);
+      for (const entry of visibleEntries) if (!entry.staged) next[keyOf(entry)] = !allChecked;
+      return next;
+    });
+  };
+  const toggleViewed = (entry) => {
+    const key = viewedKeyOf(entry);
+    setViewedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  (0, import_react23.useEffect)(() => {
+    const live = new Set(entries.map(keyOf));
+    setOpenKeys((prev) => {
+      const next = new Set(Array.from(prev).filter((key) => live.has(key)));
+      return next.size === prev.size ? prev : next;
+    });
+    setViewedKeys((prev) => {
+      const viewedLive = new Set(entries.map(viewedKeyOf));
+      const next = new Set(Array.from(prev).filter((key) => viewedLive.has(key)));
+      return next.size === prev.size ? prev : next;
+    });
+    setSelectedKey((prev) => live.has(prev) ? prev : "");
+  }, [entries]);
+  (0, import_react23.useEffect)(() => {
+    if (firstVisibleKey && openKeys.size === 0) setOpenKeys(/* @__PURE__ */ new Set([firstVisibleKey]));
+  }, [firstVisibleKey]);
   const pickedUnstaged = entries.filter((e) => !e.staged && checked[keyOf(e)]);
-  const commitCount = staged.length + pickedUnstaged.length;
+  const pickedHunkFileKeys = new Set(Object.keys(hunkPick).filter((key) => hunkPick[key]).map((key) => key.slice(0, key.lastIndexOf("#"))));
+  const wholeFilesToStage = pickedUnstaged.filter((e) => !pickedHunkFileKeys.has(keyOf(e)));
+  const commitCount = staged.length + wholeFilesToStage.length + pickedHunkFileKeys.size;
   const unstaged = entries.filter((e) => !e.staged && !e.untracked);
   const toggle = (e) => setChecked((prev) => Object.assign({}, prev, { [keyOf(e)]: !prev[keyOf(e)] }));
-  const toggleAll = (list) => {
-    const allOn = list.length > 0 && list.every((e) => checked[keyOf(e)]);
-    const next = Object.assign({}, checked);
-    for (const e of list) next[keyOf(e)] = !allOn;
-    setChecked(next);
-  };
-  const doStage = async (paths, unstage) => {
-    if (paths.length === 0) return;
+  const doStage = async (items, unstage) => {
+    if (!items || items.length === 0) return;
     setBusy(unstage ? "\u53D6\u6D88\u6682\u5B58\u2026" : "\u6682\u5B58\u4E2D\u2026");
     setError("");
     try {
       const byRepo = /* @__PURE__ */ new Map();
-      for (const p of paths) {
-        const hit = entries.find((e) => e.path === p);
-        const owner = hit && hit.__repo || repo;
+      for (const entry of items) {
+        const owner = entry.__repo || repo;
         if (!byRepo.has(owner)) byRepo.set(owner, []);
-        byRepo.get(owner).push(p);
+        byRepo.get(owner).push(entry.path);
       }
       for (const [owner, list] of byRepo) {
         await rpc2("stage", { repo: owner, paths: list, unstage: unstage === true, confirm: true });
@@ -17057,28 +17419,63 @@ function WorktreePane(props) {
     }
   };
   const loadPreview = async () => {
+    const seq = ++previewSeqRef.current;
+    setHunkPick({});
     setPreviewLoading(true);
     setError("");
     setActiveFile("");
     try {
-      const data = await rpc2("diff", { repo, staged: true });
-      setPreview(data);
+      const owners = repoGroups.filter((g) => g && g.ok !== false && g.repo).map((g) => g.repo);
+      const list = owners.length > 0 ? owners : [repo];
+      const failures = [];
+      const results = await Promise.all(list.map(async (owner) => {
+        const [staged2, worktree] = await Promise.all([
+          rpc2("diff", { repo: owner, staged: true }).catch((e) => {
+            failures.push(owner + "\uFF1A" + (e && e.message || e));
+            return { files: [] };
+          }),
+          rpc2("diff", { repo: owner }).catch((e) => {
+            failures.push(owner + "\uFF1A" + (e && e.message || e));
+            return { files: [] };
+          })
+        ]);
+        return { staged: staged2, worktree };
+      }));
+      if (seq !== previewSeqRef.current) return;
+      const files = [];
+      const hunkFiles = [];
+      for (let i = 0; i < results.length; i++) {
+        for (const file of results[i].staged && results[i].staged.files || []) files.push(Object.assign({}, file, { __repo: list[i], __truncated: !!results[i].staged.truncated }));
+        for (const file of results[i].worktree && results[i].worktree.files || []) hunkFiles.push(Object.assign({}, file, { __repo: list[i], __truncated: !!results[i].worktree.truncated }));
+      }
+      setPreview({ files });
+      setHunkPreview({ files: hunkFiles });
+      if (failures.length > 0) setError("\u90E8\u5206\u4ED3\u5E93\u5DEE\u5F02\u8BFB\u53D6\u5931\u8D25\uFF1A" + failures.join("\uFF1B"));
     } catch (e) {
+      if (seq !== previewSeqRef.current) return;
       setError(e && e.message || String(e));
       setPreview(null);
+      setHunkPreview(null);
     } finally {
-      setPreviewLoading(false);
+      if (seq === previewSeqRef.current) setPreviewLoading(false);
     }
+  };
+  const hunkKeyOf = (file, index) => (file.__repo || repo) + "\0" + file.path + "#" + index;
+  const parseHunkKey = (key) => {
+    const sep = key.lastIndexOf("#");
+    const head = key.slice(0, sep);
+    const idx = Number(key.slice(sep + 1));
+    const nul = head.indexOf("\0");
+    return nul >= 0 ? { repo: head.slice(0, nul), path: head.slice(nul + 1), idx } : { repo, path: head, idx };
   };
   const groupPickedHunks = () => {
     const byFile = /* @__PURE__ */ new Map();
     for (const key of Object.keys(hunkPick)) {
       if (!hunkPick[key]) continue;
-      const sep = key.lastIndexOf("#");
-      const path = key.slice(0, sep);
-      const idx = Number(key.slice(sep + 1));
-      if (!byFile.has(path)) byFile.set(path, []);
-      byFile.get(path).push(idx);
+      const item = parseHunkKey(key);
+      const fileKey = item.repo + "\0" + item.path;
+      if (!byFile.has(fileKey)) byFile.set(fileKey, { repo: item.repo, path: item.path, idxs: [] });
+      byFile.get(fileKey).idxs.push(item.idx);
     }
     return byFile;
   };
@@ -17091,8 +17488,8 @@ function WorktreePane(props) {
     setBusy("\u8FD8\u539F\u4E2D\u2026");
     setError("");
     try {
-      for (const [path, idxs] of byFile) {
-        await rpc2("restore-hunks", { repo, path, hunks: idxs, confirm: true });
+      for (const item of byFile.values()) {
+        await rpc2("restore-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
       }
       setHunkPick({});
       await onRefresh();
@@ -17105,15 +17502,7 @@ function WorktreePane(props) {
     }
   };
   const stagePickedHunks = async () => {
-    const byFile = /* @__PURE__ */ new Map();
-    for (const key of Object.keys(hunkPick)) {
-      if (!hunkPick[key]) continue;
-      const sep = key.lastIndexOf("#");
-      const path = key.slice(0, sep);
-      const idx = Number(key.slice(sep + 1));
-      if (!byFile.has(path)) byFile.set(path, []);
-      byFile.get(path).push(idx);
-    }
+    const byFile = groupPickedHunks();
     if (byFile.size === 0) {
       setError("\u5148\u52FE\u9009\u8981\u63D0\u4EA4\u7684\u7247\u6BB5");
       return;
@@ -17121,8 +17510,8 @@ function WorktreePane(props) {
     setBusy("\u6682\u5B58\u4E2D\u2026");
     setError("");
     try {
-      for (const [path, idxs] of byFile) {
-        await rpc2("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+      for (const item of byFile.values()) {
+        await rpc2("stage-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
       }
       setHunkPick({});
       await onRefresh();
@@ -17137,65 +17526,49 @@ function WorktreePane(props) {
   (0, import_react23.useEffect)(() => {
     if (!props.autoPreview) return;
     if (typeof props.onAutoPreviewDone === "function") props.onAutoPreviewDone();
+    setCommitOpen(true);
     loadPreview();
   }, [props.autoPreview]);
-  const loadOne = async (entry) => {
+  const loadOne = (0, import_react23.useCallback)(async (entry) => {
     if (!entry || !entry.path) return null;
     const body = { repo: entry.__repo || repo, path: entry.path };
     if (entry.untracked) body.untracked = true;
-    else if (entry.staged) body.staged = true;
+    else if (entry.staged && entry.worktree === " ") body.staged = true;
+    else if (entry.staged) body.combined = true;
     const data = await rpc2("diff", body);
-    return data && data.files && data.files[0] ? data.files[0] : null;
-  };
-  const peekFile = async (entry) => {
-    if (!entry || !entry.path) return;
-    if (peekPath === entry.path && peek) {
-      setPeek(null);
-      setPeekPath("");
-      return;
-    }
-    setPeekPath(entry.path);
-    setPeekLoading(true);
-    setError("");
-    try {
-      const file = await loadOne(entry);
-      setPeek(file);
-    } catch (e) {
-      setError(e && e.message || String(e));
-      setPeek(null);
-    } finally {
-      setPeekLoading(false);
-    }
-  };
+    return data && data.files && data.files[0] ? Object.assign({}, data.files[0], { __truncated: !!data.truncated }) : null;
+  }, [repo]);
   const compareFile = async (entry) => {
     if (!entry || !entry.path) return;
-    setPeekPath(entry.path);
-    setPeekLoading(true);
+    const seq = ++compareSeqRef.current;
     setError("");
     try {
       const file = await loadOne(entry);
-      setCompare({ path: entry.path, file });
+      if (seq !== compareSeqRef.current) return;
+      setCompare({ path: entry.path, file: Object.assign({}, file, { __key: keyOf(entry), __repo: entry.__repo || repo }), repo: entry.__repo || repo, key: keyOf(entry) });
     } catch (e) {
+      if (seq !== compareSeqRef.current) return;
       setError(e && e.message || String(e));
-    } finally {
-      setPeekLoading(false);
     }
   };
   const compareList = (0, import_react23.useMemo)(() => {
     const seen = /* @__PURE__ */ new Set();
     const list = [];
     for (const e of entries) {
-      if (!e || !e.path || seen.has(e.path)) continue;
-      seen.add(e.path);
-      list.push({ path: e.path, additions: 0, deletions: 0 });
+      if (!e || !e.path) continue;
+      const key = keyOf(e);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ path: e.path, additions: e.additions || 0, deletions: e.deletions || 0, __key: key, __repo: e.__repo || repo });
     }
     if (compare && compare.file) {
-      const idx = list.findIndex((f) => f.path === compare.file.path);
-      if (idx >= 0) list[idx] = compare.file;
-      else list.unshift(compare.file);
+      const current = Object.assign({}, compare.file, { __key: compare.key, __repo: compare.repo });
+      const idx = list.findIndex((f) => f.__key === compare.key);
+      if (idx >= 0) list[idx] = current;
+      else list.unshift(current);
     }
     return list;
-  }, [entries, compare]);
+  }, [entries, compare, repo, multi]);
   const doCommit = async () => {
     if (!message.trim()) {
       setError("\u8BF7\u5148\u586B\u5199\u63D0\u4EA4\u8BF4\u660E");
@@ -17209,9 +17582,9 @@ function WorktreePane(props) {
     setBusy("\u63D0\u4EA4\u4E2D\u2026");
     setError("");
     try {
-      if (pickedUnstaged.length > 0) {
+      if (wholeFilesToStage.length > 0) {
         const byRepo = /* @__PURE__ */ new Map();
-        for (const e of pickedUnstaged) {
+        for (const e of wholeFilesToStage) {
           const owner = e.__repo || repo;
           if (!byRepo.has(owner)) byRepo.set(owner, []);
           byRepo.get(owner).push(e.path);
@@ -17220,11 +17593,21 @@ function WorktreePane(props) {
           await rpc2("stage", { repo: owner, paths: list, confirm: true });
         }
       }
-      for (const [path, idxs] of pickedHunks) {
-        await rpc2("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+      for (const item of pickedHunks.values()) {
+        await rpc2("stage-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
       }
-      const freshStatus = pickedHunks.size > 0 ? await rpc2("status", { repo }) : null;
-      const toCommit = freshStatus ? (freshStatus.entries || []).filter((e) => e.staged).map((e) => Object.assign({}, e, { __repo: repo })) : staged;
+      let toCommit = staged;
+      if (pickedHunks.size > 0 || wholeFilesToStage.length > 0) {
+        const owners2 = repoGroups.filter((g) => g && g.ok !== false && g.repo).map((g) => g.repo);
+        const ownerList = owners2.length > 0 ? owners2 : [repo];
+        const fresh = await Promise.all(ownerList.map((owner) => rpc2("status", { repo: owner })));
+        toCommit = [];
+        for (let i = 0; i < fresh.length; i++) {
+          for (const entry of fresh[i] && fresh[i].entries || []) {
+            if (entry.staged) toCommit.push(Object.assign({}, entry, { __repo: ownerList[i] }));
+          }
+        }
+      }
       if (toCommit.length === 0) {
         setError("\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u5185\u5BB9");
         return;
@@ -17235,13 +17618,25 @@ function WorktreePane(props) {
         if (!owners.includes(owner)) owners.push(owner);
       }
       const done = [];
+      const failures = [];
       for (const owner of owners) {
-        const data = await rpc2("create-commit", { repo: owner, message: message.trim(), confirm: true });
-        if (data && data.commit) done.push(data.commit);
+        try {
+          const data = await rpc2("create-commit", { repo: owner, message: message.trim(), confirm: true });
+          if (data && data.commit) done.push(data.commit);
+        } catch (e) {
+          failures.push(owner + "\uFF1A" + (e && e.message || e));
+        }
       }
-      setResult(done.length === 1 ? done[0] : { multi: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject) });
-      setMessage("");
+      if (failures.length > 0) {
+        setResult({ partial: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject), failures });
+        setError("\u90E8\u5206\u4ED3\u5E93\u63D0\u4EA4\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u5176\u4F59\u4ED3\u5E93\uFF1A" + failures.join("\uFF1B"));
+      } else {
+        setResult(done.length === 1 ? done[0] : { multi: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject) });
+        setMessage("");
+      }
       setPreview(null);
+      setHunkPreview(null);
+      setHunkPick({});
       setChecked({});
       await onRefresh();
     } catch (e) {
@@ -17270,109 +17665,167 @@ function WorktreePane(props) {
     }
   };
   const previewFiles = preview && preview.files || [];
-  const shownPreview = activeFile ? previewFiles.filter((f) => f.path === activeFile) : previewFiles;
-  const group = (title, list, stagedGroup) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-group", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: list.length > 0 && list.every((e) => checked[keyOf(e)]), onChange: () => toggleAll(list) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: title }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: list.length })
+  const hunkPreviewFiles = hunkPreview && hunkPreview.files || [];
+  const previewKeyOf = (f) => (f.__repo || repo) + "\0" + f.path;
+  const shownPreview = activeFile ? previewFiles.filter((f) => previewKeyOf(f) === activeFile) : previewFiles;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt dkg-changes", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-repo", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-icon", "aria-hidden": "true", children: "\u2442" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-name", title: repo, children: multi ? String(rootDir || repo).split("/").filter(Boolean).pop() : String(repo).split("/").filter(Boolean).pop() }),
+        Array.isArray(repos) && repos.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RepoPicker, { repos, selected: selectedRepos, current: repo, onToggle: onToggleRepo, onOnlyCurrent, onSelectAll }) : null
       ] }),
-      list.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: () => {
-        const paths = list.filter((e) => checked[keyOf(e)]).map((e) => e.path);
-        doStage(paths.length > 0 ? paths : list.map((e) => e.path), stagedGroup);
-      }, children: stagedGroup ? "\u5168\u90E8\u53D6\u6D88\u6682\u5B58" : "\u5168\u90E8\u6682\u5B58" }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-branch", title: currentStatus.upstream || "", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: currentStatus.branch || "(\u5206\u79BB HEAD)" }),
+        currentStatus.upstream ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-arrow", children: "\u2192" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: currentStatus.upstream })
+        ] }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-dirty", children: [
+        entries.length,
+        " \u5904\u672A\u63D0\u4EA4"
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-header-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-commit-button", onClick: () => setCommitOpen((v) => !v), children: commitOpen ? "\u6536\u8D77\u63D0\u4EA4" : "\u63D0\u4EA4" })
+      ] })
     ] }),
-    list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note dkg-wt-empty", children: "\u65E0" }) : list.map((e) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-      "label",
-      {
-        className: "dkg-wt-item" + (checked[keyOf(e)] ? " on" : "") + (peekPath === e.path ? " peek" : ""),
-        onClick: (ev) => {
-          ev.preventDefault();
-          peekFile(e);
-        },
-        onDoubleClick: (ev) => {
-          ev.preventDefault();
-          compareFile(e);
-        },
-        title: e.path + "\uFF08\u5355\u51FB\u9884\u89C8\uFF0C\u53CC\u51FB\u524D\u540E\u5BF9\u6BD4\uFF09",
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-            "input",
-            {
-              type: "checkbox",
-              checked: !!checked[keyOf(e)],
-              onChange: () => toggle(e),
-              onClick: (ev) => ev.stopPropagation(),
-              onDoubleClick: (ev) => ev.stopPropagation()
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-wt-code", children: [
-            e.index,
-            e.worktree
-          ] }),
-          multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-repo", title: e.__repo, children: shortRepoLabel(e.__repo, rootDir) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", title: e.origPath ? e.origPath + " \u2192 " + e.path : e.path, children: e.path }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-wt-actions", children: stagedGroup ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            doStage([e.path], true);
-          }, onDoubleClick: (ev) => ev.stopPropagation(), children: "\u53D6\u6D88\u6682\u5B58" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", disabled: !!busy, onClick: (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            doStage([e.path], false);
-          }, onDoubleClick: (ev) => ev.stopPropagation(), children: "\u6682\u5B58" }) })
-        ]
-      },
-      e.path
-    ))
-  ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-files", children: [
-      Array.isArray(repos) && repos.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-wt-pick", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-        RepoPicker,
-        {
-          repos,
-          selected: selectedRepos,
-          current: repo,
-          onToggle: onToggleRepo,
-          onOnlyCurrent,
-          onSelectAll
-        }
-      ) }) : null,
-      failedRepos.map((g) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-error", children: [
-        String(g.repo).split("/").pop(),
-        "\uFF1A",
-        g.error || "\u8BFB\u53D6\u5931\u8D25"
-      ] }, g.repo)),
-      group("\u5DF2\u6682\u5B58", staged, true),
-      group("\u672A\u6682\u5B58", unstaged, false),
-      group("\u672A\u8DDF\u8E2A", untracked, false),
-      entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DE5\u4F5C\u533A\u5E72\u51C0\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u6539\u52A8\u3002" }) : null
+    failedRepos.map((g) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-error", children: [
+      shortRepoLabel(g.repo, rootDir),
+      "\uFF1A",
+      g.error || "\u8BFB\u53D6\u5931\u8D25"
+    ] }, g.repo)),
+    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-notice error", role: "alert", children: error }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-changes-files-toggle", "aria-pressed": treeOpen, onClick: () => setTreeOpen((v) => !v), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { "aria-hidden": "true", children: "\u2630" }),
+        " \u5168\u90E8\u6587\u4EF6 ",
+        visibleEntries.length
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-switch", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: allChecked, disabled: visibleEntries.length === 0, onChange: toggleAllChecked }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u5168\u9009" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-switch", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: hideTests, onChange: (e) => setHideTests(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u9690\u85CF\u6D4B\u8BD5\u6587\u4EF6" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-spacer" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-reviewed", role: "status", "aria-live": "polite", children: [
+        "\u5DF2\u5BA1\u9605 ",
+        viewedCount,
+        "/",
+        visibleEntries.length
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-totals", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+          "+",
+          totalAdd
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+          "\u2212",
+          totalDel
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-tools", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-label": allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-pressed": allOpen, disabled: visibleEntries.length === 0, onClick: toggleAllFiles, children: "\u21C5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-label": splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-pressed": splitDiff, onClick: () => setSplitDiff((v) => !v), children: "\u25EB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-label": wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-pressed": wrapDiff, onClick: () => setWrapDiff((v) => !v), children: "\u21B5" })
+      ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-commit", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-        "textarea",
-        {
-          className: "dkg-textarea",
-          rows: 4,
-          value: message,
-          placeholder: "\u63D0\u4EA4\u8BF4\u660E\uFF08\u7B2C\u4E00\u884C\u662F\u6807\u9898\uFF0C\u7A7A\u4E00\u884C\u540E\u53EF\u5199\u6B63\u6587\uFF09",
-          onChange: (e) => setMessage(e.target.value)
-        }
-      ),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-body" + (treeOpen ? "" : " tree-hidden"), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("aside", { className: "dkg-changes-tree", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-search", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { value: fileFilter, onChange: (e) => setFileFilter(e.target.value), placeholder: "\u7B5B\u9009\u6587\u4EF6\u2026", "aria-label": "\u7B5B\u9009\u53D8\u66F4\u6587\u4EF6" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-rows", children: [
+          repoGroups.map((g) => {
+            const list = visibleEntries.filter((e) => e.__repo === g.repo);
+            if (list.length === 0) return null;
+            return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-group", children: [
+              multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-repo", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { title: g.repo, children: shortRepoLabel(g.repo, rootDir) }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: list.length })
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                FileTree,
+                {
+                  files: list.map((e) => Object.assign({}, e, { __key: keyOf(e) })),
+                  selected: selectedKey,
+                  onSelect: selectTreeFile,
+                  onOpen: openTreeFile,
+                  checked: (key) => {
+                    const entry = entries.find((e) => keyOf(e) === key);
+                    return !!(entry && (entry.staged || checked[key]));
+                  },
+                  checkDisabled: (key) => {
+                    const entry = entries.find((e) => keyOf(e) === key);
+                    return !!(entry && entry.staged);
+                  },
+                  onCheck: (key, on) => {
+                    const entry = entries.find((e) => keyOf(e) === key);
+                    if (entry && !entry.staged) setChecked((prev) => Object.assign({}, prev, { [key]: on }));
+                  }
+                }
+              )
+            ] }, g.repo);
+          }),
+          visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-empty", children: "\u6CA1\u6709\u5339\u914D\u7684\u53D8\u66F4\u6587\u4EF6" }) : null
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("main", { className: "dkg-changes-files", children: [
+        visibleEntries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          ChangeFileCard,
+          {
+            fileKey: keyOf(entry),
+            entry,
+            revision: contentVersion,
+            busy: !!busy,
+            onStage: () => doStage([entry], entry.staged),
+            repoLabel: multi ? shortRepoLabel(entry.__repo, rootDir) : "",
+            open: openKeys.has(keyOf(entry)),
+            onToggle: () => toggleFile(entry),
+            loadFile: loadOne,
+            split: splitDiff,
+            wrap: wrapDiff,
+            viewed: viewedKeys.has(viewedKeyOf(entry)),
+            onToggleViewed: () => toggleViewed(entry),
+            onOpenModal: () => compareFile(entry)
+          },
+          keyOf(entry)
+        )),
+        visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-centered", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-empty-icon", children: "\u2713" }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { children: "\u5DE5\u4F5C\u533A\u5E72\u51C0\u6216\u6CA1\u6709\u5339\u914D\u7684\u6539\u52A8\u3002" })
+        ] }) : null
+      ] })
+    ] }),
+    commitOpen ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-commit dkg-changes-commit", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-commit-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u63D0\u4EA4\u66F4\u6539" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setCommitOpen(false), children: "\u6536\u8D77" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("textarea", { className: "dkg-textarea", rows: 3, value: message, placeholder: "\u63D0\u4EA4\u8BF4\u660E\uFF08\u7B2C\u4E00\u884C\u662F\u6807\u9898\uFF0C\u7A7A\u4E00\u884C\u540E\u53EF\u5199\u6B63\u6587\uFF09", onChange: (e) => setMessage(e.target.value) }),
       /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => !e.staged), false), disabled: !!busy || visibleEntries.every((e) => e.staged), children: "\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => e.staged), true), disabled: !!busy || visibleEntries.every((e) => !e.staged), children: "\u53D6\u6D88\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: loadPreview, disabled: !!busy || commitCount === 0, children: previewLoading ? "\u8BFB\u53D6\u4E2D\u2026" : "\u9884\u89C8\u53D8\u66F4" }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn primary", onClick: doCommit, disabled: !!busy || commitCount === 0 || !message.trim(), children: "\u63D0\u4EA4" }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: doPush, disabled: !!busy || status && status.ahead === 0, title: status && status.ahead === 0 ? "\u6CA1\u6709\u5F85\u63A8\u9001\u7684\u63D0\u4EA4" : "\u63A8\u9001\u5230\u8FDC\u7AEF", children: status && status.ahead > 0 ? "\u63A8\u9001 " + status.ahead + " \u4E2A\u63D0\u4EA4" : "\u63A8\u9001" })
       ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: "\u63D0\u4EA4\u5305\u542B\u5168\u90E8\u5DF2\u6682\u5B58\u6587\u4EF6\u3001\u52FE\u9009\u7684\u672A\u6682\u5B58\u6587\u4EF6\u4E0E\u5355\u72EC\u52FE\u9009\u7684\u7247\u6BB5\uFF1B\u540C\u4E00\u6587\u4EF6\u53EA\u52FE\u7247\u6BB5\u65F6\u4E0D\u4F1A\u6574\u6587\u4EF6\u6682\u5B58\u3002" }),
       busy ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: busy }) : null,
       error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
       result && result.pushed ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
         "\u63A8\u9001\u5B8C\u6210",
         result.output ? "\uFF1A" + truncate4(result.output, 200) : ""
       ] }) : null,
-      result && result.multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+      result && result.partial ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-error", children: [
+        "\u5DF2\u63D0\u4EA4 ",
+        result.count,
+        " \u4E2A\u4ED3\u5E93\uFF1B\u5931\u8D25\uFF1A",
+        result.failures.join("\uFF1B")
+      ] }) : result && result.multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
         "\u5DF2\u5728 ",
         result.count,
         " \u4E2A\u4ED3\u5E93\u5206\u522B\u63D0\u4EA4\uFF1A",
@@ -17383,25 +17836,6 @@ function WorktreePane(props) {
         "\uFF1A",
         truncate4(result.subject, 80)
       ] }) : null,
-      peekLoading && !peek ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: "\u8BFB\u53D6\u5DEE\u5F02\u2026" }) : null,
-      peek ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-peek", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-peek-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", title: peek.path, children: peek.path }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
-            "+",
-            peek.additions
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
-            "\u2212",
-            peek.deletions
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => {
-            setPeek(null);
-            setPeekPath("");
-          }, children: "\u5173\u95ED" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: peek.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : peek.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }) : peek.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) })
-      ] }) : null,
       preview ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview", children: [
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview-head", children: [
           /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
@@ -17411,52 +17845,45 @@ function WorktreePane(props) {
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => {
             setPreview(null);
+            setHunkPreview(null);
+            setHunkPick({});
             setActiveFile("");
           }, children: "\u6536\u8D77" })
         ] }),
-        previewFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-pick", children: [
+        hunkPreviewFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-pick", children: [
           /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-head", children: [
             /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u6309\u7247\u6BB5\u63D0\u4EA4\uFF08\u52FE\u9009\u7684\u624D\u63D0\u4EA4\uFF0C\u4E0D\u52FE\u9009\u7684\u4E0D\u63D0\u4EA4\uFF09" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn danger", disabled: !!busy, onClick: restorePickedHunks, title: "\u4E22\u5F03\u9009\u4E2D\u7247\u6BB5\u91CC\u7684\u6539\u52A8\uFF08\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\uFF09", children: "\u8FD8\u539F\u9009\u4E2D" }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn danger", disabled: !!busy, onClick: () => setRestoreConfirm(true), title: "\u4E22\u5F03\u9009\u4E2D\u7247\u6BB5\u91CC\u7684\u6539\u52A8\uFF08\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\uFF09", children: "\u8FD8\u539F\u9009\u4E2D" }),
             /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: !!busy, onClick: stagePickedHunks, children: "\u6682\u5B58\u9009\u4E2D\u7247\u6BB5" })
           ] }),
-          previewFiles.map((f, fi) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-file", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hunk-filehead", children: f.path }),
+          hunkPreviewFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-file", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-filehead", children: [
+              multi ? shortRepoLabel(f.__repo, rootDir) + " \xB7 " : "",
+              f.path
+            ] }),
             (f.hunks || []).map((h, hi) => {
-              const key = f.path + "#" + hi;
+              const key = hunkKeyOf(f, hi);
               return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-hunk-item", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-                  "input",
-                  {
-                    type: "checkbox",
-                    checked: !!hunkPick[key],
-                    onChange: (ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked })
-                  }
-                ),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: !!hunkPick[key], onChange: (ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked }) }),
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hunk-header", title: h.header, children: h.header })
               ] }, key);
             })
-          ] }, f.path))
+          ] }, previewKeyOf(f)))
         ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-split", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FileTree, { files: previewFiles, selected: activeFile, onSelect: (p) => setActiveFile(activeFile === p ? "" : p) }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diffs", children: shownPreview.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || previewFiles.length <= 3 }, f.path)) })
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FileTree, { files: previewFiles.map((f) => Object.assign({}, f, { __key: previewKeyOf(f) })), selected: activeFile, onSelect: (key) => setActiveFile(activeFile === key ? "" : key) }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diffs", children: shownPreview.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || previewFiles.length <= 3 }, previewKeyOf(f))) })
         ] })
       ] }) : null
-    ] }),
-    compare && compare.file ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-      DiffModal,
-      {
-        file: compare.file,
-        files: compareList,
-        repo,
-        onPick: (p) => {
-          const hit = entries.find((e) => e.path === p);
-          if (hit) compareFile(hit);
-        },
-        onClose: () => setCompare(null)
-      }
-    ) : null
+    ] }) : null,
+    compare && compare.file ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffModal, { file: compare.file, files: compareList, repo: compare.repo, rootDir, onPick: (key) => {
+      const hit = entries.find((e) => keyOf(e) === key);
+      if (hit) compareFile(hit);
+    }, onClose: () => setCompare(null) }, compare.key) : null,
+    restoreConfirm ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DockDialog, { title: "\u8FD8\u539F\u9009\u4E2D\u7247\u6BB5", confirmText: "\u786E\u8BA4\u8FD8\u539F", onCancel: () => setRestoreConfirm(false), onConfirm: async () => {
+      setRestoreConfirm(false);
+      await restorePickedHunks();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5C06\u4E22\u5F03\u52FE\u9009\u7684\u672A\u6682\u5B58\u7247\u6BB5\uFF0C\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\u3002\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002" }) }) : null
   ] });
 }
 function clampPercent(value, min, max) {
@@ -17844,6 +18271,7 @@ function GitView(props) {
   const [error, setError] = (0, import_react23.useState)("");
   const [note, setError2] = (0, import_react23.useState)("");
   const booted = (0, import_react23.useRef)(false);
+  const refreshSeqRef = (0, import_react23.useRef)(0);
   (0, import_react23.useEffect)(() => {
     if (booted.current) return;
     booted.current = true;
@@ -17946,6 +18374,7 @@ function GitView(props) {
     writePickedRepos(repo, selectedRepos);
   }, [selectedRepos, repo]);
   const refreshRepo = (0, import_react23.useCallback)(async () => {
+    const seq = ++refreshSeqRef.current;
     if (!repo) {
       setRefs(null);
       setStatus(null);
@@ -17957,17 +18386,21 @@ function GitView(props) {
       if (list.length <= 1) {
         const only = list[0] || repo;
         const [r, s] = await Promise.all([rpc2("refs", { repo: only }), rpc2("status", { repo: only })]);
+        if (seq !== refreshSeqRef.current) return;
         setRefs(r);
         setStatus(s);
         setStatusGroups([{ repo: only, ok: true, status: s }]);
       } else {
         const data = await rpc2("status", { repos: list });
+        if (seq !== refreshSeqRef.current) return;
         const results = data && data.results || [];
         setStatusGroups(results);
         try {
-          setRefs(await rpc2("refs", { repo }));
+          const r = await rpc2("refs", { repo });
+          if (seq !== refreshSeqRef.current) return;
+          setRefs(r);
         } catch {
-          setRefs(null);
+          if (seq === refreshSeqRef.current) setRefs(null);
         }
         const ok = results.filter((x) => x && x.ok && x.status);
         const base = (ok.find((x) => x.repo === repo) || ok[0] || {}).status || null;
@@ -17981,6 +18414,7 @@ function GitView(props) {
         }
       }
     } catch (e) {
+      if (seq !== refreshSeqRef.current) return;
       setError(e && e.message || String(e));
       setRefs(null);
       setStatus(null);
@@ -18682,6 +19116,102 @@ var css6 = [
   ".dkg-ln{flex:none;width:34px;text-align:right;padding-right:5px;color:var(--dsw-alias-label-tertiary);user-select:none;}",
   ".dkg-sign{flex:none;width:10px;color:var(--dsw-alias-label-tertiary);}",
   ".dkg-code{flex:1;min-width:0;overflow-x:auto;color:var(--dsw-alias-label-primary);}",
+  // DSH 内置 Git 变更面板风格：头部、工具栏、文件树与差异卡列表。
+  ".dkg-changes{container:dkg-changes / inline-size;--dkg-changes-bg:var(--dsw-alias-bg-base);--dkg-changes-fill:var(--dsw-alias-card-fill);display:flex;flex-direction:column;gap:0;height:100%;min-height:0;overflow:hidden;background:var(--dkg-changes-bg);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;}",
+  ".dkg-changes-header{display:flex;flex:none;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 8px 0 14px;border-bottom:.5px solid var(--dsw-alias-border-l3);}",
+  ".dkg-changes-repo{display:flex;align-items:center;gap:6px;min-width:0;}",
+  ".dkg-changes-repo-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary);font-size:16px;}",
+  ".dkg-changes-repo-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;}",
+  ".dkg-changes-branch{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:11px;white-space:nowrap;}",
+  ".dkg-changes-branch span{overflow:hidden;text-overflow:ellipsis;}",
+  ".dkg-changes-arrow{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-changes-dirty{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;}",
+  ".dkg-changes-notice{padding:6px 12px;border-bottom:.5px solid var(--dsw-alias-border-l3);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;}",
+  ".dkg-changes-header-actions{display:inline-flex;align-items:center;gap:4px;margin-left:auto;}",
+  ".dkg-changes-commit-button{cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);padding:4px 10px;font:inherit;font-size:12px;white-space:nowrap;}",
+  ".dkg-changes-commit-button:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-changes-toolbar{display:flex;flex:none;align-items:center;gap:4px;box-sizing:border-box;min-height:38px;padding:5px 8px;border-bottom:.5px solid var(--dsw-alias-border-l3);}",
+  ".dkg-changes-files-toggle{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;white-space:nowrap;cursor:pointer;}",
+  ".dkg-changes-files-toggle:hover,.dkg-changes-files-toggle[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-changes-switch{display:inline-flex;align-items:center;gap:5px;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;cursor:pointer;}",
+  ".dkg-changes-switch input{width:13px;height:13px;margin:0;accent-color:var(--dk-accent);}",
+  ".dkg-changes-spacer{flex:1;}",
+  ".dkg-changes-totals{display:inline-flex;gap:6px;font-family:var(--ds-font-family-code);font-size:11px;}",
+  ".dkg-changes-reviewed{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;}",
+  ".dkg-changes-tools{display:inline-flex;align-items:center;gap:2px;}",
+  ".dkg-changes-tool{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;cursor:pointer;}",
+  ".dkg-changes-tool:hover:not(:disabled),.dkg-changes-tool[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dkg-changes-tool:disabled{opacity:.4;cursor:default;}",
+  ".dkg-changes-tool:focus-visible,.dkg-changes-files-toggle:focus-visible,.dkg-changes-stage:focus-visible,.dkg-changes-file-open:focus-visible,.dkg-changes-file-toggle:focus-visible,.dkg-changes-commit-button:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px;}",
+  ".dkg-changes-body{display:flex;flex:1;min-height:0;overflow:hidden;}",
+  ".dkg-changes-tree{display:flex;flex:none;flex-direction:column;width:240px;min-width:0;min-height:0;border-inline-end:.5px solid var(--dsw-alias-border-l3);background:var(--dkg-changes-bg);}",
+  ".dkg-changes-body.tree-hidden .dkg-changes-tree{display:none;}",
+  ".dkg-changes-search{padding:8px;}",
+  ".dkg-changes-search input{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none;}",
+  ".dkg-changes-search input:focus{border-color:var(--dk-accent);}",
+  ".dkg-changes-search input::placeholder{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-changes-tree-rows{flex:1;min-height:0;overflow:auto;padding:0 4px 8px;}",
+  ".dkg-changes-tree-group + .dkg-changes-tree-group{margin-top:6px;}",
+  ".dkg-changes-tree-repo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 3px;color:var(--dsw-alias-label-tertiary);font-size:10px;}",
+  ".dkg-changes-tree-repo span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+  ".dkg-changes-tree .dkg-tree{width:100%;max-height:none;overflow:visible;border:0;padding:0;}",
+  ".dkg-changes-tree .dkg-tree-row{min-height:30px;padding:4px 6px;font-size:12px;}",
+  ".dkg-changes-tree .dkg-tree-row.file{align-items:center;}",
+  ".dkg-tree-check{flex:none;width:13px;height:13px;margin:0 2px 0 0;accent-color:var(--dk-accent);}",
+  ".dkg-changes-empty{padding:12px 8px;color:var(--dsw-alias-label-secondary);font-size:12px;}",
+  ".dkg-changes-files{flex:1;min-width:0;min-height:0;overflow:auto;padding:10px;}",
+  ".dkg-changes-file{overflow:clip;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dkg-changes-bg);}",
+  ".dkg-changes-file + .dkg-changes-file{margin-top:12px;}",
+  ".dkg-changes-file-head{position:sticky;top:-10px;z-index:2;display:flex;align-items:center;gap:6px;box-sizing:border-box;min-height:36px;padding:0 4px 0 8px;border-bottom:.5px solid var(--dsw-alias-border-l3);background:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover)),var(--dkg-changes-bg);}",
+  ".dkg-changes-file:not(.open) .dkg-changes-file-head{border-bottom:0;}",
+  ".dkg-changes-file-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:20px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;}",
+  ".dkg-changes-caret{display:inline-block;transition:transform 120ms ease;}",
+  ".dkg-changes-caret.open{transform:rotate(0deg);}",
+  ".dkg-changes-file:not(.open) .dkg-changes-caret{transform:rotate(-90deg);}",
+  ".dkg-changes-file-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 4px;border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:9px;font-weight:700;line-height:1;}",
+  ".dkg-changes-file-icon.md{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);color:var(--dsw-alias-state-business-primary);}",
+  ".dkg-changes-file-icon.js{background:color-mix(in srgb,var(--dsw-alias-state-warning-primary) 14%,transparent);color:var(--dsw-alias-state-warning-primary);}",
+  ".dkg-changes-file-icon.data{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary);}",
+  ".dkg-changes-file-title{display:flex;flex:1;align-items:center;gap:6px;min-width:0;overflow:hidden;}",
+  ".dkg-changes-repo-tag{flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;}",
+  ".dkg-changes-file-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code);font-size:12px;}",
+  ".dkg-changes-status{display:inline-flex;flex:none;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:600;}",
+  ".dkg-changes-status.a{color:var(--dsw-alias-state-success-primary);}",
+  ".dkg-changes-status.d{color:var(--dsw-alias-state-error-primary);}",
+  ".dkg-changes-status.r{color:var(--dsw-alias-state-business-primary);}",
+  ".dkg-changes-counts{display:inline-flex;flex:none;gap:5px;font-family:var(--ds-font-family-code);font-size:11px;}",
+  ".dkg-changes-stage{flex:none;height:24px;padding:0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;white-space:nowrap;cursor:pointer;}",
+  ".dkg-changes-stage:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dkg-changes-stage:disabled{opacity:.4;cursor:default;}",
+  ".dkg-changes-viewed{position:relative;display:inline-flex;flex:none;align-items:center;gap:4px;height:24px;padding:0 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);font-size:10px;white-space:nowrap;cursor:pointer;user-select:none;}",
+  ".dkg-changes-viewed input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}",
+  ".dkg-changes-viewed.on,.dkg-changes-viewed:has(input:checked){background:var(--dsw-alias-interactive-bg-hover);}",
+  ".dkg-changes-viewed-mark{color:var(--dsw-alias-label-tertiary);}",
+  ".dkg-changes-viewed.on .dkg-changes-viewed-mark{color:var(--dsw-alias-state-business-primary);}",
+  ".dkg-changes-viewed:has(input:focus-visible){outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;}",
+  ".dkg-changes-file-open{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}",
+  ".dkg-changes-file-open:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+  ".dkg-changes-file-body{min-width:0;}",
+  ".dkg-changes-file-body:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px;}",
+  ".dkg-changes-file-note{padding:16px;color:var(--dsw-alias-label-secondary);font-size:12px;text-align:center;}",
+  ".dkg-changes-file-body .dkg-diff{max-height:none;overflow:visible;font:var(--dsw-font-markdown-code-block);font-size:12px;line-height:22px;}",
+  ".dkg-changes-file-body .dkg-hunk-head{padding:2px 12px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);font-size:11px;}",
+  ".dkg-changes-file-body .dkg-line{display:grid;grid-template-columns:3.5em 3.5em 1.4em minmax(0,1fr);box-sizing:border-box;min-height:22px;line-height:22px;white-space:pre;}",
+  ".dkg-changes-file-body.wrap .dkg-line{white-space:pre-wrap;}",
+  ".dkg-changes-file-body .dkg-ln{box-sizing:border-box;padding-right:6px;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;}",
+  ".dkg-changes-file-body .dkg-sign{text-align:center;user-select:none;}",
+  ".dkg-changes-file-body .dkg-code{padding:0 16px 0 6px;}",
+  ".dkg-changes-file-body .dkg-line.add{background:var(--dsw-alias-file-diff-added-bg);}",
+  ".dkg-changes-file-body .dkg-line.del{background:var(--dsw-alias-file-diff-deleted-bg);}",
+  ".dkg-changes-file-body .dkg-line.add .dkg-ln{background:var(--dsw-alias-file-diff-added-gutter);color:var(--dsw-alias-file-diff-added-marker);}",
+  ".dkg-changes-file-body .dkg-line.del .dkg-ln{background:var(--dsw-alias-file-diff-deleted-gutter);color:var(--dsw-alias-file-diff-deleted-marker);}",
+  ".dkg-changes-file-body .dkg-sd{font:var(--dsw-font-markdown-code-block);font-size:12px;}",
+  ".dkg-changes-file-body.wrap .dkg-sd-row,.dkg-changes-file-body.wrap .dkg-sd-code{white-space:pre-wrap;overflow-wrap:anywhere;}",
+  ".dkg-changes-centered{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;color:var(--dsw-alias-label-secondary);font-size:13px;}",
+  ".dkg-changes-empty-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary);font-size:18px;}",
+  ".dkg-changes-commit{flex:none;max-height:46%;overflow:auto;border-top:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);}",
+  ".dkg-changes-commit-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;font-weight:600;}",
+  "@container dkg-changes (max-width:720px){.dkg-changes-header{flex-wrap:wrap;padding:6px 8px;}.dkg-changes-repo-name{max-width:140px;}.dkg-changes-branch{order:3;flex-basis:100%;}.dkg-changes-body{flex-direction:column;}.dkg-changes-tree{width:100%;max-height:180px;border-inline-end:0;border-bottom:.5px solid var(--dsw-alias-border-l3);}.dkg-changes-files{padding:6px;}.dkg-changes-file + .dkg-changes-file{margin-top:8px;}.dkg-changes-viewed-label{display:none;}}",
   ".dkg-wt{display:flex;gap:6px;min-height:0;flex:1;overflow:hidden;}",
   ".dkg-compact .dkg-wt{flex-direction:column;}",
   ".dkg-wt-files{flex:1 1 48%;min-width:0;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;display:flex;flex-direction:column;gap:6px;}",
@@ -19071,7 +19601,7 @@ function GitHistoryIcon() {
 }
 
 // src/client.jsx
-var DOCK_VERSION = "0.26.1";
+var DOCK_VERSION = "0.26.2";
 var BUILTIN_FEATURES = [feature, feature2, feature3, feature11, feature4, feature5, feature6, feature7, feature8, feature9, feature10, feature12];
 var PLANNED_FEATURES = [];
 var PLANNED_NOTES = {};

@@ -60,15 +60,18 @@ function DiffFile(props) {
 				<span className="dkg-del">−{f.deletions}</span>
 			</button>
 			{open ? (
-				f.binary ? (
-					<div className="dkg-note">二进制文件，不显示逐行差异。</div>
-				) : f.hunks.length === 0 ? (
-					<div className="dkg-note">没有可显示的差异（可能只是文件模式变化）。</div>
-				) : (
-					<div className="dkg-diff">
-						{f.hunks.map((h, i) => <DiffHunk key={i} hunk={h} />)}
-					</div>
-				)
+				<>
+					{f.__truncated ? <div className="dkg-note">差异过大，已截断；请打开浮窗查看或提交前确认。</div> : null}
+					{f.binary ? (
+						<div className="dkg-note">二进制文件，不显示逐行差异。</div>
+					) : f.hunks.length === 0 ? (
+						<div className="dkg-note">没有可显示的差异（可能只是文件模式变化）。</div>
+					) : (
+						<div className="dkg-diff">
+							{f.hunks.map((h, i) => <DiffHunk key={i} hunk={h} />)}
+						</div>
+					)}
+				</>
 			) : null}
 		</div>
 	);
@@ -110,27 +113,114 @@ function FileTree(props) {
 			if (!isCollapsed) out.push(...render(dir, depth + 1));
 		}
 		for (const f of node.files) {
-			const selected = props.selected === f.path;
+			const key = f.__key || f.path;
+			const selected = props.selected === key;
 			out.push(
-				<div key={"f:" + f.path} className={"dkg-tree-row file" + (selected ? " on" : "")} style={{ paddingLeft: (depth * 12 + 18) + "px" }} title={f.path}>
+				<div key={"f:" + key} className={"dkg-tree-row file" + (selected ? " on" : "")} style={{ paddingLeft: (depth * 12 + 18) + "px" }} title={f.path}>
+					{props.checked ? <input type="checkbox" className="dkg-tree-check" aria-label={"选择 " + f.path} checked={!!props.checked(key)} disabled={props.checkDisabled ? !!props.checkDisabled(key) : false}
+						onClick={(ev) => ev.stopPropagation()} onDoubleClick={(ev) => ev.stopPropagation()}
+						onChange={(ev) => props.onCheck && props.onCheck(key, ev.target.checked)} /> : null}
 					<button
 						type="button"
 						className="dkg-tree-open"
-						onClick={() => props.onSelect(f.path)}
-						onDoubleClick={() => props.onOpen && props.onOpen(f.path)}
+						onClick={() => props.onSelect(key)}
+						onDoubleClick={() => props.onOpen && props.onOpen(key)}
 					>
 						<span className="dkg-tree-name">{f.path.split("/").pop()}</span>
 						<span className="dkg-add">+{f.additions}</span>
 						<span className="dkg-del">−{f.deletions}</span>
 					</button>
 					{/* 「查看」按钮：一眼能看出 +/−，点它直接打开变更浮窗 */}
-					<button type="button" className="dkg-tree-view" onClick={() => props.onOpen && props.onOpen(f.path)} title="查看变更">查看</button>
+					<button type="button" className="dkg-tree-view" onClick={() => props.onOpen && props.onOpen(key)} title="查看变更">查看</button>
 				</div>,
 			);
 		}
 		return out;
 	};
 	return <div className="dkg-tree">{render(tree, 0)}</div>;
+}
+
+function isTestPath(path) {
+	return /(^|\/)(__tests__|tests?|specs?)(\/|$)|(\.|\/)(test|spec)\.[^/]+$/i.test(String(path || ""));
+}
+
+function fileGlyph(path) {
+	const name = String(path || "").split("/").pop() || "";
+	const ext = name.includes(".") ? name.split("/").pop().split(".").pop().toUpperCase() : "FILE";
+	const label = ext.length <= 4 ? ext : ext.slice(0, 4);
+	const tone = /^(MD|MARKDOWN)$/.test(label) ? "md" : /^(JS|JSX|TS|TSX|MJS|CJS)$/.test(label) ? "js" : /^(JSON|YAML|YML|TOML)$/.test(label) ? "data" : /^(CSS|SCSS|LESS)$/.test(label) ? "css" : "plain";
+	return { label, tone };
+}
+
+function ChangeFileCard(props) {
+	const entry = props.entry;
+	const cardRef = useRef(null);
+	const [nearViewport, setNearViewport] = useState(false);
+	const [file, setFile] = useState(null);
+	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState("");
+	useEffect(() => {
+		if (!props.open) return;
+		if (typeof IntersectionObserver === "undefined" || !cardRef.current) { setNearViewport(true); return; }
+		const observer = new IntersectionObserver((items) => {
+			if (items.some((item) => item.isIntersecting)) { setNearViewport(true); observer.disconnect(); }
+		}, { rootMargin: "400px 0px" });
+		observer.observe(cardRef.current);
+		return () => observer.disconnect();
+	}, [props.open]);
+	useEffect(() => {
+		if (!props.open || !nearViewport) return;
+		let stopped = false;
+		setLoading(true);
+		setError("");
+		Promise.resolve(props.loadFile(entry)).then((next) => {
+			if (!stopped) setFile(next);
+		}).catch((e) => {
+			if (!stopped) { setFile(null); setError((e && e.message) || String(e)); }
+		}).finally(() => { if (!stopped) setLoading(false); });
+		return () => { stopped = true; };
+	}, [props.open, nearViewport, props.loadFile, props.revision, entry.__repo, entry.path, entry.staged, entry.untracked, entry.index, entry.worktree, entry.additions, entry.deletions]);
+	const glyph = fileGlyph(entry.path);
+	const status = entry.untracked ? "A"
+		: entry.origPath && entry.origPath !== entry.path ? "R"
+			: String(entry.index || "").includes("D") || String(entry.worktree || "").includes("D") ? "D"
+				: String(entry.index || "").includes("A") ? "A" : "M";
+	const repoLabel = props.repoLabel || "";
+	return (
+		<section ref={cardRef} className={"dkg-changes-file" + (props.open ? " open" : "")} data-change-key={props.fileKey}>
+			<div className="dkg-changes-file-head">
+				<button type="button" className="dkg-changes-file-toggle" aria-label={(props.open ? "折叠文件 " : "展开文件 ") + entry.path} aria-expanded={props.open} onClick={props.onToggle}>
+					<span className={"dkg-changes-caret" + (props.open ? " open" : "")}>▾</span>
+				</button>
+				<span className={"dkg-changes-file-icon " + glyph.tone} aria-hidden="true">{glyph.label}</span>
+				<div className="dkg-changes-file-title" title={entry.origPath && entry.origPath !== entry.path ? (entry.origPath + " → " + entry.path) : entry.path}>
+					{repoLabel ? <span className="dkg-changes-repo-tag" title={entry.__repo}>{repoLabel}</span> : null}
+					<span className="dkg-changes-file-path">{entry.path}</span>
+				</div>
+				<span className={"dkg-changes-status " + status.toLowerCase()}>{status}</span>
+				<span className="dkg-changes-counts"><span className="dkg-add">+{entry.additions || 0}</span><span className="dkg-del">−{entry.deletions || 0}</span></span>
+				<button type="button" className="dkg-changes-stage" aria-label={(entry.staged ? "取消暂存 " : "暂存 ") + entry.path} disabled={props.busy} onClick={props.onStage}>{entry.staged ? "取消暂存" : "暂存"}</button>
+				<label className={"dkg-changes-viewed" + (props.viewed ? " on" : "")}>
+					<input type="checkbox" aria-label={"标记 " + entry.path + " 为已审阅"} checked={!!props.viewed} onChange={props.onToggleViewed} />
+					<span className="dkg-changes-viewed-mark" aria-hidden="true">{props.viewed ? "✓" : "○"}</span>
+					<span className="dkg-changes-viewed-label">已审阅</span>
+				</label>
+				<button type="button" className="dkg-changes-file-open" title="在浮窗中打开" aria-label={"在浮窗中打开 " + entry.path} onClick={props.onOpenModal}>↗</button>
+			</div>
+			{props.open ? (
+				<div className={"dkg-changes-file-body" + (props.wrap ? " wrap" : "") + (props.split ? " split" : "")} tabIndex={0} aria-label={entry.path + " 差异内容"}>
+					{!nearViewport ? <div className="dkg-changes-file-note">滚动到此处后加载差异…</div>
+						: loading ? <div className="dkg-changes-file-note">正在读取差异…</div>
+						: error ? <div className="dkg-error">{error}</div>
+							: !file ? <div className="dkg-changes-file-note">没有可显示的差异。</div>
+								: file.binary ? <div className="dkg-changes-file-note">二进制文件，不显示逐行差异。</div>
+								: props.split ? <SideBySideDiff file={file} />
+									: (file.hunks || []).length === 0 ? <div className="dkg-changes-file-note">没有可显示的差异（可能只是文件模式变化）。</div>
+									: <><div className="dkg-diff">{(file.hunks || []).map((h, i) => <DiffHunk key={i} hunk={h} />)}</div>{file.__truncated ? <div className="dkg-changes-file-note">差异过大，已截断；请打开浮窗查看或提交前确认。</div> : null}</>}
+				</div>
+		) : null}
+		</section>
+	);
 }
 
 
@@ -835,11 +925,11 @@ function DiffModal(props) {
 					{Array.isArray(files) && files.length > 1 ? (
 						<select
 							className="dkg-modal-pick"
-							value={file.path}
+						value={file.__key || file.path}
 							onChange={(ev) => onPick(ev.target.value)}
 							title="切换到其它文件"
 						>
-							{files.map((f) => <option key={f.path} value={f.path}>{f.path}</option>)}
+						{files.map((f) => <option key={f.__key || f.path} value={f.__key || f.path}>{f.__repo && f.__repo !== props.repo ? (shortRepoLabel(f.__repo, props.rootDir || "") + " · ") : ""}{f.path}</option>)}
 						</select>
 					) : null}
 					{/* 看差异 / 看全文件：差异只显示改动，全文件带上下文 */}
@@ -861,6 +951,7 @@ function DiffModal(props) {
 					<button type="button" className="dkg-btn" onClick={onClose} title="关闭（Esc）">关闭</button>
 				</div>
 				<div className="dkg-modal-body">
+					{file.__truncated ? <div className="dkg-note">差异过大，已截断；请谨慎确认提交内容。</div> : null}
 					{mode === "full" ? (
 						fullLoading ? <div className="dkg-note">读取文件…</div>
 						: fullError ? <div className="dkg-error">{fullError}</div>
@@ -1451,6 +1542,7 @@ function HistoryPane(props) {
 				    用户看到的就是「闪一下、位置跳回默认」。 */}
 				{openFile ? (
 					<DiffModal
+						key={openFile.__key || ((selected && selected.sha ? selected.sha + ":" : "") + openFile.path)}
 						file={openFile}
 						files={openFileList}
 						repo={selected && (selected.__repo || repo)}
@@ -1474,18 +1566,49 @@ function WorktreePane(props) {
 	const [busy, setBusy] = useState("");
 	const [error, setError] = useState("");
 	const [preview, setPreview] = useState(null);
+	const [hunkPreview, setHunkPreview] = useState(null);
 	const [previewLoading, setPreviewLoading] = useState(false);
+	const previewSeqRef = useRef(0);
+	const compareSeqRef = useRef(0);
+	const [contentVersion, setContentVersion] = useState(0);
+	const [restoreConfirm, setRestoreConfirm] = useState(false);
 	// 片段级勾选：键是「文件路径#片段序号」，值是是否勾选。
 	// 用户要求「甚至可以勾选文件中的部分变更提交」。
 	const [hunkPick, setHunkPick] = useState({});
 	const [result, setResult] = useState(null);
 	const [activeFile, setActiveFile] = useState("");
-	// 单文件即时预览：点一行就拉这个文件的差异，不用先「预览变更」。
-	const [peek, setPeek] = useState(null);
-	const [peekLoading, setPeekLoading] = useState(false);
-	const [peekPath, setPeekPath] = useState("");
 	// 双击打开的前后对比：{ path, file }，file 是宿主返回的单文件差异
 	const [compare, setCompare] = useState(null);
+	// DSH 内置 Git 变更面板风格：文件树、筛选、隐藏测试、展开/折叠、分栏与换行。
+	const [fileFilter, setFileFilter] = useState("");
+	const [hideTests, setHideTests] = useState(false);
+	const [splitDiff, setSplitDiff] = useState(false);
+	const [wrapDiff, setWrapDiff] = useState(false);
+	const [treeOpen, setTreeOpen] = useState(true);
+	const [openKeys, setOpenKeys] = useState(() => new Set());
+	const [viewedKeys, setViewedKeys] = useState(() => new Set());
+	const [selectedKey, setSelectedKey] = useState("");
+	const [commitOpen, setCommitOpen] = useState(false);
+	const repoSelectionKey = (Array.isArray(selectedRepos) ? selectedRepos : []).join("\u0000");
+	useEffect(() => {
+		previewSeqRef.current += 1;
+		compareSeqRef.current += 1;
+		setPreview(null);
+		setHunkPreview(null);
+		setHunkPick({});
+		setCompare(null);
+		setChecked({});
+		setOpenKeys(new Set());
+		setViewedKeys(new Set());
+		setSelectedKey("");
+		setRestoreConfirm(false);
+	}, [repo, repoSelectionKey]);
+	useEffect(() => {
+		setContentVersion((value) => value + 1);
+		setHunkPick({});
+		// 状态刷新没有内容 digest，保守清空已审阅，避免同行数修改被误认为已审阅。
+		setViewedKeys(new Set());
+	}, [groups]);
 
 	// 多仓库：把每个仓库的条目拍平并标上来源仓库；单仓库时就是当前仓库的一份
 	const repoGroups = Array.isArray(groups) && groups.length > 0
@@ -1502,19 +1625,83 @@ function WorktreePane(props) {
 	const untracked = entries.filter((e) => e.untracked);
 
 	// 多仓库时同名文件会撞车，勾选键带上仓库前缀
-	const keyOf = (e) => (multi ? (e.__repo + "\u0000" + e.path) : e.path);
+	const keyOf = (e) => (e.__repo || repo) + "\u0000" + e.path;
+	const viewedKeyOf = (e) => keyOf(e) + "#" + (Number(e.additions) || 0) + ":" + (Number(e.deletions) || 0);
+	const visibleEntries = entries.filter((e) => {
+		const query = fileFilter.trim().toLowerCase();
+		if (query && !String(e.path || "").toLowerCase().includes(query)) return false;
+		if (hideTests && isTestPath(e.path)) return false;
+		return true;
+	});
+	const allOpen = visibleEntries.length > 0 && visibleEntries.every((e) => openKeys.has(keyOf(e)));
+	const allChecked = visibleEntries.length > 0 && visibleEntries.every((e) => e.staged || checked[keyOf(e)]);
+	const firstVisibleKey = visibleEntries.length > 0 ? keyOf(visibleEntries[0]) : "";
+	const currentGroup = repoGroups.find((g) => g && g.repo === repo) || repoGroups[0] || null;
+	const currentStatus = (currentGroup && currentGroup.status) || status || {};
+	const totalAdd = visibleEntries.reduce((n, e) => n + (Number(e.additions) || 0), 0);
+	const totalDel = visibleEntries.reduce((n, e) => n + (Number(e.deletions) || 0), 0);
+	const viewedCount = visibleEntries.filter((e) => viewedKeys.has(viewedKeyOf(e))).length;
+	const toggleFile = (entry) => {
+		const key = keyOf(entry);
+		setSelectedKey(key);
+		setOpenKeys((prev) => {
+			const next = new Set(prev);
+			if (next.has(key)) next.delete(key); else next.add(key);
+			return next;
+		});
+	};
+	const selectTreeFile = (key) => {
+		const entry = visibleEntries.find((e) => keyOf(e) === key);
+		if (!entry) return;
+		setSelectedKey(key);
+		setOpenKeys((prev) => new Set(prev).add(key));
+	};
+	const openTreeFile = (key) => {
+		const entry = visibleEntries.find((e) => keyOf(e) === key);
+		if (entry) compareFile(entry);
+	};
+	const toggleAllFiles = () => {
+		setOpenKeys(allOpen ? new Set() : new Set(visibleEntries.map(keyOf)));
+	};
+	const toggleAllChecked = () => {
+		setChecked((prev) => {
+			const next = Object.assign({}, prev);
+			for (const entry of visibleEntries) if (!entry.staged) next[keyOf(entry)] = !allChecked;
+			return next;
+		});
+	};
+	const toggleViewed = (entry) => {
+		const key = viewedKeyOf(entry);
+		setViewedKeys((prev) => {
+			const next = new Set(prev);
+			if (next.has(key)) next.delete(key); else next.add(key);
+			return next;
+		});
+	};
+	useEffect(() => {
+		const live = new Set(entries.map(keyOf));
+		setOpenKeys((prev) => {
+			const next = new Set(Array.from(prev).filter((key) => live.has(key)));
+			return next.size === prev.size ? prev : next;
+		});
+		setViewedKeys((prev) => {
+			const viewedLive = new Set(entries.map(viewedKeyOf));
+			const next = new Set(Array.from(prev).filter((key) => viewedLive.has(key)));
+			return next.size === prev.size ? prev : next;
+		});
+		setSelectedKey((prev) => live.has(prev) ? prev : "");
+	}, [entries]);
+	useEffect(() => {
+		if (firstVisibleKey && openKeys.size === 0) setOpenKeys(new Set([firstVisibleKey]));
+	}, [firstVisibleKey]);
 	// 勾选但还没暂存的文件：用户勾了复选框就该能直接提交，
 	// 不能要求「先点暂存再点提交」——截图里就是这个坑，按钮一直灰着。
 	const pickedUnstaged = entries.filter((e) => !e.staged && checked[keyOf(e)]);
-	const commitCount = staged.length + pickedUnstaged.length;
+	const pickedHunkFileKeys = new Set(Object.keys(hunkPick).filter((key) => hunkPick[key]).map((key) => key.slice(0, key.lastIndexOf("#"))));
+	const wholeFilesToStage = pickedUnstaged.filter((e) => !pickedHunkFileKeys.has(keyOf(e)));
+	const commitCount = staged.length + wholeFilesToStage.length + pickedHunkFileKeys.size;
 	const unstaged = entries.filter((e) => !e.staged && !e.untracked);
 	const toggle = (e) => setChecked((prev) => Object.assign({}, prev, { [keyOf(e)]: !prev[keyOf(e)] }));
-	const toggleAll = (list) => {
-		const allOn = list.length > 0 && list.every((e) => checked[keyOf(e)]);
-		const next = Object.assign({}, checked);
-		for (const e of list) next[keyOf(e)] = !allOn;
-		setChecked(next);
-	};
 
 	/**
 	 * 暂存 / 取消暂存。
@@ -1522,17 +1709,16 @@ function WorktreePane(props) {
 	 * 多仓库时 paths 可能跨仓库，必须按所属仓库分开调用——
 	 * 拿一个仓库去暂存另一个仓库的文件，git 会直接报「不在仓库内」。
 	 */
-	const doStage = async (paths, unstage) => {
-		if (paths.length === 0) return;
+	const doStage = async (items, unstage) => {
+		if (!items || items.length === 0) return;
 		setBusy(unstage ? "取消暂存…" : "暂存中…");
 		setError("");
 		try {
 			const byRepo = new Map();
-			for (const p of paths) {
-				const hit = entries.find((e) => e.path === p);
-				const owner = (hit && hit.__repo) || repo;
+			for (const entry of items) {
+				const owner = entry.__repo || repo;
 				if (!byRepo.has(owner)) byRepo.set(owner, []);
-				byRepo.get(owner).push(p);
+				byRepo.get(owner).push(entry.path);
 			}
 			for (const [owner, list] of byRepo) {
 				await rpc("stage", { repo: owner, paths: list, unstage: unstage === true, confirm: true });
@@ -1548,30 +1734,61 @@ function WorktreePane(props) {
 	};
 
 	const loadPreview = async () => {
+		const seq = ++previewSeqRef.current;
+		setHunkPick({});
 		setPreviewLoading(true);
 		setError("");
 		setActiveFile("");
 		try {
-			const data = await rpc("diff", { repo, staged: true });
-			setPreview(data);
+			const owners = repoGroups.filter((g) => g && g.ok !== false && g.repo).map((g) => g.repo);
+			const list = owners.length > 0 ? owners : [repo];
+			const failures = [];
+			const results = await Promise.all(list.map(async (owner) => {
+				const [staged, worktree] = await Promise.all([
+					rpc("diff", { repo: owner, staged: true }).catch((e) => { failures.push(owner + "：" + ((e && e.message) || e)); return { files: [] }; }),
+					rpc("diff", { repo: owner }).catch((e) => { failures.push(owner + "：" + ((e && e.message) || e)); return { files: [] }; }),
+				]);
+				return { staged, worktree };
+			}));
+			if (seq !== previewSeqRef.current) return;
+			const files = [];
+			const hunkFiles = [];
+			for (let i = 0; i < results.length; i++) {
+					for (const file of ((results[i].staged && results[i].staged.files) || [])) files.push(Object.assign({}, file, { __repo: list[i], __truncated: !!results[i].staged.truncated }));
+					for (const file of ((results[i].worktree && results[i].worktree.files) || [])) hunkFiles.push(Object.assign({}, file, { __repo: list[i], __truncated: !!results[i].worktree.truncated }));
+			}
+			setPreview({ files });
+			setHunkPreview({ files: hunkFiles });
+			if (failures.length > 0) setError("部分仓库差异读取失败：" + failures.join("；"));
 		} catch (e) {
+			if (seq !== previewSeqRef.current) return;
 			setError((e && e.message) || String(e));
 			setPreview(null);
+			setHunkPreview(null);
 		} finally {
-			setPreviewLoading(false);
+			if (seq === previewSeqRef.current) setPreviewLoading(false);
 		}
 	};
 
-	/** 把 hunkPick 解析成「文件 → 片段序号数组」。 */
+	const hunkKeyOf = (file, index) => (file.__repo || repo) + "\u0000" + file.path + "#" + index;
+	const parseHunkKey = (key) => {
+		const sep = key.lastIndexOf("#");
+		const head = key.slice(0, sep);
+		const idx = Number(key.slice(sep + 1));
+		const nul = head.indexOf("\u0000");
+		return nul >= 0
+			? { repo: head.slice(0, nul), path: head.slice(nul + 1), idx }
+			: { repo, path: head, idx };
+	};
+	/** 把 hunkPick 解析成「仓库 + 文件 → 片段序号数组」。 */
 	const groupPickedHunks = () => {
 		const byFile = new Map();
 		for (const key of Object.keys(hunkPick)) {
 			if (!hunkPick[key]) continue;
-			const sep = key.lastIndexOf("#");
-			const path = key.slice(0, sep);
-			const idx = Number(key.slice(sep + 1));
-			if (!byFile.has(path)) byFile.set(path, []);
-			byFile.get(path).push(idx);
+			const item = parseHunkKey(key);
+			const fileKey = item.repo + "\u0000" + item.path;
+			if (!byFile.has(fileKey)) byFile.set(fileKey, { repo: item.repo, path: item.path, idxs: [] });
+			byFile.get(fileKey).idxs.push(item.idx);
 		}
 		return byFile;
 	};
@@ -1588,8 +1805,8 @@ function WorktreePane(props) {
 		setBusy("还原中…");
 		setError("");
 		try {
-			for (const [path, idxs] of byFile) {
-				await rpc("restore-hunks", { repo, path, hunks: idxs, confirm: true });
+			for (const item of byFile.values()) {
+				await rpc("restore-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
 			}
 			setHunkPick({});
 			await onRefresh();
@@ -1609,21 +1826,13 @@ function WorktreePane(props) {
 	 * 全部勾选的文件直接整文件 add 更稳（避免 patch 拼装出错）。
 	 */
 	const stagePickedHunks = async () => {
-		const byFile = new Map();
-		for (const key of Object.keys(hunkPick)) {
-			if (!hunkPick[key]) continue;
-			const sep = key.lastIndexOf("#");
-			const path = key.slice(0, sep);
-			const idx = Number(key.slice(sep + 1));
-			if (!byFile.has(path)) byFile.set(path, []);
-			byFile.get(path).push(idx);
-		}
+		const byFile = groupPickedHunks();
 		if (byFile.size === 0) { setError("先勾选要提交的片段"); return; }
 		setBusy("暂存中…");
 		setError("");
 		try {
-			for (const [path, idxs] of byFile) {
-				await rpc("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+			for (const item of byFile.values()) {
+				await rpc("stage-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
 			}
 			setHunkPick({});
 			await onRefresh();
@@ -1642,6 +1851,7 @@ function WorktreePane(props) {
 		if (!props.autoPreview) return;
 		// 只消费一次，之后用户自己操作
 		if (typeof props.onAutoPreviewDone === "function") props.onAutoPreviewDone();
+		setCommitOpen(true);
 		loadPreview();
 	}, [props.autoPreview]);
 
@@ -1651,46 +1861,28 @@ function WorktreePane(props) {
 	 * 未跟踪文件走 untracked（宿主用 --no-index 对空文件比，得到整份内容）；
 	 * 已暂存的看暂存区版本，其余看工作区版本——这样「看到的」和「将要提交的」一致。
 	 */
-	const loadOne = async (entry) => {
+	const loadOne = useCallback(async (entry) => {
 		if (!entry || !entry.path) return null;
 		const body = { repo: entry.__repo || repo, path: entry.path };
 		if (entry.untracked) body.untracked = true;
-		else if (entry.staged) body.staged = true;
+		else if (entry.staged && entry.worktree === " ") body.staged = true;
+		else if (entry.staged) body.combined = true;
 		const data = await rpc("diff", body);
-		return data && data.files && data.files[0] ? data.files[0] : null;
-	};
-
-	/** 单击：即时预览这个文件（不需要先点「预览变更」）。 */
-	const peekFile = async (entry) => {
-		if (!entry || !entry.path) return;
-		if (peekPath === entry.path && peek) { setPeek(null); setPeekPath(""); return; }
-		setPeekPath(entry.path);
-		setPeekLoading(true);
-		setError("");
-		try {
-			const file = await loadOne(entry);
-			setPeek(file);
-		} catch (e) {
-			setError((e && e.message) || String(e));
-			setPeek(null);
-		} finally {
-			setPeekLoading(false);
-		}
-	};
+		return data && data.files && data.files[0] ? Object.assign({}, data.files[0], { __truncated: !!data.truncated }) : null;
+	}, [repo]);
 
 	/** 双击：打开前后并排对比（IDE 那种左右两栏）。 */
 	const compareFile = async (entry) => {
 		if (!entry || !entry.path) return;
-		setPeekPath(entry.path);
-		setPeekLoading(true);
+		const seq = ++compareSeqRef.current;
 		setError("");
 		try {
 			const file = await loadOne(entry);
-			setCompare({ path: entry.path, file });
+			if (seq !== compareSeqRef.current) return;
+			setCompare({ path: entry.path, file: Object.assign({}, file, { __key: keyOf(entry), __repo: entry.__repo || repo }), repo: entry.__repo || repo, key: keyOf(entry) });
 		} catch (e) {
+			if (seq !== compareSeqRef.current) return;
 			setError((e && e.message) || String(e));
-		} finally {
-			setPeekLoading(false);
 		}
 	};
 
@@ -1699,18 +1891,21 @@ function WorktreePane(props) {
 		const seen = new Set();
 		const list = [];
 		for (const e of entries) {
-			if (!e || !e.path || seen.has(e.path)) continue;
-			seen.add(e.path);
-			list.push({ path: e.path, additions: 0, deletions: 0 });
+			if (!e || !e.path) continue;
+			const key = keyOf(e);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			list.push({ path: e.path, additions: e.additions || 0, deletions: e.deletions || 0, __key: key, __repo: e.__repo || repo });
 		}
 		// 当前打开的文件用真实数据（带增删行数），其余用占位——下拉只需要 path
 		if (compare && compare.file) {
-			const idx = list.findIndex((f) => f.path === compare.file.path);
-			if (idx >= 0) list[idx] = compare.file;
-			else list.unshift(compare.file);
+			const current = Object.assign({}, compare.file, { __key: compare.key, __repo: compare.repo });
+			const idx = list.findIndex((f) => f.__key === compare.key);
+			if (idx >= 0) list[idx] = current;
+			else list.unshift(current);
 		}
 		return list;
-	}, [entries, compare]);
+	}, [entries, compare, repo, multi]);
 
 	/**
 	 * 提交。
@@ -1733,9 +1928,9 @@ function WorktreePane(props) {
 		try {
 			// 勾选了但还没暂存的文件先自动暂存：勾选框就是「要提交」的意思，
 			// 不该再要求用户先手动点一次「暂存」。
-			if (pickedUnstaged.length > 0) {
+			if (wholeFilesToStage.length > 0) {
 				const byRepo = new Map();
-				for (const e of pickedUnstaged) {
+				for (const e of wholeFilesToStage) {
 					const owner = e.__repo || repo;
 					if (!byRepo.has(owner)) byRepo.set(owner, []);
 					byRepo.get(owner).push(e.path);
@@ -1745,14 +1940,22 @@ function WorktreePane(props) {
 				}
 			}
 			// 先按片段暂存（只暂存选中的部分）
-			for (const [path, idxs] of pickedHunks) {
-				await rpc("stage-hunks", { repo, path, hunks: idxs, confirm: true });
+			for (const item of pickedHunks.values()) {
+				await rpc("stage-hunks", { repo: item.repo, path: item.path, hunks: item.idxs, confirm: true });
 			}
 			// 暂存后再查一次状态，拿到真正要提交的文件
-			const freshStatus = pickedHunks.size > 0 ? await rpc("status", { repo }) : null;
-			const toCommit = freshStatus
-				? (freshStatus.entries || []).filter((e) => e.staged).map((e) => Object.assign({}, e, { __repo: repo }))
-				: staged;
+			let toCommit = staged;
+			if (pickedHunks.size > 0 || wholeFilesToStage.length > 0) {
+				const owners = repoGroups.filter((g) => g && g.ok !== false && g.repo).map((g) => g.repo);
+				const ownerList = owners.length > 0 ? owners : [repo];
+				const fresh = await Promise.all(ownerList.map((owner) => rpc("status", { repo: owner })));
+				toCommit = [];
+				for (let i = 0; i < fresh.length; i++) {
+					for (const entry of ((fresh[i] && fresh[i].entries) || [])) {
+						if (entry.staged) toCommit.push(Object.assign({}, entry, { __repo: ownerList[i] }));
+					}
+				}
+			}
 			if (toCommit.length === 0) { setError("没有可提交的内容"); return; }
 			const owners = [];
 			for (const e of toCommit) {
@@ -1760,13 +1963,25 @@ function WorktreePane(props) {
 				if (!owners.includes(owner)) owners.push(owner);
 			}
 			const done = [];
+			const failures = [];
 			for (const owner of owners) {
-				const data = await rpc("create-commit", { repo: owner, message: message.trim(), confirm: true });
-				if (data && data.commit) done.push(data.commit);
+				try {
+					const data = await rpc("create-commit", { repo: owner, message: message.trim(), confirm: true });
+					if (data && data.commit) done.push(data.commit);
+				} catch (e) {
+					failures.push(owner + "：" + ((e && e.message) || e));
+				}
 			}
-			setResult(done.length === 1 ? done[0] : { multi: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject) });
-			setMessage("");
+			if (failures.length > 0) {
+				setResult({ partial: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject), failures });
+				setError("部分仓库提交失败，请刷新后重试其余仓库：" + failures.join("；"));
+			} else {
+				setResult(done.length === 1 ? done[0] : { multi: true, count: done.length, subjects: done.map((c) => c.shortSha + " " + c.subject) });
+				setMessage("");
+			}
 			setPreview(null);
+			setHunkPreview(null);
+			setHunkPick({});
 			setChecked({});
 			await onRefresh();
 		} catch (e) {
@@ -1800,187 +2015,98 @@ function WorktreePane(props) {
 	};
 
 	const previewFiles = (preview && preview.files) || [];
-	const shownPreview = activeFile ? previewFiles.filter((f) => f.path === activeFile) : previewFiles;
-
-	const group = (title, list, stagedGroup) => (
-		<div className="dkg-wt-group">
-			<div className="dkg-wt-head">
-				<label className="dkg-check">
-					<input type="checkbox" checked={list.length > 0 && list.every((e) => checked[keyOf(e)])} onChange={() => toggleAll(list)} />
-					<span>{title}</span>
-					<span className="dkg-hint">{list.length}</span>
-				</label>
-				{list.length > 0 ? (
-					<button type="button" className="dkg-link" disabled={!!busy} onClick={() => {
-						const paths = list.filter((e) => checked[keyOf(e)]).map((e) => e.path);
-						doStage(paths.length > 0 ? paths : list.map((e) => e.path), stagedGroup);
-					}}>
-						{stagedGroup ? "全部取消暂存" : "全部暂存"}
-					</button>
-				) : null}
-			</div>
-			{list.length === 0 ? <div className="dkg-note dkg-wt-empty">无</div> : list.map((e) => (
-				<label
-					key={e.path}
-					className={"dkg-wt-item" + (checked[keyOf(e)] ? " on" : "") + (peekPath === e.path ? " peek" : "")}
-					onClick={(ev) => { ev.preventDefault(); peekFile(e); }}
-					onDoubleClick={(ev) => { ev.preventDefault(); compareFile(e); }}
-					title={e.path + "（单击预览，双击前后对比）"}
-				>
-					<input
-						type="checkbox"
-						checked={!!checked[keyOf(e)]}
-						onChange={() => toggle(e)}
-						onClick={(ev) => ev.stopPropagation()}
-						onDoubleClick={(ev) => ev.stopPropagation()}
-					/>
-					<span className="dkg-wt-code">{e.index}{e.worktree}</span>
-					{multi ? <span className="dkg-wt-repo" title={e.__repo}>{shortRepoLabel(e.__repo, rootDir)}</span> : null}
-					<span className="dkg-ellipsis" title={e.origPath ? (e.origPath + " → " + e.path) : e.path}>{e.path}</span>
-					<span className="dkg-wt-actions">
-						{stagedGroup ? (
-							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); doStage([e.path], true); }} onDoubleClick={(ev) => ev.stopPropagation()}>取消暂存</button>
-						) : (
-							<button type="button" className="dkg-link" disabled={!!busy} onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); doStage([e.path], false); }} onDoubleClick={(ev) => ev.stopPropagation()}>暂存</button>
-						)}
-					</span>
-				</label>
-			))}
-		</div>
-	);
+	const hunkPreviewFiles = (hunkPreview && hunkPreview.files) || [];
+	const previewKeyOf = (f) => (f.__repo || repo) + "\u0000" + f.path;
+	const shownPreview = activeFile ? previewFiles.filter((f) => previewKeyOf(f) === activeFile) : previewFiles;
 
 	return (
-		<div className="dkg-wt">
-			<div className="dkg-wt-files">
-				{/* 多仓库：与历史页同一套勾选（全选 / 取消全选 / 只看当前） */}
-				{Array.isArray(repos) && repos.length > 1 ? (
-					<div className="dkg-wt-pick">
-						<RepoPicker
-							repos={repos}
-							selected={selectedRepos}
-							current={repo}
-							onToggle={onToggleRepo}
-							onOnlyCurrent={onOnlyCurrent}
-							onSelectAll={onSelectAll}
-						/>
-					</div>
-				) : null}
-				{/* 某个子仓库读不到时明确说出来，别让用户以为它没有改动 */}
-				{failedRepos.map((g) => (
-					<div key={g.repo} className="dkg-error">{String(g.repo).split("/").pop()}：{g.error || "读取失败"}</div>
-				))}
-				{group("已暂存", staged, true)}
-				{group("未暂存", unstaged, false)}
-				{group("未跟踪", untracked, false)}
-				{entries.length === 0 ? <div className="dkg-note">工作区干净，没有可提交的改动。</div> : null}
-			</div>
-			<div className="dkg-wt-commit">
-				<textarea
-					className="dkg-textarea"
-					rows={4}
-					value={message}
-					placeholder="提交说明（第一行是标题，空一行后可写正文）"
-					onChange={(e) => setMessage(e.target.value)}
-				/>
-				<div className="dkg-wt-actions">
-					<button type="button" className="dkg-btn" onClick={loadPreview} disabled={!!busy || commitCount === 0}>
-						{previewLoading ? "读取中…" : "预览变更"}
-					</button>
-					<button type="button" className="dkg-btn primary" onClick={doCommit} disabled={!!busy || commitCount === 0 || !message.trim()}>
-						提交
-					</button>
-					<button type="button" className="dkg-btn" onClick={doPush} disabled={!!busy || (status && status.ahead === 0)} title={status && status.ahead === 0 ? "没有待推送的提交" : "推送到远端"}>
-						{status && status.ahead > 0 ? "推送 " + status.ahead + " 个提交" : "推送"}
-					</button>
+		<div className="dkg-wt dkg-changes">
+			<div className="dkg-changes-header">
+				<div className="dkg-changes-repo">
+					<span className="dkg-changes-repo-icon" aria-hidden="true">⑂</span>
+					<span className="dkg-changes-repo-name" title={repo}>{multi ? String(rootDir || repo).split("/").filter(Boolean).pop() : String(repo).split("/").filter(Boolean).pop()}</span>
+					{Array.isArray(repos) && repos.length > 1 ? <RepoPicker repos={repos} selected={selectedRepos} current={repo} onToggle={onToggleRepo} onOnlyCurrent={onOnlyCurrent} onSelectAll={onSelectAll} /> : null}
 				</div>
+				<div className="dkg-changes-branch" title={currentStatus.upstream || ""}>
+					<span>{currentStatus.branch || "(分离 HEAD)"}</span>
+					{currentStatus.upstream ? <><span className="dkg-changes-arrow">→</span><span>{currentStatus.upstream}</span></> : null}
+				</div>
+				<span className="dkg-changes-dirty">{entries.length} 处未提交</span>
+				<div className="dkg-changes-header-actions">
+					<button type="button" className="dkg-changes-tool" title="刷新" aria-label="刷新" onClick={onRefresh}>⟳</button>
+					<button type="button" className="dkg-changes-commit-button" onClick={() => setCommitOpen((v) => !v)}>{commitOpen ? "收起提交" : "提交"}</button>
+				</div>
+			</div>
+			{failedRepos.map((g) => <div key={g.repo} className="dkg-error">{shortRepoLabel(g.repo, rootDir)}：{g.error || "读取失败"}</div>)}
+			{error ? <div className="dkg-changes-notice error" role="alert">{error}</div> : null}
+			<div className="dkg-changes-toolbar">
+				<button type="button" className="dkg-changes-files-toggle" aria-pressed={treeOpen} onClick={() => setTreeOpen((v) => !v)}><span aria-hidden="true">☰</span> 全部文件 {visibleEntries.length}</button>
+				<label className="dkg-changes-switch"><input type="checkbox" checked={allChecked} disabled={visibleEntries.length === 0} onChange={toggleAllChecked} /><span>全选</span></label>
+				<label className="dkg-changes-switch"><input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} /><span>隐藏测试文件</span></label>
+				<span className="dkg-changes-spacer" />
+				<span className="dkg-changes-reviewed" role="status" aria-live="polite">已审阅 {viewedCount}/{visibleEntries.length}</span>
+				<span className="dkg-changes-totals"><span className="dkg-add">+{totalAdd}</span><span className="dkg-del">−{totalDel}</span></span>
+				<span className="dkg-changes-tools">
+					<button type="button" className="dkg-changes-tool" title="刷新" aria-label="刷新" onClick={onRefresh}>⟳</button>
+					<button type="button" className="dkg-changes-tool" title={allOpen ? "折叠全部" : "展开全部"} aria-label={allOpen ? "折叠全部" : "展开全部"} aria-pressed={allOpen} disabled={visibleEntries.length === 0} onClick={toggleAllFiles}>⇅</button>
+					<button type="button" className="dkg-changes-tool" title={splitDiff ? "统一视图" : "分栏视图"} aria-label={splitDiff ? "统一视图" : "分栏视图"} aria-pressed={splitDiff} onClick={() => setSplitDiff((v) => !v)}>◫</button>
+					<button type="button" className="dkg-changes-tool" title={wrapDiff ? "取消自动换行" : "自动换行"} aria-label={wrapDiff ? "取消自动换行" : "自动换行"} aria-pressed={wrapDiff} onClick={() => setWrapDiff((v) => !v)}>↵</button>
+				</span>
+			</div>
+			<div className={"dkg-changes-body" + (treeOpen ? "" : " tree-hidden")}>
+				<aside className="dkg-changes-tree">
+					<div className="dkg-changes-search"><input value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} placeholder="筛选文件…" aria-label="筛选变更文件" /></div>
+					<div className="dkg-changes-tree-rows">
+						{repoGroups.map((g) => {
+							const list = visibleEntries.filter((e) => e.__repo === g.repo);
+							if (list.length === 0) return null;
+							return <div key={g.repo} className="dkg-changes-tree-group">
+								{multi ? <div className="dkg-changes-tree-repo"><span title={g.repo}>{shortRepoLabel(g.repo, rootDir)}</span><span>{list.length}</span></div> : null}
+							<FileTree files={list.map((e) => Object.assign({}, e, { __key: keyOf(e) }))} selected={selectedKey} onSelect={selectTreeFile} onOpen={openTreeFile}
+							checked={(key) => { const entry = entries.find((e) => keyOf(e) === key); return !!(entry && (entry.staged || checked[key])); }}
+							checkDisabled={(key) => { const entry = entries.find((e) => keyOf(e) === key); return !!(entry && entry.staged); }}
+								onCheck={(key, on) => { const entry = entries.find((e) => keyOf(e) === key); if (entry && !entry.staged) setChecked((prev) => Object.assign({}, prev, { [key]: on })); }} />
+							</div>;
+						})}
+						{visibleEntries.length === 0 ? <div className="dkg-changes-empty">没有匹配的变更文件</div> : null}
+					</div>
+				</aside>
+				<main className="dkg-changes-files">
+					{visibleEntries.map((entry) => <ChangeFileCard key={keyOf(entry)} fileKey={keyOf(entry)} entry={entry} revision={contentVersion} busy={!!busy} onStage={() => doStage([entry], entry.staged)}
+					repoLabel={multi ? shortRepoLabel(entry.__repo, rootDir) : ""} open={openKeys.has(keyOf(entry))} onToggle={() => toggleFile(entry)}
+						loadFile={loadOne} split={splitDiff} wrap={wrapDiff} viewed={viewedKeys.has(viewedKeyOf(entry))} onToggleViewed={() => toggleViewed(entry)} onOpenModal={() => compareFile(entry)} />)}
+					{visibleEntries.length === 0 ? <div className="dkg-changes-centered"><div className="dkg-changes-empty-icon">✓</div><div>工作区干净或没有匹配的改动。</div></div> : null}
+				</main>
+			</div>
+			{commitOpen ? <div className="dkg-wt-commit dkg-changes-commit">
+				<div className="dkg-changes-commit-head"><span>提交更改</span><button type="button" className="dkg-link" onClick={() => setCommitOpen(false)}>收起</button></div>
+				<textarea className="dkg-textarea" rows={3} value={message} placeholder="提交说明（第一行是标题，空一行后可写正文）" onChange={(e) => setMessage(e.target.value)} />
+				<div className="dkg-wt-actions">
+					<button type="button" className="dkg-btn" onClick={() => doStage(visibleEntries.filter((e) => !e.staged), false)} disabled={!!busy || visibleEntries.every((e) => e.staged)}>暂存可见文件</button>
+					<button type="button" className="dkg-btn" onClick={() => doStage(visibleEntries.filter((e) => e.staged), true)} disabled={!!busy || visibleEntries.every((e) => !e.staged)}>取消暂存可见文件</button>
+					<button type="button" className="dkg-btn" onClick={loadPreview} disabled={!!busy || commitCount === 0}>{previewLoading ? "读取中…" : "预览变更"}</button>
+					<button type="button" className="dkg-btn primary" onClick={doCommit} disabled={!!busy || commitCount === 0 || !message.trim()}>提交</button>
+					<button type="button" className="dkg-btn" onClick={doPush} disabled={!!busy || (status && status.ahead === 0)} title={status && status.ahead === 0 ? "没有待推送的提交" : "推送到远端"}>{status && status.ahead > 0 ? "推送 " + status.ahead + " 个提交" : "推送"}</button>
+				</div>
+				<div className="dkg-hint">提交包含全部已暂存文件、勾选的未暂存文件与单独勾选的片段；同一文件只勾片段时不会整文件暂存。</div>
 				{busy ? <div className="dkg-hint">{busy}</div> : null}
 				{error ? <div className="dkg-error">{error}</div> : null}
-				{result && result.pushed ? (
-					<div className="dkg-ok">
-						推送完成{result.output ? "：" + truncate(result.output, 200) : ""}
-					</div>
-				) : null}
-				{result && result.multi ? (
-					<div className="dkg-ok">已在 {result.count} 个仓库分别提交：{result.subjects.join("；")}</div>
-				) : result && result.subject ? (
-					<div className="dkg-ok">已提交 {result.shortSha}：{truncate(result.subject, 80)}</div>
-				) : null}
-				{/* 单击某一行后的即时预览：只显示这一个文件的差异，不打断提交流程 */}
-				{peekLoading && !peek ? <div className="dkg-hint">读取差异…</div> : null}
-				{peek ? (
-					<div className="dkg-peek">
-						<div className="dkg-peek-head">
-							<span className="dkg-ellipsis" title={peek.path}>{peek.path}</span>
-							<span className="dkg-add">+{peek.additions}</span>
-							<span className="dkg-del">−{peek.deletions}</span>
-							<button type="button" className="dkg-link" onClick={() => { setPeek(null); setPeekPath(""); }}>关闭</button>
-						</div>
-						<div className="dkg-diff">
-							{peek.binary ? <div className="dkg-note">二进制文件，不显示逐行差异。</div>
-								: peek.hunks.length === 0 ? <div className="dkg-note">没有可显示的差异。</div>
-								: peek.hunks.map((h, i) => <DiffHunk key={i} hunk={h} />)}
-						</div>
-					</div>
-				) : null}
-
-				{preview ? (
-					<div className="dkg-preview">
-						<div className="dkg-preview-head">
-							<span>提交预览：{previewFiles.length} 个文件</span>
-							<button type="button" className="dkg-link" onClick={() => { setPreview(null); setActiveFile(""); }}>收起</button>
-						</div>
-						{/* 片段级勾选：可以只提交文件里的某几处改动 */}
-						{previewFiles.length > 0 ? (
-							<div className="dkg-hunk-pick">
-								<div className="dkg-hunk-head">
-									<span>按片段提交（勾选的才提交，不勾选的不提交）</span>
-									<button type="button" className="dkg-btn danger" disabled={!!busy} onClick={restorePickedHunks} title="丢弃选中片段里的改动（其余改动不受影响）">还原选中</button>
-									<button type="button" className="dkg-btn" disabled={!!busy} onClick={stagePickedHunks}>暂存选中片段</button>
-								</div>
-								{previewFiles.map((f, fi) => (
-									<div key={f.path} className="dkg-hunk-file">
-										<div className="dkg-hunk-filehead">{f.path}</div>
-										{(f.hunks || []).map((h, hi) => {
-											const key = f.path + "#" + hi;
-											return (
-												<label key={key} className="dkg-hunk-item">
-													<input
-														type="checkbox"
-														checked={!!hunkPick[key]}
-														onChange={(ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked })}
-													/>
-													<span className="dkg-hunk-header" title={h.header}>{h.header}</span>
-												</label>
-											);
-										})}
-									</div>
-								))}
-							</div>
-						) : null}
-						<div className="dkg-detail-split">
-							<FileTree files={previewFiles} selected={activeFile} onSelect={(p) => setActiveFile(activeFile === p ? "" : p)} />
-							<div className="dkg-diffs">
-								{shownPreview.map((f) => <DiffFile key={f.path} file={f} defaultOpen={!!activeFile || previewFiles.length <= 3} />)}
-							</div>
-						</div>
-					</div>
-				) : null}
-			</div>
-
-			{/* 双击文件：复用历史页那个浮窗（可拖动、可贴边、可最大化），
-			    不再整页替换——这样看下一个文件不用先返回列表。 */}
-			{compare && compare.file ? (
-				<DiffModal
-					file={compare.file}
-					files={compareList}
-					repo={repo}
-					onPick={(p) => {
-						const hit = entries.find((e) => e.path === p);
-						if (hit) compareFile(hit);
-					}}
-					onClose={() => setCompare(null)}
-				/>
-			) : null}
+				{result && result.pushed ? <div className="dkg-ok">推送完成{result.output ? "：" + truncate(result.output, 200) : ""}</div> : null}
+				{result && result.partial ? <div className="dkg-error">已提交 {result.count} 个仓库；失败：{result.failures.join("；")}</div> : result && result.multi ? <div className="dkg-ok">已在 {result.count} 个仓库分别提交：{result.subjects.join("；")}</div> : result && result.subject ? <div className="dkg-ok">已提交 {result.shortSha}：{truncate(result.subject, 80)}</div> : null}
+				{preview ? <div className="dkg-preview">
+					<div className="dkg-preview-head"><span>提交预览：{previewFiles.length} 个文件</span><button type="button" className="dkg-link" onClick={() => { setPreview(null); setHunkPreview(null); setHunkPick({}); setActiveFile(""); }}>收起</button></div>
+					{hunkPreviewFiles.length > 0 ? <div className="dkg-hunk-pick">
+						<div className="dkg-hunk-head"><span>按片段提交（勾选的才提交，不勾选的不提交）</span><button type="button" className="dkg-btn danger" disabled={!!busy} onClick={() => setRestoreConfirm(true)} title="丢弃选中片段里的改动（其余改动不受影响）">还原选中</button><button type="button" className="dkg-btn" disabled={!!busy} onClick={stagePickedHunks}>暂存选中片段</button></div>
+							{hunkPreviewFiles.map((f) => <div key={previewKeyOf(f)} className="dkg-hunk-file"><div className="dkg-hunk-filehead">{multi ? shortRepoLabel(f.__repo, rootDir) + " · " : ""}{f.path}</div>{(f.hunks || []).map((h, hi) => {
+							const key = hunkKeyOf(f, hi);
+							return <label key={key} className="dkg-hunk-item"><input type="checkbox" checked={!!hunkPick[key]} onChange={(ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked })} /><span className="dkg-hunk-header" title={h.header}>{h.header}</span></label>;
+						})}</div>)}
+					</div> : null}
+					<div className="dkg-detail-split"><FileTree files={previewFiles.map((f) => Object.assign({}, f, { __key: previewKeyOf(f) }))} selected={activeFile} onSelect={(key) => setActiveFile(activeFile === key ? "" : key)} /><div className="dkg-diffs">{shownPreview.map((f) => <DiffFile key={previewKeyOf(f)} file={f} defaultOpen={!!activeFile || previewFiles.length <= 3} />)}</div></div>
+				</div> : null}
+			</div> : null}
+			{compare && compare.file ? <DiffModal key={compare.key} file={compare.file} files={compareList} repo={compare.repo} rootDir={rootDir} onPick={(key) => { const hit = entries.find((e) => keyOf(e) === key); if (hit) compareFile(hit); }} onClose={() => setCompare(null)} /> : null}
+			{restoreConfirm ? <DockDialog title="还原选中片段" confirmText="确认还原" onCancel={() => setRestoreConfirm(false)} onConfirm={async () => { setRestoreConfirm(false); await restorePickedHunks(); }}><div className="dkg-note">将丢弃勾选的未暂存片段，其余改动不受影响。此操作不可撤销。</div></DockDialog> : null}
 		</div>
 	);
 }
@@ -2486,6 +2612,7 @@ export function GitView(props) {
 	const [error, setError] = useState("");
 	const [note, setError2] = useState("");
 	const booted = useRef(false);
+	const refreshSeqRef = useRef(0);
 
 	// 首次进入：有 props.repo 就直接用；否则取**本会话**的工作目录
 	// （不弹选择框，服务器上也能用）。宿主进程 cwd 只作为最后的兜底。
@@ -2609,21 +2736,28 @@ export function GitView(props) {
 	// 工作区与历史页共用同一套仓库勾选：选中多个时逐仓读状态，
 	// 面板按仓库分组显示，这样「当前目录 + 子仓库」的改动能一次看全。
 	const refreshRepo = useCallback(async () => {
+		const seq = ++refreshSeqRef.current;
 		if (!repo) { setRefs(null); setStatus(null); setStatusGroups([]); return; }
 		const list = activeRepoKey ? activeRepoKey.split("\u0000").filter(Boolean) : [repo];
 		try {
 			if (list.length <= 1) {
 				const only = list[0] || repo;
 				const [r, s] = await Promise.all([rpc("refs", { repo: only }), rpc("status", { repo: only })]);
+				if (seq !== refreshSeqRef.current) return;
 				setRefs(r);
 				setStatus(s);
 				setStatusGroups([{ repo: only, ok: true, status: s }]);
 			} else {
 				const data = await rpc("status", { repos: list });
+				if (seq !== refreshSeqRef.current) return;
 				const results = (data && data.results) || [];
 				setStatusGroups(results);
 				// 顶部的引用条仍看当前仓库：它是「你在哪个分支上」，不该随勾选漂移
-				try { setRefs(await rpc("refs", { repo })); } catch { setRefs(null); }
+				try {
+					const r = await rpc("refs", { repo });
+					if (seq !== refreshSeqRef.current) return;
+					setRefs(r);
+				} catch { if (seq === refreshSeqRef.current) setRefs(null); }
 				// 顶部徽标要汇总所有仓库：只在当前仓库上取 ahead 的话，
 				// 提交发生在子仓库时顶部永远显示「无待推送」。
 				const ok = results.filter((x) => x && x.ok && x.status);
@@ -2638,6 +2772,7 @@ export function GitView(props) {
 				}
 			}
 		} catch (e) {
+			if (seq !== refreshSeqRef.current) return;
 			setError((e && e.message) || String(e));
 			setRefs(null);
 			setStatus(null);
@@ -3449,6 +3584,102 @@ export const css = [
 	".dkg-ln{flex:none;width:34px;text-align:right;padding-right:5px;color:var(--dsw-alias-label-tertiary);user-select:none;}",
 	".dkg-sign{flex:none;width:10px;color:var(--dsw-alias-label-tertiary);}",
 	".dkg-code{flex:1;min-width:0;overflow-x:auto;color:var(--dsw-alias-label-primary);}",
+	// DSH 内置 Git 变更面板风格：头部、工具栏、文件树与差异卡列表。
+	".dkg-changes{container:dkg-changes / inline-size;--dkg-changes-bg:var(--dsw-alias-bg-base);--dkg-changes-fill:var(--dsw-alias-card-fill);display:flex;flex-direction:column;gap:0;height:100%;min-height:0;overflow:hidden;background:var(--dkg-changes-bg);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;}",
+	".dkg-changes-header{display:flex;flex:none;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 8px 0 14px;border-bottom:.5px solid var(--dsw-alias-border-l3);}",
+	".dkg-changes-repo{display:flex;align-items:center;gap:6px;min-width:0;}",
+	".dkg-changes-repo-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary);font-size:16px;}",
+	".dkg-changes-repo-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;}",
+	".dkg-changes-branch{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:11px;white-space:nowrap;}",
+	".dkg-changes-branch span{overflow:hidden;text-overflow:ellipsis;}",
+	".dkg-changes-arrow{color:var(--dsw-alias-label-tertiary);}",
+	".dkg-changes-dirty{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;}",
+	".dkg-changes-notice{padding:6px 12px;border-bottom:.5px solid var(--dsw-alias-border-l3);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;}",
+	".dkg-changes-header-actions{display:inline-flex;align-items:center;gap:4px;margin-left:auto;}",
+	".dkg-changes-commit-button{cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);padding:4px 10px;font:inherit;font-size:12px;white-space:nowrap;}",
+	".dkg-changes-commit-button:hover{background:var(--dsw-alias-interactive-bg-hover);}",
+	".dkg-changes-toolbar{display:flex;flex:none;align-items:center;gap:4px;box-sizing:border-box;min-height:38px;padding:5px 8px;border-bottom:.5px solid var(--dsw-alias-border-l3);}",
+	".dkg-changes-files-toggle{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;white-space:nowrap;cursor:pointer;}",
+	".dkg-changes-files-toggle:hover,.dkg-changes-files-toggle[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);}",
+	".dkg-changes-switch{display:inline-flex;align-items:center;gap:5px;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;cursor:pointer;}",
+	".dkg-changes-switch input{width:13px;height:13px;margin:0;accent-color:var(--dk-accent);}",
+	".dkg-changes-spacer{flex:1;}",
+	".dkg-changes-totals{display:inline-flex;gap:6px;font-family:var(--ds-font-family-code);font-size:11px;}",
+	".dkg-changes-reviewed{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;}",
+	".dkg-changes-tools{display:inline-flex;align-items:center;gap:2px;}",
+	".dkg-changes-tool{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;cursor:pointer;}",
+	".dkg-changes-tool:hover:not(:disabled),.dkg-changes-tool[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+	".dkg-changes-tool:disabled{opacity:.4;cursor:default;}",
+	".dkg-changes-tool:focus-visible,.dkg-changes-files-toggle:focus-visible,.dkg-changes-stage:focus-visible,.dkg-changes-file-open:focus-visible,.dkg-changes-file-toggle:focus-visible,.dkg-changes-commit-button:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px;}",
+	".dkg-changes-body{display:flex;flex:1;min-height:0;overflow:hidden;}",
+	".dkg-changes-tree{display:flex;flex:none;flex-direction:column;width:240px;min-width:0;min-height:0;border-inline-end:.5px solid var(--dsw-alias-border-l3);background:var(--dkg-changes-bg);}",
+	".dkg-changes-body.tree-hidden .dkg-changes-tree{display:none;}",
+	".dkg-changes-search{padding:8px;}",
+	".dkg-changes-search input{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none;}",
+	".dkg-changes-search input:focus{border-color:var(--dk-accent);}",
+	".dkg-changes-search input::placeholder{color:var(--dsw-alias-label-tertiary);}",
+	".dkg-changes-tree-rows{flex:1;min-height:0;overflow:auto;padding:0 4px 8px;}",
+	".dkg-changes-tree-group + .dkg-changes-tree-group{margin-top:6px;}",
+	".dkg-changes-tree-repo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 3px;color:var(--dsw-alias-label-tertiary);font-size:10px;}",
+	".dkg-changes-tree-repo span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+	".dkg-changes-tree .dkg-tree{width:100%;max-height:none;overflow:visible;border:0;padding:0;}",
+	".dkg-changes-tree .dkg-tree-row{min-height:30px;padding:4px 6px;font-size:12px;}",
+	".dkg-changes-tree .dkg-tree-row.file{align-items:center;}",
+	".dkg-tree-check{flex:none;width:13px;height:13px;margin:0 2px 0 0;accent-color:var(--dk-accent);}",
+	".dkg-changes-empty{padding:12px 8px;color:var(--dsw-alias-label-secondary);font-size:12px;}",
+	".dkg-changes-files{flex:1;min-width:0;min-height:0;overflow:auto;padding:10px;}",
+	".dkg-changes-file{overflow:clip;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dkg-changes-bg);}",
+	".dkg-changes-file + .dkg-changes-file{margin-top:12px;}",
+	".dkg-changes-file-head{position:sticky;top:-10px;z-index:2;display:flex;align-items:center;gap:6px;box-sizing:border-box;min-height:36px;padding:0 4px 0 8px;border-bottom:.5px solid var(--dsw-alias-border-l3);background:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover)),var(--dkg-changes-bg);}",
+	".dkg-changes-file:not(.open) .dkg-changes-file-head{border-bottom:0;}",
+	".dkg-changes-file-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:20px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;}",
+	".dkg-changes-caret{display:inline-block;transition:transform 120ms ease;}",
+	".dkg-changes-caret.open{transform:rotate(0deg);}",
+	".dkg-changes-file:not(.open) .dkg-changes-caret{transform:rotate(-90deg);}",
+	".dkg-changes-file-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 4px;border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:9px;font-weight:700;line-height:1;}",
+	".dkg-changes-file-icon.md{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);color:var(--dsw-alias-state-business-primary);}",
+	".dkg-changes-file-icon.js{background:color-mix(in srgb,var(--dsw-alias-state-warning-primary) 14%,transparent);color:var(--dsw-alias-state-warning-primary);}",
+	".dkg-changes-file-icon.data{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary);}",
+	".dkg-changes-file-title{display:flex;flex:1;align-items:center;gap:6px;min-width:0;overflow:hidden;}",
+	".dkg-changes-repo-tag{flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;}",
+	".dkg-changes-file-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code);font-size:12px;}",
+	".dkg-changes-status{display:inline-flex;flex:none;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:600;}",
+	".dkg-changes-status.a{color:var(--dsw-alias-state-success-primary);}",
+	".dkg-changes-status.d{color:var(--dsw-alias-state-error-primary);}",
+	".dkg-changes-status.r{color:var(--dsw-alias-state-business-primary);}",
+	".dkg-changes-counts{display:inline-flex;flex:none;gap:5px;font-family:var(--ds-font-family-code);font-size:11px;}",
+	".dkg-changes-stage{flex:none;height:24px;padding:0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;white-space:nowrap;cursor:pointer;}",
+	".dkg-changes-stage:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+	".dkg-changes-stage:disabled{opacity:.4;cursor:default;}",
+	".dkg-changes-viewed{position:relative;display:inline-flex;flex:none;align-items:center;gap:4px;height:24px;padding:0 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);font-size:10px;white-space:nowrap;cursor:pointer;user-select:none;}",
+	".dkg-changes-viewed input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}",
+	".dkg-changes-viewed.on,.dkg-changes-viewed:has(input:checked){background:var(--dsw-alias-interactive-bg-hover);}",
+	".dkg-changes-viewed-mark{color:var(--dsw-alias-label-tertiary);}",
+	".dkg-changes-viewed.on .dkg-changes-viewed-mark{color:var(--dsw-alias-state-business-primary);}",
+	".dkg-changes-viewed:has(input:focus-visible){outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;}",
+	".dkg-changes-file-open{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}",
+	".dkg-changes-file-open:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+	".dkg-changes-file-body{min-width:0;}",
+	".dkg-changes-file-body:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px;}",
+	".dkg-changes-file-note{padding:16px;color:var(--dsw-alias-label-secondary);font-size:12px;text-align:center;}",
+	".dkg-changes-file-body .dkg-diff{max-height:none;overflow:visible;font:var(--dsw-font-markdown-code-block);font-size:12px;line-height:22px;}",
+	".dkg-changes-file-body .dkg-hunk-head{padding:2px 12px;background:var(--dkg-changes-fill);color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);font-size:11px;}",
+	".dkg-changes-file-body .dkg-line{display:grid;grid-template-columns:3.5em 3.5em 1.4em minmax(0,1fr);box-sizing:border-box;min-height:22px;line-height:22px;white-space:pre;}",
+	".dkg-changes-file-body.wrap .dkg-line{white-space:pre-wrap;}",
+	".dkg-changes-file-body .dkg-ln{box-sizing:border-box;padding-right:6px;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;}",
+	".dkg-changes-file-body .dkg-sign{text-align:center;user-select:none;}",
+	".dkg-changes-file-body .dkg-code{padding:0 16px 0 6px;}",
+	".dkg-changes-file-body .dkg-line.add{background:var(--dsw-alias-file-diff-added-bg);}",
+	".dkg-changes-file-body .dkg-line.del{background:var(--dsw-alias-file-diff-deleted-bg);}",
+	".dkg-changes-file-body .dkg-line.add .dkg-ln{background:var(--dsw-alias-file-diff-added-gutter);color:var(--dsw-alias-file-diff-added-marker);}",
+	".dkg-changes-file-body .dkg-line.del .dkg-ln{background:var(--dsw-alias-file-diff-deleted-gutter);color:var(--dsw-alias-file-diff-deleted-marker);}",
+	".dkg-changes-file-body .dkg-sd{font:var(--dsw-font-markdown-code-block);font-size:12px;}",
+	".dkg-changes-file-body.wrap .dkg-sd-row,.dkg-changes-file-body.wrap .dkg-sd-code{white-space:pre-wrap;overflow-wrap:anywhere;}",
+	".dkg-changes-centered{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;color:var(--dsw-alias-label-secondary);font-size:13px;}",
+	".dkg-changes-empty-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary);font-size:18px;}",
+	".dkg-changes-commit{flex:none;max-height:46%;overflow:auto;border-top:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);}",
+	".dkg-changes-commit-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;font-weight:600;}",
+	"@container dkg-changes (max-width:720px){.dkg-changes-header{flex-wrap:wrap;padding:6px 8px;}.dkg-changes-repo-name{max-width:140px;}.dkg-changes-branch{order:3;flex-basis:100%;}.dkg-changes-body{flex-direction:column;}.dkg-changes-tree{width:100%;max-height:180px;border-inline-end:0;border-bottom:.5px solid var(--dsw-alias-border-l3);}.dkg-changes-files{padding:6px;}.dkg-changes-file + .dkg-changes-file{margin-top:8px;}.dkg-changes-viewed-label{display:none;}}",
 	".dkg-wt{display:flex;gap:6px;min-height:0;flex:1;overflow:hidden;}",
 	".dkg-compact .dkg-wt{flex-direction:column;}",
 	".dkg-wt-files{flex:1 1 48%;min-width:0;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px;display:flex;flex-direction:column;gap:6px;}",

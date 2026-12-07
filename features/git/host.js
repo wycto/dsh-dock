@@ -716,12 +716,50 @@ function parseStatus(raw) {
   return entries
 }
 
+/** 读取工作区相对 HEAD 的增删行数，供变更文件树与工具栏显示。 */
+async function readDiffStats(repo, entries) {
+  const raw = await git(repo, ['diff', '--no-color', '--numstat', '-z', 'HEAD', '--'], { allowFail: true })
+  const stats = new Map()
+  const parts = String(raw || '').split('\0')
+  for (let i = 0; i < parts.length; i++) {
+    const match = /^(\d+|-)\t(\d+|-)\t(.*)$/.exec(parts[i])
+    if (!match) continue
+    let path = match[3]
+    if (!path) {
+      const oldPath = parts[++i]
+      const newPath = parts[++i]
+      path = newPath || oldPath || ''
+    }
+    if (!path) continue
+    stats.set(path, {
+      additions: match[1] === '-' ? 0 : Number(match[1]) || 0,
+      deletions: match[2] === '-' ? 0 : Number(match[2]) || 0,
+    })
+  }
+  for (const entry of entries || []) {
+    if (!entry.untracked || stats.has(entry.path)) continue
+    const untracked = await git(repo, ['diff', '--no-color', '--numstat', '--no-index', '--', '/dev/null', entry.path], { allowFail: true })
+    const match = /^(\d+|-)\t(\d+|-)\t/.exec(String(untracked || ''))
+    stats.set(entry.path, {
+      additions: match && match[1] !== '-' ? Number(match[1]) || 0 : 0,
+      deletions: match && match[2] !== '-' ? Number(match[2]) || 0 : 0,
+    })
+  }
+  return stats
+}
+
 /** 工作区状态：分支、领先落后、暂存区与未暂存改动。 */
 async function readStatus(repo) {
   await assertRepo(repo)
   const refs = await readRefs(repo)
   const raw = await git(repo, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   const entries = parseStatus(raw)
+  const stats = await readDiffStats(repo, entries)
+  for (const entry of entries) {
+    const item = stats.get(entry.path) || { additions: 0, deletions: 0 }
+    entry.additions = item.additions
+    entry.deletions = item.deletions
+  }
   return {
     branch: refs.branch,
     head: refs.head,
@@ -745,6 +783,7 @@ async function readDiff(repo, options) {
   const args = ['diff', '--no-color', '--no-ext-diff', '--patch']
   const sha = typeof options.sha === 'string' ? options.sha.trim() : ''
   const staged = options.staged === true
+  const combined = options.combined === true
   const untracked = options.untracked === true
   let target = ''
   if (sha) {
@@ -761,14 +800,15 @@ async function readDiff(repo, options) {
     const parsed = parseDiff(raw)
     return { target: path, source: 'untracked', truncated: parsed.truncated, files: parsed.files }
   } else {
-    if (staged) args.push('--cached')
-    target = staged ? 'staged' : 'worktree'
+    if (combined) args.push('HEAD')
+    else if (staged) args.push('--cached')
+    target = combined ? 'combined' : staged ? 'staged' : 'worktree'
     const path = typeof options.path === 'string' && options.path.trim() ? options.path.trim() : ''
     if (path) args.push('--', assertRepoPath(path))
   }
   const raw = await git(repo, args, { allowFail: true })
   const parsed = parseDiff(raw)
-  return { target, source: sha ? 'commit' : staged ? 'staged' : 'worktree', truncated: parsed.truncated, files: parsed.files }
+  return { target, source: sha ? 'commit' : combined ? 'combined' : staged ? 'staged' : 'worktree', truncated: parsed.truncated, files: parsed.files }
 }
 
 /** 读仓库内某个文件的文本内容（可指定提交）。 */

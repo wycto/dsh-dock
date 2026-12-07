@@ -1635,11 +1635,25 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 					const statusCalls = b.posts.filter((p) => String(p.url).includes("git/status"));
 					const multi = statusCalls.find((c) => Array.isArray(c.body && c.body.repos) && c.body.repos.length > 1);
 					if (!multi) detail = "勾选子仓库后，工作区没有用 repos 数组查询（实际=" + JSON.stringify(statusCalls.map((c) => c.body)) + "）";
+				else {
+					// 按仓库分组后，文件名应带仓库前缀（桩给每个仓库的文件名加了仓库名）
+					const html2 = b.runtime.render(node);
+					if (!/dkg-changes-repo-tag/.test(html2)) detail = "多仓库时文件行没有显示仓库标签";
+					else if (!html2.includes("dkg-changes-header") || !html2.includes("dkg-changes-toolbar") || !html2.includes("dkg-changes-tree")) detail = "工作区没有换成 DSH 内置风格的变更界面";
+					else if (!html2.includes("隐藏测试文件") || !html2.includes("已审阅")) detail = "变更界面缺少测试文件筛选或已审阅控件";
 					else {
-						// 按仓库分组后，文件名应带仓库前缀（桩给每个仓库的文件名加了仓库名）
-						const html2 = b.runtime.render(node);
-						if (!/dkg-wt-repo/.test(html2)) detail = "多仓库时文件行没有显示仓库标签";
+						const treeButtons = b.runtime.elements.filter((e) => e.event === "onClick" && /dkg-tree-open/.test(e.className));
+						for (const button of treeButtons) {
+							button.handler();
+							await new Promise((resolve) => setTimeout(resolve, 80));
+							b.runtime.beginPass();
+							b.runtime.render(node);
+							b.runtime.runEffects();
+						}
+						const diffCalls = b.posts.filter((p) => String(p.url).includes("git/diff"));
+						if (!diffCalls.some((p) => /\/child-[ab]/.test(String(p.body && p.body.repo)))) detail = "子仓库文件差异没有按所属仓库请求";
 					}
+				}
 				}
 			}
 		}
@@ -2221,8 +2235,8 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 				b.runtime.render(node);
 				b.runtime.runEffects();
 			}
-			const dbl = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-wt-item/.test(e.className));
-			if (!dbl) detail = "工作区文件行没有绑定双击";
+			const dbl = b.runtime.elements.find((e) => e.event === "onDoubleClick" && /dkg-tree-open/.test(e.className));
+			if (!dbl) detail = "工作区文件树没有绑定双击";
 			else {
 				dbl.handler({ preventDefault() {}, stopPropagation() {} });
 				for (let k = 0; k < 20; k++) {
@@ -2235,7 +2249,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 				// 1) 出现浮窗（不是整页替换）
 				if (!after.includes("dkg-modal")) detail = "双击后没有出现浮窗";
 				// 2) 文件列表仍在（整页替换会让它消失）
-				else if (!after.includes("dkg-wt-files")) detail = "双击后文件列表消失了（仍是整页替换）";
+			else if (!after.includes("dkg-changes-tree")) detail = "双击后文件树消失了（仍是整页替换）";
 				// 3) 是复用历史页那个浮窗：应有贴边与最大化按钮
 				else if (!/贴边|取消贴边/.test(after)) detail = "浮窗缺少贴边按钮（不是复用的那个）";
 				else if (!/最大化/.test(after)) detail = "浮窗缺少最大化按钮（不是复用的那个）";
@@ -2517,7 +2531,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 
 		// 1) 必须派生「勾选但未暂存」并计入可提交数量
 		if (!/const pickedUnstaged = entries\.filter/.test(src)) detail = "没有统计勾选但未暂存的文件";
-		else if (!/const commitCount = staged\.length \+ pickedUnstaged\.length/.test(src)) detail = "可提交数量没有把勾选的文件算进去";
+		else if (!/const commitCount = staged\.length \+ wholeFilesToStage\.length \+ pickedHunkFileKeys\.size/.test(src)) detail = "可提交数量没有同时计入整文件与片段选择";
 		// 2) 提交按钮的禁用条件必须用 commitCount，而不是 staged.length
 		else {
 			const btn = src.slice(src.indexOf("onClick={doCommit}") - 200, src.indexOf("onClick={doCommit}") + 100);
@@ -2527,7 +2541,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		// 3) 提交时要自动暂存勾选的文件
 		if (!detail) {
 			const commitFn = src.slice(src.indexOf("const doCommit = async"), src.indexOf("const doPush = async"));
-			if (!/pickedUnstaged\.length > 0/.test(commitFn)) detail = "提交时没有自动暂存勾选的文件";
+			if (!/wholeFilesToStage\.length > 0/.test(commitFn)) detail = "提交时没有自动暂存勾选的文件";
 			if (!/rpc\("stage"/.test(commitFn)) detail = "提交时没有调用暂存接口";
 		}
 		// 4) 顶部按钮不能有主色样式（用户误以为被选中）
@@ -3526,6 +3540,134 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		process.exit(1);
 	}
 	console.log("✓ 卡片叠放收纳：≥3 张只展开最新、其余收成标题条，悬停卡片栈整体展开");
+}
+
+// ---------- 用例 5g：通知卡片支持多选、删除所选与全部清除 ----------
+// 用户诉求：卡片多的时候逐个点 ✕ 太慢。工具栏提供「多选 / 全选 / 删除所选 / 全部清除」，
+// 多选态自动展开叠放卡片，点卡片本身只切换选中、不跳转会话。
+{
+	const enabled = {};
+	for (const f of FEATURES) enabled[f.id] = true;
+	const sessions = [
+		{ sessionId: "s-a", title: "会话甲的任务" },
+		{ sessionId: "s-b", title: "会话乙的任务" },
+		{ sessionId: "s-c", title: "会话丙的任务" },
+	];
+	const live = { active: [], recent: [], config: NOTIFY_STATUS.config };
+	for (const s of sessions) {
+		live.active.push(Object.assign({}, NOTIFY_STATUS.active[0], { sessionId: s.sessionId, title: s.title, approvals: [] }));
+	}
+	const notifyStatus = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
+	const doc = {
+		visibilityState: "visible",
+		body: { tag: "body-stub" },
+		head: { appendChild() {} },
+		querySelector() { return null; },
+		querySelectorAll() { return []; },
+		createElement() { return { dataset: {}, isConnected: true }; },
+		addEventListener() {}, removeEventListener() {},
+	};
+	const countCards = (html) => (html.match(/class="dknt-toast(?:\s|")/g) || []).length;
+	const countSelected = (html) => (html.match(/class="dknt-toast[^"]* selected[^"]*"/g) || []).length;
+	let detail = "";
+	try {
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
+		const node = runtime.react.createElement(overlays.comp, null);
+		await renderSettled(runtime, node);
+		live.recent = sessions.map((s) => Object.assign({}, NOTIFY_STATUS.recent[0], s));
+		live.active = [];
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+		let html = await renderSettled(runtime, node);
+		if (countCards(html) !== 3) throw new Error("前置条件不成立：没有生成 3 张通知卡");
+		const firstHtml = html;
+		const control = (className) => runtime.elements.find((el) => el.event === "onClick" && el.className.split(/\s+/).includes(className));
+		const manage = control("dknt-toastbar-manage");
+		if (!manage) throw new Error("卡片工具栏缺少「多选」按钮");
+		manage.handler({});
+		html = await renderSettled(runtime, node);
+		if ((html.match(/class="dknt-toast-select"/g) || []).length !== 3) detail = "进入多选后没有为每张卡渲染复选框";
+		else if (html.includes("class=\"dknt-toasts stacked\"")) detail = "多选态仍保持叠放，复选框不易点击";
+		else {
+			control("dknt-toast-select").handler({ stopPropagation() {} });
+			html = await renderSettled(runtime, node);
+			if (countSelected(html) !== 1) detail = "点击单张卡的复选框没有选中该卡";
+			control("dknt-toastbar-select-all").handler({});
+			html = await renderSettled(runtime, node);
+			if (countSelected(html) !== 3) detail = "「全选」没有选中全部卡片";
+			control("dknt-toastbar-select-all").handler({});
+			html = await renderSettled(runtime, node);
+			if (countSelected(html) !== 0) detail = "再次点击「全选」没有取消全选";
+			control("dknt-toast-select").handler({ stopPropagation() {} });
+			html = await renderSettled(runtime, node);
+			control("dknt-toastbar-delete").handler({});
+			html = await renderSettled(runtime, node);
+			if (countCards(html) !== 2) detail = "「删除所选」没有只删除选中的卡片（期望剩 2 张）";
+			control("dknt-toastbar-clear").handler({});
+			html = await renderSettled(runtime, node);
+			if (html.includes("dknt-toast")) detail = "「全部清除」后通知卡片仍在";
+		}
+		if (!detail && !firstHtml.includes("class=\"dknt-toast-list\"")) detail = "卡片列表没有独立滚动容器";
+		if (!detail && (!bundle.includes("max-height:calc(100vh - 32px)") || !bundle.includes("overflow-y:auto"))) detail = "卡片栈缺少窄屏/矮屏滚动约束";
+	} catch (e) {
+		detail = "通知卡片批量清理用例抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log(`✗ 通知卡片批量清理：${detail}`);
+		process.exit(1);
+	}
+	console.log("✓ 通知卡片批量清理：多选态展开叠放、单张选择、全选/取消全选、删除所选与全部清除均生效");
+}
+
+// ---------- 用例 5h：清除仍在等待处理的提醒前必须二次确认 ----------
+// 需确认/卡住卡弹出后已写入 reminded* / stuckSeenRef，直接删掉不会在同一状态重新提醒；
+// 因此批量清除这类卡时先显示数量与警告，第二次点击才真删。
+{
+	const enabled = {};
+	for (const f of FEATURES) enabled[f.id] = true;
+	const live = {
+		active: [Object.assign({}, NOTIFY_STATUS.active[0], { approvals: [{ id: "ap-1", toolName: "pwsh", reason: "需要提权执行命令" }] })],
+		recent: [],
+		config: NOTIFY_STATUS.config,
+	};
+	const notifyStatus = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
+	const doc = {
+		visibilityState: "visible",
+		body: { tag: "body-stub" },
+		head: { appendChild() {} },
+		querySelector() { return null; },
+		querySelectorAll() { return []; },
+		createElement() { return { dataset: {}, isConnected: true }; },
+		addEventListener() {}, removeEventListener() {},
+	};
+	let detail = "";
+	try {
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
+		const node = runtime.react.createElement(overlays.comp, null);
+		let html = await renderSettled(runtime, node);
+		if (!html.includes("任务需要确认")) throw new Error("前置条件不成立：没有弹出需确认卡");
+		const clear = runtime.elements.find((el) => el.event === "onClick" && el.className.split(/\s+/).includes("dknt-toastbar-clear"));
+		if (!clear) throw new Error("卡片工具栏缺少「全部清除」按钮");
+		clear.handler({});
+		html = await renderSettled(runtime, node);
+		if (!html.includes("任务需要确认")) detail = "首次点击就清掉了仍在等待处理的需确认卡";
+		else if (!html.includes("待确认/卡住提醒") || !html.includes("确认清除")) detail = "清除待处理提醒前没有显示二次确认警告";
+		else {
+			const confirmClear = runtime.elements.find((el) => el.event === "onClick" && el.className.split(/\s+/).includes("dknt-toastbar-clear"));
+			if (!confirmClear) throw new Error("二次确认按钮不存在");
+			confirmClear.handler({});
+			html = await renderSettled(runtime, node);
+			if (html.includes("任务需要确认")) detail = "二次确认后需确认卡仍未清除";
+		}
+	} catch (e) {
+		detail = "待处理提醒清除确认用例抛错：" + ((e && e.message) || e);
+	}
+	if (detail) {
+		console.log(`✗ 待处理提醒清除确认：${detail}`);
+		process.exit(1);
+	}
+	console.log("✓ 待处理提醒清除确认：含需确认/卡住卡时首次点击只警告，二次确认才清除");
 }
 
 // ---------- 用例 6：开关补推（浏览器已表态、宿主从未收到过该功能） ----------
@@ -5282,7 +5424,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		// 标签不能用完整路径
 		const vs = readFileSync(join(root, "features/git/view.jsx"), "utf8");
 		if (!/shortRepoLabel\(c\.__repo, rootDir\)/.test(vs)) throw new Error("提交行没有用相对路径标签");
-		if (!/shortRepoLabel\(e\.__repo, rootDir\)/.test(vs)) throw new Error("工作区没有用相对路径标签");
+		if (!/shortRepoLabel\(entry\.__repo, rootDir\)/.test(vs)) throw new Error("工作区没有用相对路径标签");
 	} catch (e) {
 		detail = (e && e.message) || String(e);
 	}

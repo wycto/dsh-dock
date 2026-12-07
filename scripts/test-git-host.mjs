@@ -327,6 +327,8 @@ try {
 		assert.equal(st.untrackedCount, 1, '一个未跟踪文件')
 		const entry = st.entries.find((e) => e.path === 'new-file.txt')
 		assert.equal(entry.untracked, true)
+		const modified = st.entries.find((e) => e.path === 'file-0.txt')
+		assert.ok(modified && modified.additions + modified.deletions > 0, '状态条目带真实增删行数')
 	}
 
 	// status：多仓库（工作区勾选子仓库时走这条）
@@ -394,6 +396,16 @@ try {
 		assert.equal(d.files.length, 2, '暂存区两个文件')
 	}
 
+	// MM 文件：combined 必须同时包含暂存与工作区两段改动
+	{
+		writeFileSync(join(repo, 'file-0.txt'), 'changed\nsecond\n')
+		const combined = jsonOf(await call('diff', { repo, path: 'file-0.txt', combined: true })).data
+		const staged = jsonOf(await call('diff', { repo, path: 'file-0.txt', staged: true })).data
+		assert.equal(combined.source, 'combined')
+		assert.ok(combined.files[0].additions + combined.files[0].deletions > staged.files[0].additions + staged.files[0].deletions, 'combined 行数应多于仅暂存区')
+		writeFileSync(join(repo, 'file-0.txt'), 'changed\n')
+	}
+
 	// stage 缺 confirm 被拒
 	{
 		const res = await call('stage', { repo, paths: ['file-0.txt'] })
@@ -424,6 +436,15 @@ try {
 		const st = jsonOf(res).data
 		assert.equal(st.stagedCount + st.unstagedCount + st.untrackedCount, 0, '提交后工作区干净')
 		assert.ok(st.ahead >= 0)
+	}
+
+	// 中文未跟踪路径：-z 统计不能被 git 引号转义
+	{
+		writeFileSync(join(repo, '说明.md'), '第一行\n第二行\n')
+		const res = await call('status', { repo })
+		const entry = jsonOf(res).data.entries.find((e) => e.path === '说明.md')
+		assert.ok(entry && entry.additions === 2 && entry.deletions === 0, '中文未跟踪文件增删行数应正确')
+		rmSync(join(repo, '说明.md'))
 	}
 
 	// file：读工作区文件
