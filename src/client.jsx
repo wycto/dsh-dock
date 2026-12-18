@@ -16,6 +16,7 @@ import {
 	FeatureBoundary,
 	initFeatureState, stateOf, toggleFeature, subscribeFeatureState,
 	chipShown, setChipShown,
+	chipBarShown, toggleChipBar,
 	panelNav, openPanel, setPanelOpen, navigatePanel, subscribePanel,
 } from "./shared.js";
 import { feature as fTokenlog } from "../features/tokenlog/view.jsx";
@@ -33,7 +34,7 @@ import { feature as fDshTools, installClient as installDshTools } from "../featu
 import { installClient as installGit, css as GIT_CSS, DirBrowser as GitDirBrowser, GitView as GitPanelView } from "../features/git/view.jsx";
 
 const name = "dsh-dock";
-const DOCK_VERSION = "0.26.2";
+const DOCK_VERSION = "0.27.0";
 
 // ---- 内置功能注册表：新功能 = features/<id>/ 加模块 + 这里 import 一行 ----
 const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fRunState, fTts, fGames, fMobileRelay, fDshTools];
@@ -228,34 +229,31 @@ const SHELL_CSS = [
 	".dockh-stat{color:var(--dsw-alias-label-tertiary);font-size:12px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
 	".dockh-foot{display:flex;align-items:center;gap:8px;}",
 	".dockh-go{color:var(--dsw-alias-label-tertiary);font-size:11px;}",
-	// 会话输入区工具行 chips（dockchip- 前缀）：余额/用量随身小控件，挂在模型选择器左侧
-	// 溢出兼容（两层防护，缺一不可）：
-	//  1) 宽度上限：宿主 .row 是 flex-wrap:wrap 且换行优先于收缩，chips 一长 tools 整行变宽，
-	//     右侧模型选择器/发送键被挤到第二行（左右错位）。宿主 .row 带 container-type:inline-size，
-	//     用容器单位 cqw 让上限随输入卡宽度自适应（窄卡少占、宽卡多占）；不支持 cqw 的老内核退回固定值。
-	//     注意：旧上限 min(280px,36cqw) 仍偏宽——标准 780px 输入卡下（.row 内容约 762px），
-	//     add 钮(28)+工作区选择器(~214)+chips(280) 已与右侧模型选择器+发送键（~345px）合计超宽，
-	//     即便 chips 未截断 .row 也会换行把模型选择器/发送键挤到第二行。实测把上限收到 189px
-	//     （≈25cqw）并使 chips 内距收紧（padding 2px 6px、gap 2px）后，「4~6M 用量 + 余额」
-	//     两 chip 可完整显示且不再换行。v0.11.2：配置单价后费用段「· ¥0.03」让两 chip 合计
-	//     约需 204px，189px 恰好截掉约 2 个数字（费用/余额小数位看不到）——按用户反馈放宽到
-	//     216px（≈28cqw），标准卡下实测完整显示；若再出现把模型选择器挤换行，优先压缩用量
-	//     chip 的 ⛁ 前缀换空间，别再收这个上限。超限仍省略号截断，完整值在 title 悬浮提示里。
-	//  2) 截断：超限部分用省略号截断（完整数值在 title 悬浮提示里），防 chips 凸出输入卡圆角（悬空）。
-	".dockchip-row{display:inline-flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto;overflow:hidden;max-width:216px;}",
-	"@supports (width:1cqw){.dockchip-row{max-width:min(216px,28cqw);}}",
-	".dockchip{display:inline-flex;align-items:center;gap:5px;cursor:pointer;border:none;background:transparent;color:var(--dsw-alias-label-tertiary);border-radius:8px;padding:2px 6px;font-family:inherit;font-size:11px;line-height:18px;white-space:nowrap;min-width:0;overflow:hidden;transition:background .15s var(--ds-ease-in-out),color .15s var(--ds-ease-in-out);}",
-	".dockchip > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}",
+	// 会话输入区顶部信息条（dockchip- 前缀）：余额/用量不再挤在工具行里，改为挂在
+	// conversation.input.dock 槽位、输入框上方的独立一行——保持输入卡原有圆角边缘与阴影，
+	// 不与输入卡融为一体；行宽与输入卡对齐，数值完整显示，超长自动换行（不再省略号截断）。
+	// 宿主默认内容宽偏窄（0.64 列宽、最大 880），按用户反馈把输入卡放宽到 0.78 列宽、
+	// 上限 1040（+32 = 卡宽），仍尊重用户手动拖过的 --dsh-chat-user-width。
+	"[data-conversation-content]:not([data-conversation-variant=\"embedded\"]){--dsh-composer-card-max-width:calc(var(--dsh-chat-user-width, clamp(760px, calc(var(--dsh-conversation-column-width) * .78), 1040px)) + 32px)!important;}",
+	// .dockchip-row 是排版行：与输入卡等宽，靠宿主 composer stack 的自然 gap 与输入卡分开（不再用负外边距贴合/遮挡卡沿）。
+	".dockchip-row{box-sizing:border-box;display:flex;align-items:stretch;justify-content:flex-start;flex:none;gap:0;width:calc(100% - var(--dsh-composer-side-clearance,16px)*2);max-width:var(--dsh-composer-card-max-width,912px);min-width:0;margin:0 auto;padding:0;pointer-events:none;}",
+	// 信息条本体：独立整行外框（细边框 + 圆角 + 浅底色），与输入卡之间留 gap、不遮挡输入卡原有描边与圆角；
+	// 宽度与上方时间线/待办等 composer dock 卡片一致：输入卡宽再减去 4 个宿主 dock inset（默认 8px，即左右各缩进 16px），手机端同样居中。
+	".dockchip-bar{pointer-events:auto;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;width:calc(100% - var(--dsh-composer-dock-inset,8px)*4);min-height:30px;margin:0 auto;padding:2px 8px;max-width:100%;background:var(--dsw-alias-bg-layer-1,#1c1c1e);border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:12px;}",
+	".dockchip{display:inline-flex;align-items:center;gap:5px;cursor:pointer;border:none;background:transparent;color:var(--dsw-alias-label-tertiary);border-radius:8px;padding:2px 6px;font-family:inherit;font-size:11px;line-height:18px;white-space:nowrap;flex:none;min-width:0;overflow:visible;transition:background .15s var(--ds-ease-in-out),color .15s var(--ds-ease-in-out);}",
+	".dockchip > span{white-space:nowrap;}",
 	".dockchip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
 	".dockchip .dockchip-dot{width:6px;height:6px;border-radius:50%;flex:none;}",
 	".dockchip.err{color:var(--dsw-alias-state-error-primary);}",
-	/* 手机自适应：输入区工具行很窄——chip 字号/内距收紧、隐藏费用后缀与「余额」前缀，
-	   数值完整显示且工具行保持单行不换行（完整信息仍在 title 悬浮提示里）。 */
 	".dockchip-pre-s{display:none;}",
 	".dockchip-svg{display:none;align-items:center;justify-content:center;}",
-	/* 手机端：输入区工具行太窄，余额/用量只留两枚小图标（点进功能坞看具体数据），
-	   文本与圆点全部隐藏，图标做成 24×24 的稳定触控块 → 工具行必定单行。 */
-	"@media (max-width:767px){.dockchip-row{max-width:min(92px,20cqw);gap:2px}.dockchip-svg{display:inline-flex}.dockchip-val,.dockchip-pre,.dockchip-pre-s,.dockchip-ic,.dockchip-x,.dockchip .dockchip-dot{display:none}.dockchip{width:24px;height:24px;box-sizing:border-box;justify-content:center;padding:0!important;gap:0!important;border-radius:6px}}",
+	// 输入卡底部工具行原位置：单个眼睛图标开关，点击切换上方用量/余额信息条的显示与隐藏。
+	".dockchip-toggle{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none;height:28px;padding:0 5px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:background .15s var(--ds-ease-in-out),color .15s var(--ds-ease-in-out),opacity .15s var(--ds-ease-in-out);}",
+	".dockchip-toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
+	".dockchip-toggle.on{color:var(--dsw-alias-label-secondary);}",
+	".dockchip-toggle:not(.on){opacity:.72;}",
+	/* 窄屏：顶部信息条同样保留完整文案（可换行）与整行外框，不再隐藏成图标；不干预宿主原有输入区/状态条布局。 */
+	"@media (max-width:767px){.dockchip-row{width:calc(100% - var(--dsh-composer-side-clearance,16px)*2)}.dockchip-bar{padding:2px 6px;}}",
 	/* 手机触控基础：去点按蓝块、消双击缩放判定延迟；原生侧栏开关热区扩到 44×44（视觉不变）。 */
 	"@media (max-width:767px){:is(button,[role=\"button\"]){-webkit-tap-highlight-color:transparent;touch-action:manipulation}[data-sidebar-opener]{position:relative}[data-sidebar-opener]::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}}",
 ].join("\n");
@@ -455,7 +453,7 @@ function DockWorkspace() {
 							role: "switch",
 							"aria-checked": chipShown(mod.id),
 							"aria-label": (chipShown(mod.id) ? "隐藏" : "显示") + mod.name + "的会话页小控件",
-							title: "控制会话输入区（模型选择器左侧）是否显示本功能的随身小控件",
+							title: "控制会话输入框顶部信息条是否显示本功能的随身小控件",
 							onClick: () => { setChipShown(mod.id, !chipShown(mod.id)); force(); }
 						}))
 					: null)));
@@ -696,12 +694,13 @@ function DockPage() {
 		react.createElement("div", { className: "dockm-page-body" }, react.createElement(DockWorkspace, null)));
 }
 
-// ---- 会话输入区工具行 chips：已启用功能的随身小控件（模型选择器左侧） ----
+// ---- 会话输入框顶部信息条：已启用功能的随身小控件（输入卡上方独立一行、贴在卡顶） ----
 // 功能模块在 feature 描述符上挂可选 Chip 组件（props: { ctx, session, sessionId, input, feature }），
-// 启用即在 conversation.input.left 渲染；点击通常经 openPanel(...) 打开功能坞定位到对应功能页。
+// 启用即在 conversation.input.dock 渲染；点击通常经 openPanel(...) 打开功能坞定位到对应功能页。
 function DockChips(props) {
 	const [, force] = react.useReducer((n) => n + 1, 0);
 	react.useEffect(() => subscribeFeatureState(() => force()), []);
+	if (!chipBarShown()) return null;
 	const items = [];
 	for (const f of allModules()) {
 		if (f.planned || !stateOf(f.id).enabled || !chipShown(f.id) || typeof f.Chip !== "function") continue;
@@ -712,7 +711,39 @@ function DockChips(props) {
 			})));
 	}
 	if (items.length === 0) return null;
-	return react.createElement("div", { className: "dockchip-row" }, items);
+	return react.createElement("div", { className: "dockchip-row" },
+		react.createElement("div", { className: "dockchip-bar" }, items));
+}
+
+// ---- 输入卡底部工具行原位置：用量/余额组合图标开关（切换顶部信息条显示/隐藏） ----
+// 图标沿用会话小控件的两枚形状：柱状图 = 用量，钱包 = 余额（不再是眼睛图标）。
+// 没有可显示的小控件（功能都停用或各自「会话页显示」都关掉）时图标也不出现；
+// 一旦有可显示的小控件，图标始终留在原位置，即使信息条已被隐藏也能点回来（隐藏态仅降低不透明度）。
+function DockChipToggle() {
+	const [, force] = react.useReducer((n) => n + 1, 0);
+	react.useEffect(() => subscribeFeatureState(() => force()), []);
+	const hasItems = allModules().some((f) =>
+		!f.planned && stateOf(f.id).enabled && chipShown(f.id) && typeof f.Chip === "function");
+	if (!hasItems) return null;
+	const visible = chipBarShown();
+	const label = visible ? "隐藏用量与余额信息条" : "显示用量与余额信息条";
+	return react.createElement("button", {
+		type: "button",
+		className: "dockchip-toggle" + (visible ? " on" : ""),
+		title: label,
+		"aria-label": label,
+		"aria-pressed": visible,
+		onClick: () => toggleChipBar(),
+	},
+	// 用量：柱状图（与【用量记录】会话小控件同一枚图标）
+	react.createElement("svg", { className: "dockchip-toggle-usage", width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", "aria-hidden": true },
+		react.createElement("path", { key: "bar1", d: "M3.5 12.5V9" }),
+		react.createElement("path", { key: "bar2", d: "M8 12.5V4.5" }),
+		react.createElement("path", { key: "bar3", d: "M12.5 12.5V7" })),
+	// 余额：钱包（与【模型余额】会话小控件同一枚图标）
+	react.createElement("svg", { className: "dockchip-toggle-balance", width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
+		react.createElement("path", { key: "wallet", d: "M2.8 6.2h10.4v6.3a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z" }),
+		react.createElement("path", { key: "handle", d: "M5.4 6.2V4.6a2.6 2.6 0 0 1 5.2 0v1.6" })));
 }
 
 // ---- 功能全局浮层：模块可在描述符上挂 Overlay 组件（props: { ctx, feature }） ----
@@ -781,10 +812,14 @@ export function apply(ctx) {
 	slots.inject("settings.section", () => slots.register(
 		{ name: "settings.section", id: "dsh-dock", order: 90, label: "功能坞" },
 		(props) => react.createElement(DockPanel, props)));
-	// 会话输入卡工具行左端（模型选择器左侧）：已启用功能的随身小控件
-	slots.inject("conversation.input.left", () => slots.register(
-		{ name: "conversation.input.left", id: "dsh-dock-chips", order: 10, label: "功能坞" },
+	// 会话输入卡上方（conversation.input.dock 槽位最后一项，紧挨输入卡上沿）：已启用功能的随身小控件
+	slots.inject("conversation.input.dock", () => slots.register(
+		{ name: "conversation.input.dock", id: "dsh-dock-chips", order: 1000, label: "功能坞" },
 		(zone) => react.createElement(DockChips, Object.assign({}, zone, { ctx: ctxRef.current }))));
+	// 输入卡底部工具行原位置（权限模式之后、模型选择器之前）：单个眼睛图标，点击切换上方信息条显示/隐藏
+	slots.inject("conversation.input.left", () => slots.register(
+		{ name: "conversation.input.left", id: "dsh-dock-chips-toggle", order: 10, label: "用量余额信息条开关" },
+		() => react.createElement(DockChipToggle, null)));
 	// 已完成回合的下方（回复动作区之前）：已启用功能挂的组件（【语音朗读】的喇叭）
 	slots.inject("conversation.chat.turnTail", () => slots.register(
 		{ name: "conversation.chat.turnTail", id: "dsh-dock-turn-tail", order: 40, label: "功能坞" },

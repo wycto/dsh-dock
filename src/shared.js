@@ -165,6 +165,32 @@ export function setChipShown(id, value) {
 	notifyState();
 }
 
+// ---- 顶部信息条整体显示开关（底部工具行图标点击切换；localStorage 持久化，缺省显示） ----
+const CHIP_BAR_STORE_KEY = "dsh-dock/chips-bar/v1";
+const chipBarState = { visible: true };
+try {
+	if (typeof localStorage !== "undefined") {
+		const raw = localStorage.getItem(CHIP_BAR_STORE_KEY);
+		if (raw === "0") chipBarState.visible = false;
+	}
+} catch { /* localStorage 不可用时用默认值 */ }
+/** 顶部用量/余额信息条当前是否显示（缺省显示）。 */
+export function chipBarShown() {
+	return chipBarState.visible !== false;
+}
+/** 设置顶部信息条显示/隐藏（立即生效、持久化，并通知底部开关图标与信息条重渲染）。 */
+export function setChipBarShown(value) {
+	chipBarState.visible = value !== false;
+	try {
+		if (typeof localStorage !== "undefined") localStorage.setItem(CHIP_BAR_STORE_KEY, chipBarState.visible ? "1" : "0");
+	} catch { /* 持久化失败静默 */ }
+	notifyState();
+}
+/** 切换顶部信息条显示/隐藏。 */
+export function toggleChipBar() {
+	setChipBarShown(!chipBarShown());
+}
+
 // ---- 面板导航总线：功能坞外任何位置（会话区 chips 等）可请求打开面板并跳到某功能 ----
 // openPanel("balance", { provider })   → 打开功能坞并定位到模型余额页，高亮指定 Provider
 // openPanel("tokenlog", { sessionId }) → 打开功能坞并定位到用量记录页，按会话筛选
@@ -283,4 +309,3 @@ export function taskStalled(task, now, thresholdMs) {
 	const stalled = at - lastAct;
 	return stalled >= limit ? stalled : 0;
 }
-

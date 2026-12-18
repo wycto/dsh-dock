@@ -3915,8 +3915,8 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 			return base(url, init);
 		},
 	});
-	const reg = regs.find((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips");
-	if (!reg) { console.log("✗ 路由闩锁：没有注册 conversation.input.left（会话区 chips）"); process.exit(1); }
+	const reg = regs.find((r) => r.def && r.def.name === "conversation.input.dock" && r.def.id === "dsh-dock-chips");
+	if (!reg) { console.log("✗ 路由闩锁：没有注册 conversation.input.dock（会话区顶部信息条）"); process.exit(1); }
 
 	// 第一次挂载（会话 s1）：发出请求并拿到 405
 	await renderSettled(runtime, runtime.react.createElement(reg.comp, { sessionId: "s1" }));
@@ -3932,6 +3932,118 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		process.exit(1);
 	}
 	console.log(`✓ 用量记录路由闩锁（行为）：首次 405 后停止轮询（首挂载 ${first} 次、切会话新增 ${again} 次）`);
+}
+
+// ---------- 用例 14b：会话输入框顶部信息条（不再挤在工具行里，不截断数值，输入卡加宽且边缘保留） ----------
+// 用户要求：用量/余额不再因数据长度显示不全，改为在输入框上方另起一行、保留输入卡原有边缘，不用融为一体；同时输入框放宽一些。
+// 这里锁五件事：信息条槽位挂在 conversation.input.dock 且排在最后；旧的 chips 本体不再注册回 conversation.input.left（该槽位只保留一个开关图标）；
+// chips 渲染在 dockchip-bar 内且完整文案可输出；样式去掉旧 216px/省略号截断并带加宽规则；
+// 信息条不占用/遮挡输入卡边缘（无负外边距），并用独立外框（细边框 + 圆角）框住整行区域；外框宽度与上方时间线等 composer dock 卡片一致（输入卡宽减去 4 个宿主 dock inset）。
+{
+	const issues = [];
+	const enabled = {};
+	for (const f of FEATURES) enabled[f.id] = f.id === "tokenlog" || f.id === "balance";
+	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, []);
+	const reg = regs.find((r) => r.def && r.def.name === "conversation.input.dock" && r.def.id === "dsh-dock-chips");
+	if (!reg) issues.push("没有注册 conversation.input.dock 的 dsh-dock-chips（顶部信息条）");
+	else if (!(reg.def.order >= 100)) issues.push("dsh-dock-chips 的 order 应排在其他 input.dock 条目之后，实际=" + reg.def.order);
+	if (regs.some((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips")) {
+		issues.push("旧的 chips 本体仍注册在 conversation.input.left（会把 chips 继续塞回工具行）");
+	}
+	if (reg) {
+		const html = await renderSettled(runtime, runtime.react.createElement(reg.comp, { sessionId: "s1" }));
+		if (!html.includes("dockchip-row") || !html.includes("dockchip-bar")) issues.push("chips 未包裹在 dockchip-row > dockchip-bar 中");
+		if (!html.includes("1.7K") || !html.includes("¥3.60")) issues.push("用量 chip 未输出完整 Token/费用文案");
+		if (!html.includes("余额 ") || !html.includes("77.67")) issues.push("余额 chip 未输出完整余额文案");
+	}
+	for (const marker of ["dockchip-bar", "--dsh-composer-card-max-width", "1040px"]) {
+		if (!bundle.includes(marker)) issues.push("缺少顶部信息条/加宽样式标记：" + marker);
+	}
+	if (/max-width:min\(216px/.test(bundle)) issues.push("仍残留旧的 216px chip 行宽上限");
+	if (/\.dockchip > span\{[^}]*text-overflow:ellipsis/.test(bundle)) issues.push("chip 文案仍被省略号截断");
+	if (/@media \(max-width:767px\)\{\.dockchip-row\{max-width:min\(92px/.test(bundle)) issues.push("仍残留手机端只显示图标的旧规则");
+	if (/\.dockchip-row\{[^}]*margin:[^;}]*calc\(-1/.test(bundle) || bundle.includes("margin-bottom:-9px")) issues.push("顶部信息条仍用负外边距贴合输入卡（会遮住/融掉原有边缘）");
+	if (!/\.dockchip-bar\{[^}]*width:calc\(100% - var\(--dsh-composer-dock-inset,8px\)\*4\)/.test(bundle) || !/\.dockchip-bar\{[^}]*margin:0 auto/.test(bundle)) issues.push("顶部信息条外框宽度未按宿主 dock inset 与上方时间线卡片对齐并居中");
+if (!/\.dockchip-bar\{[^}]*border:1px solid var\(--dsw-alias-border-l1/.test(bundle)) issues.push("顶部信息条缺少整行外框描边");
+if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部信息条外框缺少圆角");
+	if (issues.length) {
+		console.log("✗ 会话输入框顶部信息条契约：" + issues.join("；"));
+		process.exit(1);
+	}
+	console.log("✓ 会话输入框顶部信息条契约：挂在 input.dock 末尾、在输入框上方独立一行且不遮挡输入卡边缘、整行外框完整显示用量/余额、输入卡已加宽");
+}
+
+// ---------- 用例 14c：底部工具行原位置的图标开关：点击切换顶部信息条显示/隐藏，并持久化状态 ----------
+// 用户要求：在输入框底部原来的位置放一个图标，点击图标切换（上方用量/余额信息条的）显示与隐藏。
+// 这里锁四件事：开关图标注册在 conversation.input.left，且图标是【用量柱状图 + 余额钱包】而不是眼睛；默认显示信息条且标题为隐藏；
+// 点击后信息条消失、图标保留但转为隐藏态/显示标题，再点恢复；没有可显示的小控件时图标不出现；隐藏状态可持久化读取。
+{
+	const issues = [];
+	const enabled = {};
+	for (const f of FEATURES) enabled[f.id] = f.id === "tokenlog" || f.id === "balance";
+	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, []);
+	const barReg = regs.find((r) => r.def && r.def.name === "conversation.input.dock" && r.def.id === "dsh-dock-chips");
+	const toggleReg = regs.find((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips-toggle");
+	if (!barReg) issues.push("缺少顶部信息条注册");
+	if (!toggleReg) issues.push("没有在 conversation.input.left 注册底部图标开关（dsh-dock-chips-toggle）");
+	if (!/\.dockchip-toggle\{/.test(bundle) || !bundle.includes("dockchip-toggle.on")) issues.push("缺少底部开关图标样式");
+	if (!bundle.includes("dockchip-toggle-usage") || !bundle.includes("dockchip-toggle-balance")) issues.push("底部开关未使用用量（柱状图）/余额（钱包）图标");
+	if (bundle.includes("M1.6 8s2.2-4.2 6.4-4.2") || bundle.includes("M6.4 4.1A6.9 6.9")) issues.push("底部开关仍残留眼睛图标路径");
+	if (barReg && toggleReg) {
+		const barNode = runtime.react.createElement(barReg.comp, { sessionId: "s1" });
+		const toggleNode = runtime.react.createElement(toggleReg.comp, null);
+		let barHtml = await renderSettled(runtime, barNode);
+		let toggleHtml = await renderSettled(runtime, toggleNode);
+		if (!barHtml.includes("dockchip-bar")) issues.push("初始状态没有显示顶部信息条");
+		if (!toggleHtml.includes("dockchip-toggle on")) issues.push("初始状态底部开关图标未显示为可见态");
+		if (!toggleHtml.includes("dockchip-toggle-usage") || !toggleHtml.includes("dockchip-toggle-balance")) issues.push("底部开关未渲染用量/余额两枚图标");
+		let btn = runtime.elements.find((el) => el.event === "onClick" && /dockchip-toggle/.test(el.className));
+		if (!btn) issues.push("找不到底部开关图标的点击处理器");
+		else {
+			if (btn.title !== "隐藏用量与余额信息条") issues.push("初始状态底部图标标题不对：" + btn.title);
+			btn.handler();
+			barHtml = await renderSettled(runtime, barNode);
+			toggleHtml = await renderSettled(runtime, toggleNode);
+			if (barHtml && barHtml.includes("dockchip-bar")) issues.push("点击图标后顶部信息条没有隐藏");
+			if (toggleHtml.includes("dockchip-toggle on")) issues.push("隐藏后底部图标仍为可见态");
+			if (!toggleHtml.includes("dockchip-toggle-usage") || !toggleHtml.includes("dockchip-toggle-balance")) issues.push("隐藏后底部用量/余额图标没有保留（无法再点回来）");
+			btn = runtime.elements.find((el) => el.event === "onClick" && /dockchip-toggle/.test(el.className));
+			if (!btn) issues.push("隐藏后找不到底部开关图标（无法再点回来）");
+			else {
+				if (btn.title !== "显示用量与余额信息条") issues.push("隐藏后底部图标标题未切换：" + btn.title);
+				btn.handler();
+				barHtml = await renderSettled(runtime, barNode);
+				toggleHtml = await renderSettled(runtime, toggleNode);
+				if (!barHtml.includes("dockchip-bar")) issues.push("再次点击图标后顶部信息条没有恢复显示");
+				if (!toggleHtml.includes("dockchip-toggle on")) issues.push("恢复显示后底部图标状态不对");
+			}
+		}
+	}
+	// 隐藏状态持久化：从 localStorage 读到 0 时，信息条初始即隐藏、图标提示显示
+	const bHidden = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, [], undefined, { store: { "dsh-dock/chips-bar/v1": "0" } });
+	const hiddenBar = bHidden.regs.find((r) => r.def && r.def.name === "conversation.input.dock" && r.def.id === "dsh-dock-chips");
+	const hiddenToggle = bHidden.regs.find((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips-toggle");
+	if (hiddenBar && hiddenToggle) {
+		const hBarHtml = await renderSettled(bHidden.runtime, bHidden.runtime.react.createElement(hiddenBar.comp, { sessionId: "s1" }));
+		const hToggleHtml = await renderSettled(bHidden.runtime, bHidden.runtime.react.createElement(hiddenToggle.comp, null));
+		if (hBarHtml && hBarHtml.includes("dockchip-bar")) issues.push("持久化隐藏状态未生效（信息条仍显示）");
+		const hBtn = bHidden.runtime.elements.find((el) => el.event === "onClick" && /dockchip-toggle/.test(el.className));
+		if (hToggleHtml.includes("dockchip-toggle on")) issues.push("持久化隐藏状态底部图标仍为可见态");
+		if (!hBtn || hBtn.title !== "显示用量与余额信息条") issues.push("持久化隐藏状态未反映到底部图标提示");
+	}
+	// 没有任何可显示的小控件时，底部图标也不应出现
+	const none = {};
+	const bNone = loadDock(none, ANIMATION_STATUS, NOTIFY_STATUS, []);
+	const noneToggle = bNone.regs.find((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips-toggle");
+	if (noneToggle) {
+		const noneHtml = await renderSettled(bNone.runtime, bNone.runtime.react.createElement(noneToggle.comp, null));
+		if (noneHtml && noneHtml.includes("dockchip-toggle")) issues.push("没有可显示的小控件时仍渲染底部开关图标");
+	}
+	if (issues.length) {
+		console.log("✗ 底部信息条开关图标契约：" + issues.join("；"));
+		process.exit(1);
+	}
+	console.log("✓ 底部信息条开关图标契约：原位置用量/余额组合图标（柱状图+钱包）可切换顶部信息条显示/隐藏、隐藏后图标保留可点回、状态持久化、无可用小控件时隐藏图标");
 }
 
 // ---------- 用例 15：【语音朗读】回合尾喇叭按钮渲染 + 点击朗读（含 Markdown 清洗） ----------
