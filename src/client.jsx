@@ -25,7 +25,6 @@ import { feature as fProviderConfig } from "../features/providerconfig/view.js";
 import { feature as fBalance } from "../features/balance/view.js";
 import { feature as fAnimation } from "../features/animation/view.jsx";
 import { feature as fNotify } from "../features/notify/view.jsx";
-import { feature as fRunState } from "../features/runstate/view.jsx";
 import { feature as fTts } from "../features/tts/view.jsx";
 import { feature as fGames } from "../features/games/view.jsx";
 import { feature as fMobileRelay } from "../features/mobile-relay/view.jsx";
@@ -34,10 +33,10 @@ import { feature as fDshTools, installClient as installDshTools } from "../featu
 import { installClient as installGit, css as GIT_CSS, DirBrowser as GitDirBrowser, GitView as GitPanelView } from "../features/git/view.jsx";
 
 const name = "dsh-dock";
-const DOCK_VERSION = "0.27.0";
+const DOCK_VERSION = "0.28.0";
 
 // ---- 内置功能注册表：新功能 = features/<id>/ 加模块 + 这里 import 一行 ----
-const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fRunState, fTts, fGames, fMobileRelay, fDshTools];
+const BUILTIN_FEATURES = [fTokenlog, fModelconfig, fProviderConfig, fMcpConfig, fBalance, fAnimation, fNotify, fTts, fGames, fMobileRelay, fDshTools];
 // 规划占位（路线图）：接入后移除并建 features/<id>/ 模块
 const PLANNED_FEATURES = [];
 const PLANNED_NOTES = {};
@@ -416,7 +415,7 @@ function DockWorkspace() {
 					!isHome && mod.external ? react.createElement("span", { className: "dockm-badge" }, "外部包" + (mod.package ? " · " + mod.package : "")) : null),
 				react.createElement("div", { className: "dockm-desc" },
 					isHome
-						? "所有子功能总揽：运行状态、概要与快捷开关，点击卡片进入对应功能页。"
+						? "所有子功能总揽：各模块概要与快捷开关，点击卡片进入对应功能页。"
 						: mod.description)),
 			isHome
 				? react.createElement("div", { className: "dockm-view" }, react.createElement(HomeView, { ctx: ctxRef.current, onOpen: setActive, onToggle: force }))

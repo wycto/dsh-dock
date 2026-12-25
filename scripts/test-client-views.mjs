@@ -267,7 +267,7 @@ function gitStub(url, body) {
 	return {};
 }
 
-function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus, dshtoolsGroups) {
+function makeFetch(animationStatus, notifyStatus, posts, persisted, ttsStatus, dshtoolsGroups) {
 	return (url, init) => {
 		// 只拦截功能开关的同步 POST 与【语音朗读】的配置 POST（防抖断言要数它）；
 		// 其余功能自己的 RPC 也是 POST，不能一起吃掉
@@ -355,7 +355,6 @@ function makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStat
 		}
 		if (url.includes("dsh-dock/animation/status")) data = resolveStatus(animationStatus);
 		else if (url.includes("dsh-dock/notify/status")) data = resolveStatus(notifyStatus);
-		else if (url.includes("dsh-dock/runstate/status")) data = resolveStatus(runstateStatus || RUNSTATE_STATUS);
 		else if (url.includes("dsh-dock/tts/status")) data = resolveStatus(ttsStatus || TTS_STATUS);
 		else if (url.includes("dsh-dock/features")) data = { persisted: persisted || {} };
 		else if (url.includes("dsh-dock/git/")) {
@@ -457,7 +456,7 @@ function makeNotificationStub() {
 }
 let loaded = null;
 
-function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateStatus, opts, ttsStatus) {
+function loadDock(enabled, animationStatus, notifyStatus, persisted, opts, ttsStatus) {
 	const runtime = createRuntime();
 	// DSH功能 的分组清单（可变）：用例里切换 gitPanel 的 value，验证入口随之出现/消失。
 	// 默认 true，与产品一致（装好即可用，可主动取消）。
@@ -500,7 +499,7 @@ function loadDock(enabled, animationStatus, notifyStatus, persisted, runstateSta
 		setTimeout, clearTimeout, setInterval, clearInterval, setImmediate,
 		// opts.fetch：替换默认桩，用于「宿主某路由未注册（405/404）」这类行为用例——
 		// 需要断言「收到 405 之后不再发请求」，只查字符串钉不住这个语义。
-		fetch: (opts && opts.fetch) || makeFetch(animationStatus, notifyStatus, posts, persisted, runstateStatus, ttsStatus, dshtoolsGroups),
+		fetch: (opts && opts.fetch) || makeFetch(animationStatus, notifyStatus, posts, persisted, ttsStatus, dshtoolsGroups),
 		// 视图的 fetch 用 AbortSignal.timeout 设超时；沙箱补一个最小替身（stub 忽略 signal）
 		AbortSignal: { timeout: () => ({}) },
 		localStorage: {
@@ -692,12 +691,6 @@ const NOTIFY_STATUS = {
 	},
 };
 
-// 运行状态模块的 /status 没有 config 段（只读共享追踪快照）
-const RUNSTATE_STATUS = {
-	active: ANIMATION_STATUS.active,
-	recent: ANIMATION_STATUS.recent,
-};
-
 // 语音朗读的 /status：追踪快照 + tts 配置段（宿主 readTtsConfig 下发）
 const TTS_STATUS = {
 	active: ANIMATION_STATUS.active,
@@ -773,7 +766,6 @@ const MODELCONFIG_DIR = {
 const FEATURES = [
 	{ id: "animation", name: "任务动画", marker: "运行动画", deep: true },
 	{ id: "notify", name: "任务通知", marker: "通知事件", deep: true },
-	{ id: "runstate", name: "运行状态", marker: "运行状态", deep: true },
 	{ id: "tts", name: "语音朗读", marker: "朗读时机", deep: true },
 	// tokenlog 的 marker 用「调用明细」而非「用量」：后者能在卡片描述里命中，
 	// 会让「视图抛错降级为一行提示」也被判为渲染正常（曾实际发生，见下方 tokenlog 断言）。
@@ -997,7 +989,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		}
 		return { ok: true, status: 200, json: async () => ({ ok: true, data }) };
 	};
-	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { fetch });
+	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { fetch });
 	const reg = regs.find((r) => r.def && r.def.name === 'settings.section' && r.def.id === 'dsh-dock');
 	const node = runtime.react.createElement(reg.comp, { params: { sessionId: 'root', navAt: 1 } });
 	let html = await renderSettled(runtime, node);
@@ -1474,7 +1466,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 				{ key: "gitPanel", name: "Git仓库操作", description: "", value: false },
 			] },
 		];
-		const off = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { dshtoolsGroups: offGroups });
+		const off = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { dshtoolsGroups: offGroups });
 		await new Promise((r) => setTimeout(r, 150));
 		const offKinds = off.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
 		if (offKinds.includes("dsh-dock-git")) {
@@ -1491,7 +1483,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		if (!detail) {
 			const onGroups = JSON.parse(JSON.stringify(offGroups));
 			onGroups.find((g) => g.id === "interface").items.find((i) => i.key === "gitPanel").value = true;
-			const on = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { dshtoolsGroups: onGroups });
+			const on = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { dshtoolsGroups: onGroups });
 			await new Promise((r) => setTimeout(r, 150));
 			const onKinds = on.sidebarTabs.map((d) => d && d.kind).filter(Boolean);
 			if (!onKinds.includes("dsh-dock-git")) detail = "勾上之后仍没有注册抽屉页签";
@@ -3137,20 +3129,22 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 
 // ---------- 用例 3：内置视图抛错同样要被隔离（v0.9.3~0.9.8 正是内置视图抛错打没了面板） ----------
 {
-	// 拿【运行状态】当靶子：它渲染期会 active.reduce 统计等待确认项（与当年 animation 的
-	// waitingCount 同一类写法），给 active 一个 reduce 就抛错的 Proxy 即可稳定复现。
+	// 拿【任务动画】当靶子：选择桌面伙伴模式时，渲染期会 Number(cfg.robotScale) 计算百分比，
+	// 给 robotScale 一个转数值就抛错的 Proxy 即可稳定复现。
 	const enabled = {};
-	for (const f of FEATURES) enabled[f.id] = f.id === "runstate";
-	const boomActive = new Proxy([], {
+	for (const f of FEATURES) enabled[f.id] = f.id === "animation";
+	const boomScale = new Proxy({}, {
 		get(target, key) {
-			if (key === "reduce") throw new Error("boom-builtin");
+			if (key === Symbol.toPrimitive || key === "valueOf") throw new Error("boom-builtin");
 			return Reflect.get(target, key);
 		},
 	});
+	const boomAnimation = Object.assign({}, ANIMATION_STATUS, {
+		config: Object.assign({}, ANIMATION_STATUS.config, { effectMode: "robot", robotScale: boomScale }),
+	});
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined,
-			Object.assign({}, RUNSTATE_STATUS, { active: boomActive }));
+		const { runtime, regs } = loadDock(enabled, boomAnimation, NOTIFY_STATUS);
 		const reg = regs.find((r) => r.def && r.def.name === "settings.section" && r.def.id === "dsh-dock");
 		const html = await renderSettled(runtime, runtime.react.createElement(reg.comp, null));
 		if (!html.includes("渲染出错")) detail = "内置视图抛错没有被隔离（页面里没有错误提示）";
@@ -3165,8 +3159,8 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	console.log("✓ 内置视图错误隔离：内置视图抛错也只降级为一行提示");
 }
 
-// ---------- 用例 4：功能坞弹层左侧菜单必须列出「任务动画」「任务通知」「运行状态」三个独立菜单项 ----------
-// 通知、运行状态先后从任务动画里拆成独立菜单项，这条断言防的就是「拆完菜单里看不到」。
+// ---------- 用例 4：功能坞弹层左侧菜单必须列出「任务动画」「任务通知」两个独立菜单项，且不再出现运行状态 ----------
+// 通知从任务动画里拆成独立菜单项，这条断言防的就是「拆完菜单里看不到」；运行状态模块已移除。
 {
 	const enabled = {};
 	for (const f of FEATURES) enabled[f.id] = true;
@@ -3176,9 +3170,10 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		const panel = regs.find((r) => r.def && r.def.name === "shell.overlay" && r.def.id === "dsh-dock-panel");
 		if (!panel) throw new Error("没有注册功能坞弹层（shell.overlay / dsh-dock-panel）");
 		const html = await renderSettled(runtime, runtime.react.createElement(panel.comp, null));
-		for (const name of ["任务动画", "任务通知", "运行状态"]) {
+		for (const name of ["任务动画", "任务通知"]) {
 			if (!html.includes(name)) { detail = "左侧菜单缺少「" + name + "」"; break; }
 		}
+		if (!detail && html.includes("运行状态")) detail = "左侧菜单不应再出现「运行状态」";
 		if (!detail) {
 			// 各功能的全局浮层（任务动效 / 通知卡片栈）也必须能挂载渲染
 			const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
@@ -3192,7 +3187,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 		console.log(`✗ 左侧菜单 / 全局浮层：${detail}`);
 		process.exit(1);
 	}
-	console.log("✓ 左侧菜单：功能坞弹层含「任务动画」「任务通知」「运行状态」三个独立菜单项，全局浮层渲染正常");
+	console.log("✓ 左侧菜单：功能坞弹层含「任务动画」「任务通知」两个独立菜单项、已无运行状态，全局浮层渲染正常");
 }
 
 // ---------- 用例 5：任务结束时【任务通知】浮层真的弹出通知卡片 ----------
@@ -3310,7 +3305,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		await renderSettled(runtime, node);
@@ -3373,7 +3368,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		await renderSettled(runtime, node);
@@ -3435,7 +3430,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		await renderSettled(runtime, node);
@@ -3506,7 +3501,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		await renderSettled(runtime, node);
@@ -3571,7 +3566,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	const countSelected = (html) => (html.match(/class="dknt-toast[^"]* selected[^"]*"/g) || []).length;
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		await renderSettled(runtime, node);
@@ -3642,7 +3637,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, undefined, { document: doc });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, notifyStatus, undefined, { document: doc });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		let html = await renderSettled(runtime, node);
@@ -3752,7 +3747,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	const bodyStub = { tag: "body-stub" };
 	let detail = "";
 	try {
-		const { runtime, regs, portalNodes } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { body: bodyStub });
+		const { runtime, regs, portalNodes } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { body: bodyStub });
 		const reg = regs.find((r) => r.def && r.def.name === "settings.section" && r.def.id === "dsh-dock");
 		if (!reg) throw new Error("没有注册 settings.section");
 		// 带 openPricing 直接展开子弹窗（省去模拟点击）
@@ -3815,7 +3810,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 			addEventListener() {},
 			removeEventListener() {},
 		};
-		const { dock } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { body: bodyStub, document: doc });
+		const { dock } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { body: bodyStub, document: doc });
 		if (!dock || typeof dock.apply !== "function") detail = "apply 不可用";
 		else if (styles.length === 0) detail = "apply 后 head 上没有注入任何 <style>";
 		else {
@@ -3905,7 +3900,7 @@ console.log(`\n全部 ${FEATURES.length} 个内置功能视图渲染正常。`);
 	for (const f of FEATURES) enabled[f.id] = f.id === "tokenlog";
 	const base = makeFetch(ANIMATION_STATUS, NOTIFY_STATUS, [], {}, undefined);
 	let calls = 0;
-	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, {
+	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, {
 		fetch: (url, init) => {
 			if (String(url).includes("dsh-dock/tokenlog/")) {
 				calls++;
@@ -4020,7 +4015,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 		}
 	}
 	// 隐藏状态持久化：从 localStorage 读到 0 时，信息条初始即隐藏、图标提示显示
-	const bHidden = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, [], undefined, { store: { "dsh-dock/chips-bar/v1": "0" } });
+	const bHidden = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, [], { store: { "dsh-dock/chips-bar/v1": "0" } });
 	const hiddenBar = bHidden.regs.find((r) => r.def && r.def.name === "conversation.input.dock" && r.def.id === "dsh-dock-chips");
 	const hiddenToggle = bHidden.regs.find((r) => r.def && r.def.name === "conversation.input.left" && r.def.id === "dsh-dock-chips-toggle");
 	if (hiddenBar && hiddenToggle) {
@@ -4057,7 +4052,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	const speech = makeSpeechStub();
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { speech });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { speech });
 		const reg = regs.find((r) => r.def && r.def.name === "conversation.chat.turnTail" && r.def.id === "dsh-dock-turn-tail");
 		if (!reg) throw new Error("没有注册 conversation.chat.turnTail（回复下方不会出现喇叭按钮）");
 		const blocks = [
@@ -4116,7 +4111,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	const ttsStatus = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { speech }, ttsStatus);
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { speech }, ttsStatus);
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		if (!overlays) throw new Error("没有注册功能全局浮层");
 		const node = runtime.react.createElement(overlays.comp, null);
@@ -4176,7 +4171,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	const speech = makeSpeechStub();
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { speech });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { speech });
 		const reg = regs.find((r) => r.def && r.def.name === "conversation.chat.turnTail" && r.def.id === "dsh-dock-turn-tail");
 		if (!reg) throw new Error("没有注册 conversation.chat.turnTail");
 		const owner = {
@@ -4245,7 +4240,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	};
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { speech });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { speech });
 		const reg = regs.find((r) => r.def && r.def.name === "conversation.chat.turnTail" && r.def.id === "dsh-dock-turn-tail");
 		if (!reg) throw new Error("没有注册 conversation.chat.turnTail");
 		const ownerFor = (turnNo, text) => ({
@@ -4293,7 +4288,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	const bodyStub = { tag: "body-stub" };
 	let detail = "";
 	try {
-		const { runtime, regs, posts, portalNodes } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, { speech, body: bodyStub });
+		const { runtime, regs, posts, portalNodes } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, { speech, body: bodyStub });
 		const reg = regs.find((r) => r.def && r.def.name === "conversation.chat.turnTail" && r.def.id === "dsh-dock-turn-tail");
 		if (!reg) throw new Error("没有注册 conversation.chat.turnTail");
 		const owner = {
@@ -4356,7 +4351,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	const store = { "dsh-dock/tts/v1": JSON.stringify({ autoPlay: true }) };
 	let detail = "";
 	try {
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, undefined, {
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, NOTIFY_STATUS, undefined, {
 			speech,
 			store,
 			// tts 路由一律 405（模拟旧宿主进程未注册）
@@ -4447,7 +4442,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	// 起一套 runtime：注册带 uiWorkspace.openSession 桩的 ctx，返回驱动工具
 	function setupScenario(live, openSessionCalls) {
 		const listeners = {};
-		const { runtime, regs, dock } = loadDock(enabled, ANIMATION_STATUS, () => JSON.parse(JSON.stringify(live)), undefined, undefined, { document: makeDoc(listeners) });
+		const { runtime, regs, dock } = loadDock(enabled, ANIMATION_STATUS, () => JSON.parse(JSON.stringify(live)), undefined, { document: makeDoc(listeners) });
 		dock.apply({
 			get: (name) => (name === "slots"
 				? { inject: () => {}, register: () => () => {} }
@@ -4537,7 +4532,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 			removeEventListener() {},
 		};
 		const status = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, undefined, Object.assign({ document: doc, speech }, opts || {}));
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, Object.assign({ document: doc, speech }, opts || {}));
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		let lastHtml = "";
@@ -4636,7 +4631,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 		const enabledSrc = {};
 		for (const f of FEATURES) enabledSrc[f.id] = f.id === "notify";
 		const statusSrc = () => JSON.parse(JSON.stringify({ active: liveMatrixSrc.active, recent: liveMatrixSrc.recent, config: liveMatrixSrc.config }));
-		const loadedSrc = loadDock(enabledSrc, ANIMATION_STATUS, statusSrc, undefined, undefined, { store: {
+		const loadedSrc = loadDock(enabledSrc, ANIMATION_STATUS, statusSrc, undefined, { store: {
 			"dsh-dock/notify/config-source/v1": "client",
 			"dsh-dock/notify/client-config/v1": JSON.stringify({ eventMatrix: { "dingtalk:complete": false, "card:complete": true } }),
 		} });
@@ -4885,7 +4880,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 	for (const f of FEATURES) enabled[f.id] = f.id === "notify";
 	const status = JSON.parse(JSON.stringify(NOTIFY_STATUS));
 	status.config.voiceNotify = true;
-	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, undefined, {
+	const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, {
 		store: { "dsh-dock/notify/voice-client/v1": "1" },
 	});
 	const reg = regs.find((r) => r.def && r.def.name === "settings.section" && r.def.id === "dsh-dock");
@@ -4931,7 +4926,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 			removeEventListener() {},
 		};
 		const status = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, undefined, Object.assign({ document: doc }, opts || {}));
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, Object.assign({ document: doc }, opts || {}));
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		let lastHtml = "";
@@ -5028,7 +5023,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 		};
 		const speech = makeSpeechStub();
 		const status = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, undefined, { document: doc, speech });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, { document: doc, speech });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		const poke = async () => {
@@ -5346,7 +5341,7 @@ if (!/\.dockchip-bar\{[^}]*border-radius:12px/.test(bundle)) issues.push("顶部
 		};
 		const speech = makeSpeechStub();
 		const status = () => JSON.parse(JSON.stringify({ active: live.active, recent: live.recent, config: live.config }));
-		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, undefined, { document: doc, speech });
+		const { runtime, regs } = loadDock(enabled, ANIMATION_STATUS, status, undefined, { document: doc, speech });
 		const overlays = regs.find((r) => r.def && r.def.id === "dsh-dock-feature-overlays");
 		const node = runtime.react.createElement(overlays.comp, null);
 		const poke = async () => {

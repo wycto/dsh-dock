@@ -9,8 +9,7 @@
 //
 // 设计取向：不做满屏粒子彩带，动效全部走主题变量（暗/亮色自适应）、低透明度、慢节奏。
 // 通知（页内卡片 / 提示音 / 系统通知 / 钉钉飞书推送）独立在 features/notify/，
-// 运行状态（进行中任务与最近完成）独立在 features/runstate/：三个功能各自启停、互不依赖，
-// 会话级任务追踪在宿主侧共用一份。
+// 动画与通知各自启停、互不依赖，会话级任务追踪在宿主侧共用一份。
 //
 // Host 通信：fetch('dsh-dock/animation/<method>')（见 features/animation/host.js）。
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -69,7 +68,7 @@ const PHASE_COLORS = { think: "#2f6fed", write: "#0d9488", code: "#b45309", sear
 function phaseColor(p) { return PHASE_COLORS[p] || "#2f6fed"; }
 
 // ---------- 结束原因 ----------
-// （结束原因的展示文案随「运行状态」页一起搬去 features/runstate/，这里只保留动效判断用的成功判定）
+// 这里只保留动效判断用的成功判定。
 function isSuccessReason(reason) {
 	return !reason || reason === "completed";
 }
@@ -1349,18 +1348,11 @@ function AnimationView(props) {
 		);
 	}
 	if (saveErr) rows.push(<div key="err" className="dkan-note dkan-err">{saveErr}</div>);
-	// 运行状态（进行中任务 / 最近完成 / 等待确认）已独立成左侧菜单项，这里只留一句指路
-	rows.push(
-		<div key="hint" className="dkan-note">
-			任务运行状态（进行中任务、阶段、Token、等人介入（等批准 / 等回答）与最近完成）已独立成左侧「运行状态」菜单；本页只负责动效。
-		</div>
-	);
 	return <div className="dkan-root">{rows}</div>;
 }
 
 // ---------- 首页总揽概要 ----------
-// 任务进行中 / 空闲这类任务信息归【运行状态】模块，这里只报动画自身的状态：
-// 动效开关 + 当前模式（桌面伙伴另报大小），与面板页开关一一对应。
+// 这里只报动画自身的状态：动效开关 + 当前模式（桌面伙伴另报大小），与面板页开关一一对应。
 function AnimationStat(props) {
 	const snap = useAnimation(props && props.ctx);
 	const st = snap.status;
@@ -1745,7 +1737,7 @@ export const feature = {
 	name: "任务动画",
 	order: 130,
 	accent: "#f472b6",
-	description: "19 种任务运行动画：速度随任务活动联动，配置持久化（通知见「任务通知」，任务状态见「运行状态」）",
+	description: "19 种任务运行动画：速度随任务活动联动，配置持久化（通知见「任务通知」）",
 	css,
 	View: AnimationView,
 	HomeStat: AnimationStat,

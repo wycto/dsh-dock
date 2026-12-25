@@ -2154,7 +2154,7 @@ __export(client_exports, {
   writePickedRepos: () => writePickedRepos
 });
 module.exports = __toCommonJS(client_exports);
-var import_react24 = __toESM(require("react"), 1);
+var import_react23 = __toESM(require("react"), 1);
 
 // src/shared.js
 var import_react = __toESM(require("react"), 1);
@@ -2354,9 +2354,6 @@ function taskQuestions(task) {
 }
 function taskWaiting(task) {
   return taskApprovals(task).length > 0 || taskQuestions(task).length > 0;
-}
-function waitingCountOf(active) {
-  return (active || []).reduce((n, t) => n + taskApprovals(t).length + taskQuestions(t).length, 0);
 }
 var TASK_STALL_MS = 18e3;
 var TASK_BUSY_MS = 18e4;
@@ -6989,9 +6986,6 @@ function AnimationView(props) {
     );
   }
   if (saveErr) rows.push(/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dkan-note dkan-err", children: saveErr }, "err"));
-  rows.push(
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dkan-note", children: "\u4EFB\u52A1\u8FD0\u884C\u72B6\u6001\uFF08\u8FDB\u884C\u4E2D\u4EFB\u52A1\u3001\u9636\u6BB5\u3001Token\u3001\u7B49\u4EBA\u4ECB\u5165\uFF08\u7B49\u6279\u51C6 / \u7B49\u56DE\u7B54\uFF09\u4E0E\u6700\u8FD1\u5B8C\u6210\uFF09\u5DF2\u72EC\u7ACB\u6210\u5DE6\u4FA7\u300C\u8FD0\u884C\u72B6\u6001\u300D\u83DC\u5355\uFF1B\u672C\u9875\u53EA\u8D1F\u8D23\u52A8\u6548\u3002" }, "hint")
-  );
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dkan-root", children: rows });
 }
 function AnimationStat(props) {
@@ -7375,7 +7369,7 @@ var feature5 = {
   name: "\u4EFB\u52A1\u52A8\u753B",
   order: 130,
   accent: "#f472b6",
-  description: "19 \u79CD\u4EFB\u52A1\u8FD0\u884C\u52A8\u753B\uFF1A\u901F\u5EA6\u968F\u4EFB\u52A1\u6D3B\u52A8\u8054\u52A8\uFF0C\u914D\u7F6E\u6301\u4E45\u5316\uFF08\u901A\u77E5\u89C1\u300C\u4EFB\u52A1\u901A\u77E5\u300D\uFF0C\u4EFB\u52A1\u72B6\u6001\u89C1\u300C\u8FD0\u884C\u72B6\u6001\u300D\uFF09",
+  description: "19 \u79CD\u4EFB\u52A1\u8FD0\u884C\u52A8\u753B\uFF1A\u901F\u5EA6\u968F\u4EFB\u52A1\u6D3B\u52A8\u8054\u52A8\uFF0C\u914D\u7F6E\u6301\u4E45\u5316\uFF08\u901A\u77E5\u89C1\u300C\u4EFB\u52A1\u901A\u77E5\u300D\uFF09",
   css: css2,
   View: AnimationView,
   HomeStat: AnimationStat,
@@ -9332,9 +9326,6 @@ function NotifyView(props) {
     }
   }
   if (saveErr) rows.push(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "dknt-note dknt-err", children: saveErr }, "err"));
-  rows.push(
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "dknt-note", children: "\u4EFB\u52A1\u8FD0\u884C\u72B6\u6001\uFF08\u8FDB\u884C\u4E2D\u4EFB\u52A1\u3001\u7B49\u4EBA\u4ECB\u5165\uFF08\u7B49\u6279\u51C6 / \u7B49\u56DE\u7B54\uFF09\u4E0E\u6700\u8FD1\u5B8C\u6210\uFF09\u5DF2\u72EC\u7ACB\u6210\u5DE6\u4FA7\u300C\u8FD0\u884C\u72B6\u6001\u300D\u83DC\u5355\uFF1B\u672C\u9875\u53EA\u8D1F\u8D23\u7ED3\u675F\u4E0E\u9700\u786E\u8BA4 / \u9700\u56DE\u7B54\u65F6\u7684\u63D0\u9192\u3002" }, "hint")
-  );
   return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "dknt-root", children: rows });
 }
 function NotifyStat(props) {
@@ -9484,239 +9475,8 @@ var feature6 = {
   Overlay: NotifyOverlay
 };
 
-// features/runstate/view.jsx
-var import_react8 = require("react");
-var import_jsx_runtime4 = require("react/jsx-runtime");
-function rpcCall4(method, args) {
-  return fetch("dsh-dock/runstate/" + method, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(args === void 0 ? {} : args)
-  }).then(async (res) => {
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data && data.ok === true) return data.data;
-    if (res.status === 405 || res.status === 404) {
-      throw new Error("\u5BBF\u4E3B\u4FA7\u6CA1\u6709\u300C\u8FD0\u884C\u72B6\u6001\u300D\u63A5\u53E3\uFF1A\u5BBF\u4E3B\u8FDB\u7A0B\u53EF\u80FD\u662F\u65E7\u7248\u672C\uFF0C\u6216\u8BE5\u529F\u80FD\u5728\u5BBF\u4E3B\u4FA7\u672A\u542F\u7528\uFF08\u91CD\u542F dsh web\uFF0C\u6216\u628A\u529F\u80FD\u575E\u91CC\u7684\u5F00\u5173\u5173\u6389\u518D\u6253\u5F00\uFF09");
-    }
-    if (data && data.ok === false) throw new Error(data.error && data.error.message || "HTTP " + res.status);
-    throw new Error("HTTP " + res.status + (data && data.error && data.error.message ? ": " + data.error.message : ""));
-  });
-}
-var END_LABELS2 = {
-  completed: { label: "\u5B8C\u6210", cls: "ok" },
-  error: { label: "\u51FA\u9519", cls: "err" },
-  aborted: { label: "\u5DF2\u4E2D\u6B62", cls: "warn" },
-  blocked: { label: "\u53D7\u963B", cls: "warn" },
-  "max-tokens": { label: "\u8FBE\u8F93\u51FA\u4E0A\u9650", cls: "warn" },
-  interrupted: { label: "\u4E2D\u65AD", cls: "warn" }
-};
-function endInfo2(reason) {
-  return END_LABELS2[reason] || END_LABELS2.completed;
-}
-var PHASE_LABELS2 = { think: "\u601D\u8003\u4E2D", write: "\u8F93\u51FA\u4E2D", code: "\u7F16\u5199\u4EE3\u7801", search: "\u67E5\u8D44\u6599" };
-function phaseLabel2(p) {
-  return PHASE_LABELS2[p] || "\u5DE5\u4F5C\u4E2D";
-}
-function fmtCompact3(n) {
-  n = Number(n) || 0;
-  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
-  return String(Math.round(n));
-}
-function fmtDur2(ms) {
-  const s = Math.max(0, Math.round((ms || 0) / 1e3));
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-  if (h > 0) return h + "\u5C0F\u65F6" + m + "\u5206" + sec + "\u79D2";
-  if (m > 0) return m + "\u5206" + sec + "\u79D2";
-  return sec + "\u79D2";
-}
-function fmtClock2(ms) {
-  const s = Math.max(0, Math.floor((ms || 0) / 1e3));
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-  const p = (x) => String(x).padStart(2, "0");
-  return h > 0 ? h + ":" + p(m) + ":" + p(sec) : p(m) + ":" + p(sec);
-}
-function fmtTime3(ts) {
-  if (!ts) return "";
-  const d = new Date(ts);
-  const p = (x) => String(x).padStart(2, "0");
-  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
-}
-function truncate3(str, max) {
-  if (!str) return "";
-  return String(str).length > max ? String(str).slice(0, max) + "\u2026" : str;
-}
-var runStateStore = {
-  snap: { status: null, loading: false, error: null },
-  listeners: /* @__PURE__ */ new Set(),
-  subscribe(fn) {
-    this.listeners.add(fn);
-    return () => {
-      this.listeners.delete(fn);
-    };
-  },
-  emit() {
-    for (const fn of this.listeners) fn();
-  },
-  refresh() {
-    if (this.snap.loading) return Promise.resolve();
-    this.snap = Object.assign({}, this.snap, { loading: true });
-    this.emit();
-    return rpcCall4("status").then((data) => {
-      this.snap = { status: data, loading: false, error: null };
-      this.emit();
-    }).catch((e) => {
-      this.snap = Object.assign({}, this.snap, { loading: false, error: e && e.message || String(e) });
-      this.emit();
-    });
-  }
-};
-function useRunState() {
-  const [snap, setSnap] = (0, import_react8.useState)(runStateStore.snap);
-  (0, import_react8.useEffect)(() => runStateStore.subscribe(() => setSnap(runStateStore.snap)), []);
-  return snap;
-}
-function waitingOf(active) {
-  return waitingCountOf(active);
-}
-function TaskCard(props) {
-  const t = props.t;
-  const info = endInfo2(t.endReason);
-  const waiting = !props.done && taskWaiting(t);
-  const approvals = taskApprovals(t);
-  const questions = taskQuestions(t);
-  const waitLabel = approvals.length > 0 ? "\u7B49\u5F85\u786E\u8BA4" : questions.length > 0 ? "\u7B49\u5F85\u56DE\u7B54" : "";
-  const waitDetail = approvals.length > 0 ? approvals.map((a) => (a && a.toolName ? a.toolName : "\u672A\u77E5\u5DE5\u5177") + (a && a.reason ? "\uFF1A" + truncate3(a.reason, 80) : "")).join("\uFF1B") : questions.map((q) => (q && q.header ? q.header : "\u63D0\u95EE") + (q && q.question ? "\uFF1A" + truncate3(q.question, 80) : "")).join("\uFF1B");
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-task", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-task-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-task-title", title: t.title, children: t.title || "(\u65E0\u6807\u9898)" }),
-      props.done ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-tag " + info.cls, children: info.label }) : waiting ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-tag warn", children: waitLabel }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-tag on", children: phaseLabel2(t.phase) })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-task-meta", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: (t.models && t.models.length ? t.models.join(", ") : "\u672A\u77E5") + (t.provider ? "\uFF08" + t.provider + "\uFF09" : "") }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: props.done ? fmtDur2(t.duration) : fmtClock2(t.elapsed) }),
-      "turns" in t ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u56DE\u5408 " + (t.turns || 0) + " \xB7 \u6B65\u9AA4 " + (t.steps || 0) + (t.toolCalls ? " \xB7 \u5DE5\u5177 " + t.toolCalls : "") }) : null,
-      t.totalTokens ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u21A7" + fmtCompact3(t.inputTokens) + " \u21A5" + fmtCompact3(t.outputTokens) }) : null,
-      props.done && t.endTime ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: fmtTime3(t.endTime) }) : null
-    ] }),
-    waiting && waitDetail ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-task-wait", children: waitDetail }) : null,
-    props.done && t.errorMessage ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-task-err", children: truncate3(t.errorMessage, 120) }) : null
-  ] });
-}
-function RunStateView() {
-  const snap = useRunState();
-  const st = snap.status;
-  const active = st && st.active ? st.active : [];
-  const recent = st && st.recent ? st.recent.slice(0, 10) : [];
-  const waitingCount = waitingOf(active);
-  const waitApprovals = (active || []).reduce((n, t) => n + taskApprovals(t).length, 0);
-  const waitQuestions = (active || []).reduce((n, t) => n + taskQuestions(t).length, 0);
-  const waitBannerHint = waitApprovals > 0 && waitQuestions > 0 ? waitApprovals + " \u9879\u7B49\u6279\u51C6\u3001" + waitQuestions + " \u9879\u7B49\u4F60\u56DE\u7B54" : waitApprovals > 0 ? "\u4EFB\u52A1\u505C\u5728\u9700\u8981\u4F60\u6279\u51C6\u7684\u6B65\u9AA4\u4E0A" : "\u4EFB\u52A1\u5728\u7B49\u4F60\u56DE\u7B54\u95EE\u9898";
-  (0, import_react8.useEffect)(() => {
-    let stopped = false;
-    let timer = null;
-    const loop = async () => {
-      await runStateStore.refresh();
-      if (stopped) return;
-      const s = runStateStore.snap;
-      timer = setTimeout(loop, s.error ? 15e3 : s.status && s.status.active && s.status.active.length > 0 ? 2e3 : 8e3);
-    };
-    loop();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
-  const sub = snap.error ? "\u72B6\u6001\u62C9\u53D6\u5931\u8D25\uFF1A" + snap.error : !st ? snap.loading ? "\u6B63\u5728\u62C9\u53D6\u4EFB\u52A1\u72B6\u6001\u2026" : "\u7B49\u5F85\u4EFB\u52A1\u72B6\u6001" : waitingCount > 0 ? waitingCount + " \u9879\u7B49\u4F60\u4ECB\u5165 \xB7 " + active.length + " \u4E2A\u4EFB\u52A1\u8FDB\u884C\u4E2D" : active.length > 0 ? active.length + " \u4E2A\u4EFB\u52A1\u8FDB\u884C\u4E2D" : recent.length > 0 ? "\u7A7A\u95F2 \xB7 \u663E\u793A\u6700\u8FD1\u5B8C\u6210" : "\u7A7A\u95F2 \xB7 \u6682\u65E0\u4EFB\u52A1\u8BB0\u5F55";
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-root", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-sec", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-sec-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-sec-title", children: "\u8FD0\u884C\u72B6\u6001" }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-sec-sub", children: sub }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "dkrs-refresh", onClick: () => runStateStore.refresh(), children: snap.loading ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0" })
-    ] }),
-    waitingCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dkrs-waitbanner", children: [
-      "\u270B ",
-      waitingCount,
-      " \u9879\u7B49\u4F60\u4ECB\u5165\uFF1A",
-      waitBannerHint,
-      "\uFF0C\u8BF7\u5728\u4F1A\u8BDD\u91CC\u5904\u7406\u540E\u7EE7\u7EED\u3002"
-    ] }) : null,
-    active.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-tasks", children: active.map((t) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(TaskCard, { t }, t.sessionId)) }) : null,
-    !snap.error && active.length === 0 && recent.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-note", children: "\u53D1\u8D77\u65B0\u4F1A\u8BDD\u4EFB\u52A1\u540E\uFF0C\u8FD9\u91CC\u4F1A\u663E\u793A\u8FDB\u884C\u4E2D\u4E0E\u6700\u8FD1\u5B8C\u6210\u7684\u4EFB\u52A1\uFF08\u52A8\u6548\u89C1\u5DE6\u4FA7\u300C\u4EFB\u52A1\u52A8\u753B\u300D\uFF0C\u63D0\u9192\u89C1\u300C\u4EFB\u52A1\u901A\u77E5\u300D\uFF09\u3002" }) : null,
-    active.length === 0 && recent.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-note", children: "\u5F53\u524D\u6CA1\u6709\u8FDB\u884C\u4E2D\u7684\u4EFB\u52A1\u3002" }) : null,
-    recent.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-done-title", children: "\u6700\u8FD1\u5B8C\u6210" }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-tasks dkrs-tasks-done", children: recent.map((t) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(TaskCard, { t, done: true }, t.sessionId + ":" + t.endTime)) })
-    ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dkrs-note dkrs-foot", children: "\u672C\u9875\u53EA\u8BFB\uFF1A\u6570\u636E\u6765\u81EA\u5BBF\u4E3B\u4FA7\u4F1A\u8BDD\u7EA7\u4EFB\u52A1\u8FFD\u8E2A\uFF0C\u4E0E\u300C\u4EFB\u52A1\u52A8\u753B\u300D\u300C\u4EFB\u52A1\u901A\u77E5\u300D\u5171\u7528\u540C\u4E00\u4EFD\uFF08\u4E09\u4E2A\u529F\u80FD\u53EF\u5404\u81EA\u542F\u505C\uFF09\u3002 \u52A8\u6548\u5728\u300C\u4EFB\u52A1\u52A8\u753B\u300D\uFF0C\u7ED3\u675F / \u9700\u786E\u8BA4\u63D0\u9192\u5728\u300C\u4EFB\u52A1\u901A\u77E5\u300D\u3002" })
-  ] }) });
-}
-function RunStateStat(props) {
-  const snap = useRunState();
-  (0, import_react8.useEffect)(() => {
-    if (!runStateStore.snap.status) runStateStore.refresh();
-  }, []);
-  const st = snap.status;
-  if (snap.error) return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dkrs-err", children: "\u8FD0\u884C\u72B6\u6001\u4E0D\u53EF\u7528\uFF08\u5BBF\u4E3B\u9700\u91CD\u542F\u52A0\u8F7D\u8FD0\u884C\u72B6\u6001\u8DEF\u7531\uFF09" });
-  if (!st) return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u7B49\u5F85\u4EFB\u52A1\u72B6\u6001\u2026" });
-  const active = st.active || [];
-  const waiting = waitingOf(active);
-  if (waiting > 0) return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "dkrs-warn", children: [
-    "\u270B ",
-    waiting,
-    " \u9879\u7B49\u4F60\u4ECB\u5165 \xB7 ",
-    active.length,
-    " \u4E2A\u4EFB\u52A1\u8FDB\u884C\u4E2D"
-  ] });
-  if (active.length > 0) {
-    return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: active.length + " \u4E2A\u4EFB\u52A1\u8FDB\u884C\u4E2D \xB7 " + fmtDur2(Math.max(...active.map((x) => x.elapsed || 0))) });
-  }
-  const last = (st.recent || [])[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: last ? "\u7A7A\u95F2 \xB7 \u6700\u8FD1\u5B8C\u6210 " + truncate3(last.title, 24) : "\u7A7A\u95F2 \xB7 \u6682\u65E0\u4EFB\u52A1\u8BB0\u5F55" });
-}
-var css4 = [
-  ".dkrs-root{display:flex;flex-direction:column;gap:10px;}",
-  ".dkrs-note{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6;}",
-  ".dkrs-err{color:var(--dsw-alias-state-error-primary);}",
-  ".dkrs-warn{color:var(--dk-warn);}",
-  ".dkrs-foot{border-top:1px solid var(--dsw-alias-border-l1);padding-top:8px;font-size:11px;}",
-  ".dkrs-sec{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;}",
-  ".dkrs-sec-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
-  ".dkrs-sec-title{font-weight:600;font-size:13px;color:var(--dsw-alias-label-primary);flex:none;}",
-  ".dkrs-sec-sub{font-size:11px;color:var(--dsw-alias-label-tertiary);flex:1;min-width:120px;}",
-  ".dkrs-refresh{cursor:pointer;flex:none;color:var(--dsw-alias-label-primary);background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:2px 10px;font-family:inherit;font-size:12px;}",
-  ".dkrs-refresh:hover{background:var(--dsw-alias-interactive-bg-hover);}",
-  // 等人介入横幅：琥珀描边，常驻在列表上方（任务卡各自也带「等待确认」/「等待回答」标签）
-  ".dkrs-waitbanner{border:1px solid color-mix(in srgb,var(--dk-warn) 45%,transparent);background:color-mix(in srgb,var(--dk-warn) 10%,transparent);color:var(--dk-warn);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.6;}",
-  ".dkrs-done-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}",
-  // 任务列表
-  ".dkrs-tasks{display:flex;flex-direction:column;gap:6px;}",
-  ".dkrs-tasks-done{border-top:1px dashed var(--dsw-alias-border-l2);padding-top:6px;}",
-  ".dkrs-task{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:3px;}",
-  ".dkrs-task-head{display:flex;align-items:center;gap:8px;min-width:0;}",
-  ".dkrs-task-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-  ".dkrs-task-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-tertiary);}",
-  ".dkrs-task-wait{font-size:11px;color:var(--dk-warn);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-  ".dkrs-task-err{font-size:11px;color:var(--dsw-alias-state-error-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-  ".dkrs-tag{flex:none;font-size:10px;border-radius:999px;padding:0 8px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);}",
-  ".dkrs-tag.on{color:var(--dk-accent);border-color:currentColor;}",
-  ".dkrs-tag.ok{color:var(--dsw-alias-state-success-primary);border-color:currentColor;}",
-  ".dkrs-tag.err{color:var(--dsw-alias-state-error-primary);border-color:currentColor;}",
-  ".dkrs-tag.warn{color:var(--dk-warn);border-color:currentColor;}"
-].join("\n");
-var feature7 = {
-  id: "runstate",
-  name: "\u8FD0\u884C\u72B6\u6001",
-  order: 150,
-  accent: "#38bdf8",
-  description: "\u4EFB\u52A1\u8FD0\u884C\u72B6\u6001\u4E00\u89C8\uFF1A\u8FDB\u884C\u4E2D\u4EFB\u52A1\u7684\u9636\u6BB5 / \u8017\u65F6 / Token / \u7B49\u4EBA\u4ECB\u5165\uFF08\u7B49\u6279\u51C6 / \u7B49\u56DE\u7B54\uFF09\u4E0E\u6700\u8FD1\u5B8C\u6210\u8BB0\u5F55\uFF08\u53EA\u8BFB\uFF09",
-  css: css4,
-  View: RunStateView,
-  HomeStat: RunStateStat
-};
-
 // features/tts/view.jsx
-var import_react9 = __toESM(require("react"), 1);
+var import_react8 = __toESM(require("react"), 1);
 function synth() {
   try {
     const g = typeof globalThis !== "undefined" ? globalThis : null;
@@ -9816,8 +9576,8 @@ function subscribeConfig(fn) {
   };
 }
 function useConfig() {
-  const [, force] = (0, import_react9.useState)(0);
-  (0, import_react9.useEffect)(() => subscribeConfig(() => force((n) => n + 1)), []);
+  const [, force] = (0, import_react8.useState)(0);
+  (0, import_react8.useEffect)(() => subscribeConfig(() => force((n) => n + 1)), []);
   return configStore.value;
 }
 var HOST_SAVE_DEBOUNCE_MS = 400;
@@ -10038,8 +9798,8 @@ function subscribeEngine(fn) {
   };
 }
 function useEngineState() {
-  const [snap, setSnap] = (0, import_react9.useState)(engineSnapshot());
-  (0, import_react9.useEffect)(() => subscribeEngine(() => setSnap(engineSnapshot())), []);
+  const [snap, setSnap] = (0, import_react8.useState)(engineSnapshot());
+  (0, import_react8.useEffect)(() => subscribeEngine(() => setSnap(engineSnapshot())), []);
   return snap;
 }
 function setEngineState(next) {
@@ -10218,7 +9978,7 @@ function closingMarkdown(owner) {
   for (const b of blocks) if (b && b.kind === "text" && typeof b.text === "string") parts.push(b.text);
   return parts.join("");
 }
-var ICON_SPEAKER = import_react9.default.createElement(
+var ICON_SPEAKER = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10229,11 +9989,11 @@ var ICON_SPEAKER = import_react9.default.createElement(
     strokeLinejoin: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("path", { d: "M11 5 6 9H3v6h3l5 4z" }),
-  import_react9.default.createElement("path", { d: "M15.5 8.5a5 5 0 0 1 0 7" }),
-  import_react9.default.createElement("path", { d: "M18.5 5.5a9 9 0 0 1 0 13" })
+  import_react8.default.createElement("path", { d: "M11 5 6 9H3v6h3l5 4z" }),
+  import_react8.default.createElement("path", { d: "M15.5 8.5a5 5 0 0 1 0 7" }),
+  import_react8.default.createElement("path", { d: "M18.5 5.5a9 9 0 0 1 0 13" })
 );
-var ICON_PAUSE = import_react9.default.createElement(
+var ICON_PAUSE = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10243,10 +10003,10 @@ var ICON_PAUSE = import_react9.default.createElement(
     strokeLinecap: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("path", { d: "M9 6v12" }),
-  import_react9.default.createElement("path", { d: "M15 6v12" })
+  import_react8.default.createElement("path", { d: "M9 6v12" }),
+  import_react8.default.createElement("path", { d: "M15 6v12" })
 );
-var ICON_RESUME = import_react9.default.createElement(
+var ICON_RESUME = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10257,9 +10017,9 @@ var ICON_RESUME = import_react9.default.createElement(
     strokeLinejoin: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("path", { d: "M8 5.5v13l11-6.5z" })
+  import_react8.default.createElement("path", { d: "M8 5.5v13l11-6.5z" })
 );
-var ICON_RESTART = import_react9.default.createElement(
+var ICON_RESTART = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10270,11 +10030,11 @@ var ICON_RESTART = import_react9.default.createElement(
     strokeLinejoin: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("path", { d: "M3.5 8.5V4.5" }),
-  import_react9.default.createElement("path", { d: "M3.5 8.5h4" }),
-  import_react9.default.createElement("path", { d: "M5.6 5.1a8.5 8.5 0 1 1-2.1 5.4" })
+  import_react8.default.createElement("path", { d: "M3.5 8.5V4.5" }),
+  import_react8.default.createElement("path", { d: "M3.5 8.5h4" }),
+  import_react8.default.createElement("path", { d: "M5.6 5.1a8.5 8.5 0 1 1-2.1 5.4" })
 );
-var ICON_STOP = import_react9.default.createElement(
+var ICON_STOP = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10284,9 +10044,9 @@ var ICON_STOP = import_react9.default.createElement(
     strokeLinejoin: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("rect", { x: "6.5", y: "6.5", width: "11", height: "11", rx: "2" })
+  import_react8.default.createElement("rect", { x: "6.5", y: "6.5", width: "11", height: "11", rx: "2" })
 );
-var ICON_GEAR = import_react9.default.createElement(
+var ICON_GEAR = import_react8.default.createElement(
   "svg",
   {
     viewBox: "0 0 24 24",
@@ -10297,14 +10057,14 @@ var ICON_GEAR = import_react9.default.createElement(
     strokeLinejoin: "round",
     "aria-hidden": "true"
   },
-  import_react9.default.createElement("circle", { cx: "12", cy: "12", r: "3.2" }),
-  import_react9.default.createElement("path", { d: "M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" })
+  import_react8.default.createElement("circle", { cx: "12", cy: "12", r: "3.2" }),
+  import_react8.default.createElement("path", { d: "M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" })
 );
 function TtsQuickPop(props) {
   const cfg = useConfig();
   const anchor = props.anchor || { x: 120, y: 120 };
-  const boxRef = (0, import_react9.useRef)(null);
-  (0, import_react9.useEffect)(() => {
+  const boxRef = (0, import_react8.useRef)(null);
+  (0, import_react8.useEffect)(() => {
     if (typeof document === "undefined") return void 0;
     const onDown = (e) => {
       if (boxRef.current && !boxRef.current.contains(e.target)) props.onClose();
@@ -10322,7 +10082,7 @@ function TtsQuickPop(props) {
   const vw = typeof globalThis !== "undefined" && globalThis.innerWidth ? globalThis.innerWidth : 1440;
   const left = Math.max(8, Math.min(anchor.x - 4, vw - 256));
   const portalTarget = typeof document !== "undefined" && document.body ? document.body : null;
-  const pop = import_react9.default.createElement(
+  const pop = import_react8.default.createElement(
     "div",
     {
       ref: boxRef,
@@ -10331,11 +10091,11 @@ function TtsQuickPop(props) {
       role: "dialog",
       "aria-label": "\u6717\u8BFB\u5FEB\u901F\u8BBE\u7F6E"
     },
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-pop-h" },
-      import_react9.default.createElement("b", null, "\u6717\u8BFB\u8BBE\u7F6E"),
-      import_react9.default.createElement("button", {
+      import_react8.default.createElement("b", null, "\u6717\u8BFB\u8BBE\u7F6E"),
+      import_react8.default.createElement("button", {
         type: "button",
         className: "dktts-pop-x",
         "aria-label": "\u5173\u95ED",
@@ -10343,11 +10103,11 @@ function TtsQuickPop(props) {
         onClick: props.onClose
       }, "\u2715")
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-pop-row" },
-      import_react9.default.createElement("span", null, "\u8BED\u901F"),
-      import_react9.default.createElement("input", {
+      import_react8.default.createElement("span", null, "\u8BED\u901F"),
+      import_react8.default.createElement("input", {
         type: "range",
         min: "0.5",
         max: "2",
@@ -10356,13 +10116,13 @@ function TtsQuickPop(props) {
         "aria-label": "\u8BED\u901F",
         onChange: (e) => setConfig({ rate: Number(e.target.value) || 1 })
       }),
-      import_react9.default.createElement("span", { className: "dktts-pop-val" }, cfg.rate.toFixed(2) + "\xD7")
+      import_react8.default.createElement("span", { className: "dktts-pop-val" }, cfg.rate.toFixed(2) + "\xD7")
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-pop-row" },
-      import_react9.default.createElement("span", null, "\u97F3\u91CF"),
-      import_react9.default.createElement("input", {
+      import_react8.default.createElement("span", null, "\u97F3\u91CF"),
+      import_react8.default.createElement("input", {
         type: "range",
         min: "0",
         max: "1",
@@ -10371,13 +10131,13 @@ function TtsQuickPop(props) {
         "aria-label": "\u97F3\u91CF",
         onChange: (e) => setConfig({ volume: Number(e.target.value) })
       }),
-      import_react9.default.createElement("span", { className: "dktts-pop-val" }, Math.round(cfg.volume * 100) + "%")
+      import_react8.default.createElement("span", { className: "dktts-pop-val" }, Math.round(cfg.volume * 100) + "%")
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-pop-foot" },
-      import_react9.default.createElement("span", { className: "dktts-pop-tip" }, "\u4E0B\u4E00\u53E5\u8D77\u751F\u6548"),
-      import_react9.default.createElement("button", {
+      import_react8.default.createElement("span", { className: "dktts-pop-tip" }, "\u4E0B\u4E00\u53E5\u8D77\u751F\u6548"),
+      import_react8.default.createElement("button", {
         type: "button",
         className: "dktts-pop-more",
         onClick: () => {
@@ -10387,7 +10147,7 @@ function TtsQuickPop(props) {
       }, "\u66F4\u591A\u8BBE\u7F6E \u2192")
     )
   );
-  return portalTarget && typeof import_react9.default.createPortal === "function" ? import_react9.default.createPortal(pop, portalTarget) : pop;
+  return portalTarget && typeof import_react8.default.createPortal === "function" ? import_react8.default.createPortal(pop, portalTarget) : pop;
 }
 var AUTO_PLAY_FRESH_MS = 8e3;
 var BAD_END = { error: 1, aborted: 1, blocked: 1, "max-tokens": 1, interrupted: 1 };
@@ -10417,7 +10177,7 @@ function TtsTurnTail(props) {
   const active = hasText && eng.phase !== "idle" && eng.key === key;
   const paused = active && eng.phase === "paused";
   const playing = active && eng.phase === "playing";
-  (0, import_react9.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     ensureConfigLoaded();
   }, []);
   const startThis = () => {
@@ -10425,9 +10185,9 @@ function TtsTurnTail(props) {
     const plain = capSpeechText(plainForSpeech(md, configStore.value), configStore.value);
     speak({ key, text: plain, cfg: configStore.value, label: "\u7B2C " + (turnNo + 1) + " \u56DE\u5408" });
   };
-  const autoDoneRef = (0, import_react9.useRef)(false);
-  const [quick, setQuick] = (0, import_react9.useState)(null);
-  (0, import_react9.useEffect)(() => {
+  const autoDoneRef = (0, import_react8.useRef)(false);
+  const [quick, setQuick] = (0, import_react8.useState)(null);
+  (0, import_react8.useEffect)(() => {
     if (autoDoneRef.current) return;
     autoDoneRef.current = true;
     if (!hasText || !supported) return;
@@ -10475,10 +10235,10 @@ function TtsTurnTail(props) {
     ensureConfigLoaded();
     setQuick(rect2 ? { x: rect2.left, y: rect2.bottom } : { x: 120, y: 120 });
   };
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "div",
     { className: "dktts-tail" },
-    import_react9.default.createElement("button", {
+    import_react8.default.createElement("button", {
       type: "button",
       className: "dktts-btn" + (active ? " on" : "") + (supported ? "" : " off"),
       "aria-label": mainTitle,
@@ -10486,7 +10246,7 @@ function TtsTurnTail(props) {
       title: mainTitle,
       onClick: onMain
     }, playing ? ICON_PAUSE : paused ? ICON_RESUME : ICON_SPEAKER),
-    active ? import_react9.default.createElement("button", {
+    active ? import_react8.default.createElement("button", {
       type: "button",
       className: "dktts-btn",
       "aria-label": "\u91CD\u65B0\u6717\u8BFB",
@@ -10495,7 +10255,7 @@ function TtsTurnTail(props) {
         restartSpeech();
       }
     }, ICON_RESTART) : null,
-    active ? import_react9.default.createElement("button", {
+    active ? import_react8.default.createElement("button", {
       type: "button",
       className: "dktts-btn",
       "aria-label": "\u505C\u6B62",
@@ -10504,7 +10264,7 @@ function TtsTurnTail(props) {
         stopSpeech();
       }
     }, ICON_STOP) : null,
-    import_react9.default.createElement("button", {
+    import_react8.default.createElement("button", {
       type: "button",
       className: "dktts-btn" + (quick ? " on" : ""),
       "aria-label": "\u6717\u8BFB\u8BBE\u7F6E\uFF08\u8BED\u901F / \u97F3\u91CF\uFF09",
@@ -10512,22 +10272,22 @@ function TtsTurnTail(props) {
       title: "\u6717\u8BFB\u8BBE\u7F6E\uFF08\u8BED\u901F / \u97F3\u91CF\uFF09",
       onClick: openQuick
     }, ICON_GEAR),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "span",
       { className: "dktts-state" + (active ? " on" : "") },
       playing ? "\u6B63\u5728\u6717\u8BFB\u672C\u56DE\u5408" : paused ? "\u5DF2\u6682\u505C \xB7 \u70B9 \u25B6 \u7EE7\u7EED\uFF0C\u4E0D\u91CD\u5934" : ""
     ),
-    quick ? import_react9.default.createElement(TtsQuickPop, { anchor: quick, onClose: () => setQuick(null) }) : null
+    quick ? import_react8.default.createElement(TtsQuickPop, { anchor: quick, onClose: () => setQuick(null) }) : null
   );
 }
 function TtsOverlay() {
   const cfg = useConfig();
-  const seenRef = (0, import_react9.useRef)(null);
-  const primedRef = (0, import_react9.useRef)(false);
-  (0, import_react9.useEffect)(() => {
+  const seenRef = (0, import_react8.useRef)(null);
+  const primedRef = (0, import_react8.useRef)(false);
+  (0, import_react8.useEffect)(() => {
     ensureConfigLoaded();
   }, []);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     if (!cfg.autoPlay) return void 0;
     if (!ttsSupported()) return void 0;
     if (seenRef.current === null) seenRef.current = /* @__PURE__ */ new Set();
@@ -10590,17 +10350,17 @@ function TtsOverlay() {
   return null;
 }
 function TtsRow(props) {
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "div",
     { className: "dktts-row" },
-    import_react9.default.createElement("span", { className: "dktts-label" }, props.label),
-    import_react9.default.createElement("span", { className: "dktts-ctl" }, props.children),
-    props.note ? import_react9.default.createElement("span", { className: "dktts-note" }, props.note) : null
+    import_react8.default.createElement("span", { className: "dktts-label" }, props.label),
+    import_react8.default.createElement("span", { className: "dktts-ctl" }, props.children),
+    props.note ? import_react8.default.createElement("span", { className: "dktts-note" }, props.note) : null
   );
 }
 function TtsSwitch(props) {
   const on = props.value === true;
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "button",
     {
       type: "button",
@@ -10611,17 +10371,17 @@ function TtsSwitch(props) {
       title: on ? "\u5DF2\u542F\u7528\uFF08\u70B9\u51FB\u505C\u7528\uFF09" : "\u5DF2\u505C\u7528\uFF08\u70B9\u51FB\u542F\u7528\uFF09",
       onClick: () => props.onChange(!on)
     },
-    import_react9.default.createElement("span", { className: "dktts-sw-dot" }),
+    import_react8.default.createElement("span", { className: "dktts-sw-dot" }),
     on ? "\u542F\u7528" : "\u505C\u7528"
   );
 }
 function TtsView() {
   const cfg = useConfig();
   const eng = useEngineState();
-  const [, force] = (0, import_react9.useState)(0);
-  const [saved, setSaved] = (0, import_react9.useState)("");
-  const voices = (0, import_react9.useRef)(localVoices2());
-  (0, import_react9.useEffect)(() => {
+  const [, force] = (0, import_react8.useState)(0);
+  const [saved, setSaved] = (0, import_react8.useState)("");
+  const voices = (0, import_react8.useRef)(localVoices2());
+  (0, import_react8.useEffect)(() => {
     ensureConfigLoaded();
     const s = synth();
     if (!s || typeof s.addEventListener !== "function") return;
@@ -10641,7 +10401,7 @@ function TtsView() {
       }
     };
   }, []);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     if (voices.current.length === 0) {
       voices.current = localVoices2();
       force((n) => n + 1);
@@ -10678,101 +10438,101 @@ function TtsView() {
     if (zh.length) grouped.push(["\u4E2D\u6587\u97F3\u8272", zh]);
     if (other.length) grouped.push(["\u5176\u4ED6\u97F3\u8272", other]);
   }
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "div",
     { className: "dktts-root" },
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-intro" },
       "\u773C\u775B\u4E0D\u8212\u670D\u65F6\u8BA9 dsh \u628A\u56DE\u590D\u8BFB\u51FA\u6765\u3002\u7528\u7684\u662F",
-      import_react9.default.createElement("b", null, "\u6D4F\u89C8\u5668\u81EA\u5E26\u7684\u8BED\u97F3\u5408\u6210"),
+      import_react8.default.createElement("b", null, "\u6D4F\u89C8\u5668\u81EA\u5E26\u7684\u8BED\u97F3\u5408\u6210"),
       "\uFF08Web Speech API\uFF09\uFF0C\u58F0\u97F3\u4ECE\u4F60\u5F53\u524D\u8FD9\u53F0\u8BBE\u5907\u7684\u626C\u58F0\u5668\u51FA\u6765\uFF0C\u4E0D\u6D88\u8017 token\u3001\u4E0D\u7ECF\u8FC7\u670D\u52A1\u5668\u3002",
       "\u6BCF\u6761\u56DE\u590D\u4E0B\u65B9\u4F1A\u51FA\u73B0\u4E00\u4E2A",
-      import_react9.default.createElement("b", null, " \u{1F50A} \u5587\u53ED"),
+      import_react8.default.createElement("b", null, " \u{1F50A} \u5587\u53ED"),
       "\uFF0C\u70B9\u4E00\u4E0B\u5C31\u8BFB\u8FD9\u6761\uFF1B\u4E5F\u53EF\u4EE5\u6253\u5F00\u300C\u81EA\u52A8\u6717\u8BFB\u300D\uFF0C\u56DE\u5408\u7ED3\u675F\u540E\u76F4\u63A5\u8BFB\u6700\u540E\u4E00\u6761\u56DE\u590D\u3002"
     ),
-    !supported ? import_react9.default.createElement(
+    !supported ? import_react8.default.createElement(
       "div",
       { className: "dktts-warn" },
       "\u8FD9\u4E2A\u6D4F\u89C8\u5668\u4E0D\u63D0\u4F9B\u8BED\u97F3\u5408\u6210\u80FD\u529B\uFF08speechSynthesis \u4E0D\u53EF\u7528\uFF09\u3002\u6362 Chrome / Edge / Safari \u5373\u53EF\uFF1BLinux \u4E0A\u7684 Chromium \u9700\u8981\u88C5\u8BED\u97F3\u5305\uFF08\u5982 espeak-ng\uFF09\uFF0C\u6216\u5728\u7CFB\u7EDF\u8BBE\u7F6E\u91CC\u6DFB\u52A0\u8BED\u97F3\u3002"
     ) : null,
-    supported && list.length === 0 ? import_react9.default.createElement(
+    supported && list.length === 0 ? import_react8.default.createElement(
       "div",
       { className: "dktts-warn" },
       "\u672C\u673A\u6682\u65F6\u8BFB\u4E0D\u5230\u4EFB\u4F55\u97F3\u8272\u3002\u901A\u5E38\u662F\u7CFB\u7EDF\u8FD8\u6CA1\u88C5/\u6CA1\u542F\u7528\u8BED\u97F3\uFF1AWindows \u5230\u300C\u8BBE\u7F6E \u2192 \u65F6\u95F4\u548C\u8BED\u8A00 \u2192 \u8BED\u97F3\u300D\u6DFB\u52A0\u4E2D\u6587\u8BED\u97F3\uFF0CmacOS \u5230\u300C\u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u65E0\u969C\u788D \u2192 \u6717\u8BFB\u5185\u5BB9\u300D\u6DFB\u52A0\u97F3\u8272\uFF0C\u7136\u540E\u5237\u65B0\u9875\u9762\u3002"
     ) : null,
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-card" },
-      import_react9.default.createElement("div", { className: "dktts-card-h" }, "\u6717\u8BFB\u65F6\u673A"),
-      import_react9.default.createElement(TtsRow, {
+      import_react8.default.createElement("div", { className: "dktts-card-h" }, "\u6717\u8BFB\u65F6\u673A"),
+      import_react8.default.createElement(TtsRow, {
         label: "\u81EA\u52A8\u6717\u8BFB",
         note: "\u56DE\u5408\u7ED3\u675F\u540E\u81EA\u52A8\u8BFB\u6700\u540E\u4E00\u6761\u56DE\u590D\uFF1B\u4F60\u6B63\u5728\u770B\u7684\u8FD9\u6761\u4F1A\u8BDD\u624D\u8BFB\uFF0C\u540E\u53F0\u4F1A\u8BDD\u4E0D\u8BFB\u3002"
-      }, import_react9.default.createElement(TtsSwitch, {
+      }, import_react8.default.createElement(TtsSwitch, {
         label: "\u81EA\u52A8\u6717\u8BFB",
         value: cfg.autoPlay,
         onChange: (v) => patch({ autoPlay: v })
       })),
-      import_react9.default.createElement(TtsRow, {
+      import_react8.default.createElement(TtsRow, {
         label: "\u51FA\u9519 / \u4E2D\u6B62\u4E5F\u8BFB",
         note: "\u5173\u95ED\u540E\u53EA\u5728\u6B63\u5E38\u5B8C\u6210\u65F6\u8BFB\u3002"
-      }, import_react9.default.createElement(TtsSwitch, {
+      }, import_react8.default.createElement(TtsSwitch, {
         label: "\u51FA\u9519\u4E5F\u8BFB",
         value: cfg.autoPlayOnFinish,
         onChange: (v) => patch({ autoPlayOnFinish: v })
       })),
-      import_react9.default.createElement(TtsRow, {
+      import_react8.default.createElement(TtsRow, {
         label: "\u65B0\u5185\u5BB9\u6253\u65AD\u5F53\u524D\u6717\u8BFB",
         note: "\u5173\u95ED\u5219\u6392\u961F\uFF1A\u65B0\u7684\u90A3\u6761\u7B49\u5F53\u524D\u8BFB\u5B8C\u518D\u8BFB\uFF08\u53EA\u4FDD\u7559\u6700\u65B0\u4E00\u6761\uFF09\u3002"
-      }, import_react9.default.createElement(TtsSwitch, {
+      }, import_react8.default.createElement(TtsSwitch, {
         label: "\u6253\u65AD",
         value: cfg.interruptOnNew,
         onChange: (v) => patch({ interruptOnNew: v })
       }))
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-card" },
-      import_react9.default.createElement("div", { className: "dktts-card-h" }, "\u58F0\u97F3"),
-      import_react9.default.createElement(
+      import_react8.default.createElement("div", { className: "dktts-card-h" }, "\u58F0\u97F3"),
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u97F3\u8272", note: "\u97F3\u8272\u662F\u672C\u673A\u6D4F\u89C8\u5668\u7ED9\u7684\uFF0C\u6362\u8BBE\u5907\u53EF\u80FD\u8981\u91CD\u9009\u3002" },
-        import_react9.default.createElement(
+        import_react8.default.createElement(
           "select",
           {
             className: "dktts-select",
             value: cfg.voiceURI,
             onChange: (e) => patch({ voiceURI: e.target.value })
           },
-          import_react9.default.createElement("option", { value: "" }, "\u81EA\u52A8\uFF08\u6309\u8BED\u8A00\u6311\uFF09"),
-          grouped.map(([gname, vs]) => import_react9.default.createElement(
+          import_react8.default.createElement("option", { value: "" }, "\u81EA\u52A8\uFF08\u6309\u8BED\u8A00\u6311\uFF09"),
+          grouped.map(([gname, vs]) => import_react8.default.createElement(
             "optgroup",
             { key: gname, label: gname },
-            vs.map((v) => import_react9.default.createElement("option", {
+            vs.map((v) => import_react8.default.createElement("option", {
               key: v.voiceURI,
               value: v.voiceURI
             }, (v.name || v.voiceURI) + "\uFF08" + (v.lang || "?") + "\uFF09"))
           ))
         )
       ),
-      import_react9.default.createElement(
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u5F3A\u5236\u8BED\u8A00", note: "\u7559\u7A7A\u5219\u4E2D\u6587\u6587\u672C\u4F18\u5148\u6311\u4E2D\u6587\u97F3\u8272\u3002" },
-        import_react9.default.createElement(
+        import_react8.default.createElement(
           "select",
           {
             className: "dktts-select",
             value: cfg.lang,
             onChange: (e) => patch({ lang: e.target.value })
           },
-          import_react9.default.createElement("option", { value: "" }, "\u81EA\u52A8"),
-          ["zh-CN", "zh-TW", "en-US", "en-GB", "ja-JP", "ko-KR"].map((l) => import_react9.default.createElement("option", {
+          import_react8.default.createElement("option", { value: "" }, "\u81EA\u52A8"),
+          ["zh-CN", "zh-TW", "en-US", "en-GB", "ja-JP", "ko-KR"].map((l) => import_react8.default.createElement("option", {
             key: l,
             value: l
           }, l))
         )
       ),
-      import_react9.default.createElement(TtsSlider, {
+      import_react8.default.createElement(TtsSlider, {
         label: "\u8BED\u901F",
         suffix: cfg.rate.toFixed(2) + "\xD7",
         min: "0.5",
@@ -10782,7 +10542,7 @@ function TtsView() {
         aria: "\u8BED\u901F",
         onChange: (v) => patch({ rate: v })
       }),
-      import_react9.default.createElement(TtsSlider, {
+      import_react8.default.createElement(TtsSlider, {
         label: "\u97F3\u8C03",
         suffix: cfg.pitch.toFixed(2),
         min: "0",
@@ -10792,7 +10552,7 @@ function TtsView() {
         aria: "\u97F3\u8C03",
         onChange: (v) => patch({ pitch: v })
       }),
-      import_react9.default.createElement(TtsSlider, {
+      import_react8.default.createElement(TtsSlider, {
         label: "\u97F3\u91CF",
         suffix: Math.round(cfg.volume * 100) + "%",
         min: "0",
@@ -10803,24 +10563,24 @@ function TtsView() {
         onChange: (v) => patch({ volume: v })
       })
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-card" },
-      import_react9.default.createElement("div", { className: "dktts-card-h" }, "\u5FF5\u4EC0\u4E48\uFF08\u56DE\u590D\u6B63\u6587\u7684\u6E05\u6D17\uFF09"),
-      import_react9.default.createElement(
+      import_react8.default.createElement("div", { className: "dktts-card-h" }, "\u5FF5\u4EC0\u4E48\uFF08\u56DE\u590D\u6B63\u6587\u7684\u6E05\u6D17\uFF09"),
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u8DF3\u8FC7\u4EE3\u7801\u5757", note: "\u5173\u95ED\u5219\u8FDE\u4EE3\u7801\u4E00\u8D77\u5FF5\uFF08\u53EA\u53BB\u7B26\u53F7\uFF09\u3002" },
-        import_react9.default.createElement(TtsSwitch, { label: "\u8DF3\u8FC7\u4EE3\u7801\u5757", value: cfg.skipCode, onChange: (v) => patch({ skipCode: v }) })
+        import_react8.default.createElement(TtsSwitch, { label: "\u8DF3\u8FC7\u4EE3\u7801\u5757", value: cfg.skipCode, onChange: (v) => patch({ skipCode: v }) })
       ),
-      import_react9.default.createElement(
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u8DF3\u8FC7\u8868\u683C", note: "\u8868\u683C\u9010\u683C\u5FF5\u51FA\u6765\u6CA1\u6709\u610F\u4E49\uFF0C\u9ED8\u8BA4\u8DF3\u8FC7\u3002" },
-        import_react9.default.createElement(TtsSwitch, { label: "\u8DF3\u8FC7\u8868\u683C", value: cfg.skipTables, onChange: (v) => patch({ skipTables: v }) })
+        import_react8.default.createElement(TtsSwitch, { label: "\u8DF3\u8FC7\u8868\u683C", value: cfg.skipTables, onChange: (v) => patch({ skipTables: v }) })
       ),
-      import_react9.default.createElement(
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u53EA\u8BFB\u524D N \u53E5", note: "0 = \u4E0D\u9650\u3002\u60F3\u53EA\u542C\u7ED3\u8BBA\u65F6\u8BBE 3~5 \u53E5\u3002" },
-        import_react9.default.createElement("input", {
+        import_react8.default.createElement("input", {
           type: "number",
           className: "dktts-num",
           min: "0",
@@ -10831,10 +10591,10 @@ function TtsView() {
           onChange: (e) => patch({ maxSentences: Math.max(0, Math.round(Number(e.target.value) || 0)) })
         })
       ),
-      import_react9.default.createElement(
+      import_react8.default.createElement(
         TtsRow,
         { label: "\u5B57\u6570\u4E0A\u9650", note: "0 = \u4E0D\u9650\uFF1B\u8D85\u51FA\u90E8\u5206\u5FF5\u300C\u4EE5\u4E0B\u7565\u300D\u3002" },
-        import_react9.default.createElement("input", {
+        import_react8.default.createElement("input", {
           type: "number",
           className: "dktts-num",
           min: "0",
@@ -10847,20 +10607,20 @@ function TtsView() {
       )
     ),
     // —— 播放控制：试听 + 正在读时的 暂停/继续 · 重新朗读 · 停止 ——
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-card" },
-      import_react9.default.createElement("div", { className: "dktts-card-h" }, "\u64AD\u653E\u63A7\u5236"),
-      import_react9.default.createElement(
+      import_react8.default.createElement("div", { className: "dktts-card-h" }, "\u64AD\u653E\u63A7\u5236"),
+      import_react8.default.createElement(
         "div",
         { className: "dktts-transport" },
-        import_react9.default.createElement("button", {
+        import_react8.default.createElement("button", {
           type: "button",
           className: "dktts-primary",
           onClick: preview,
           disabled: !supported
         }, "\u8BD5\u542C"),
-        active ? import_react9.default.createElement("button", {
+        active ? import_react8.default.createElement("button", {
           type: "button",
           className: "dktts-ghost",
           onClick: () => {
@@ -10868,38 +10628,38 @@ function TtsView() {
             else resumeSpeech();
           }
         }, playing ? "\u6682\u505C" : "\u7EE7\u7EED") : null,
-        active ? import_react9.default.createElement("button", {
+        active ? import_react8.default.createElement("button", {
           type: "button",
           className: "dktts-ghost",
           onClick: () => {
             restartSpeech();
           }
         }, "\u91CD\u65B0\u6717\u8BFB") : null,
-        active ? import_react9.default.createElement("button", {
+        active ? import_react8.default.createElement("button", {
           type: "button",
           className: "dktts-ghost",
           onClick: () => {
             stopSpeech();
           }
         }, "\u505C\u6B62") : null,
-        import_react9.default.createElement(
+        import_react8.default.createElement(
           "span",
           { className: "dktts-playing" },
           playing ? "\u6B63\u5728\u6717\u8BFB\uFF1A" + (eng.label || "\u5185\u5BB9") : paused ? "\u5DF2\u6682\u505C\uFF1A" + (eng.label || "\u5185\u5BB9") + "\uFF08\u70B9\u300C\u7EE7\u7EED\u300D\u4E0D\u91CD\u5934\uFF09" : saved ? "\u2713 " + saved : "\u3000"
         )
       )
     ),
-    import_react9.default.createElement(
+    import_react8.default.createElement(
       "div",
       { className: "dktts-note-line" },
       "\u63D0\u793A\uFF1A\u6D4F\u89C8\u5668\u8981\u6C42\u300C\u5148\u6709\u7528\u6237\u624B\u52BF\u624D\u5141\u8BB8\u51FA\u58F0\u300D\u3002\u521A\u6253\u5F00\u9875\u9762\u5C31\u81EA\u52A8\u6717\u8BFB\u53EF\u80FD\u88AB\u6D4F\u89C8\u5668\u62E6\u6389\u2014\u2014",
       "\u70B9\u4E00\u4E0B\u9875\u9762\u4E0A\u4EFB\u610F\u4F4D\u7F6E\uFF0C\u6216\u76F4\u63A5\u7528\u56DE\u590D\u4E0B\u65B9\u7684\u5587\u53ED\u6309\u94AE\u3002"
     ),
-    configStore.note ? import_react9.default.createElement("div", { className: "dktts-warn" }, configStore.note) : null,
-    configStore.routeGone ? import_react9.default.createElement(
+    configStore.note ? import_react8.default.createElement("div", { className: "dktts-warn" }, configStore.note) : null,
+    configStore.routeGone ? import_react8.default.createElement(
       "div",
       { className: "dktts-links" },
-      import_react9.default.createElement("button", {
+      import_react8.default.createElement("button", {
         type: "button",
         className: "dktts-ghost",
         onClick: () => {
@@ -10913,14 +10673,14 @@ function TtsView() {
   );
 }
 function TtsSlider(props) {
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "div",
     { className: "dktts-row" },
-    import_react9.default.createElement("span", { className: "dktts-label" }, props.label),
-    import_react9.default.createElement(
+    import_react8.default.createElement("span", { className: "dktts-label" }, props.label),
+    import_react8.default.createElement(
       "span",
       { className: "dktts-slider" },
-      import_react9.default.createElement("input", {
+      import_react8.default.createElement("input", {
         type: "range",
         min: props.min,
         max: props.max,
@@ -10929,17 +10689,17 @@ function TtsSlider(props) {
         "aria-label": props.aria,
         onChange: (e) => props.onChange(Number(e.target.value))
       }),
-      import_react9.default.createElement("span", { className: "dktts-slider-val" }, props.suffix)
+      import_react8.default.createElement("span", { className: "dktts-slider-val" }, props.suffix)
     ),
     null
   );
 }
 function TtsStat() {
   const cfg = useConfig();
-  (0, import_react9.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     ensureConfigLoaded();
   }, []);
-  return import_react9.default.createElement(
+  return import_react8.default.createElement(
     "span",
     null,
     "\u81EA\u52A8\u6717\u8BFB\uFF1A",
@@ -11009,7 +10769,7 @@ var CSS = [
   ".dktts-pop-more{border:none;background:transparent;color:var(--dk-accent);cursor:pointer;font-size:12px;padding:2px 0;}",
   ".dktts-pop-more:hover{text-decoration:underline;}"
 ].join("\n");
-var feature8 = {
+var feature7 = {
   id: "tts",
   name: "\u8BED\u97F3\u6717\u8BFB",
   order: 160,
@@ -11026,10 +10786,10 @@ var feature8 = {
 };
 
 // features/games/view.jsx
-var import_react19 = require("react");
+var import_react18 = require("react");
 
 // features/games/games/shared.jsx
-var import_react10 = require("react");
+var import_react9 = require("react");
 function isTypingTarget(event) {
   const tag = event.target && event.target.tagName || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
@@ -11037,9 +10797,9 @@ function isTypingTarget(event) {
   return false;
 }
 function useGameControls(stageRef, paused, onKeyDown, onKeyUp) {
-  const pausedRef = (0, import_react10.useRef)(!!paused);
+  const pausedRef = (0, import_react9.useRef)(!!paused);
   pausedRef.current = !!paused;
-  (0, import_react10.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     if (pausedRef.current) return;
     const el = stageRef && stageRef.current;
     if (!el) return;
@@ -11051,7 +10811,7 @@ function useGameControls(stageRef, paused, onKeyDown, onKeyUp) {
     }, 60);
     return () => clearTimeout(t);
   }, [paused]);
-  (0, import_react10.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     const inStage = (event) => {
       const el = stageRef && stageRef.current;
       return !!el && (el === event.target || el.contains(event.target));
@@ -11144,8 +10904,8 @@ function playSfx(name) {
 }
 
 // features/games/games/tetris.jsx
-var import_react11 = require("react");
-var import_jsx_runtime5 = require("react/jsx-runtime");
+var import_react10 = require("react");
+var import_jsx_runtime4 = require("react/jsx-runtime");
 var COLS = 10;
 var ROWS = 20;
 var SHAPES = [
@@ -11175,11 +10935,11 @@ var TETRIS_GRID = (() => {
   let k = 0;
   for (let j = 0; j < 20; j += 1) {
     for (let i = 0; i < 10; i += 1) {
-      parts.push(/* @__PURE__ */ (0, import_jsx_runtime5.jsx)("rect", { className: "dgame-tetris-pit", x: i * 100 + 7, y: j * 100 + 7, width: 86, height: 86, rx: 10 }, k++));
+      parts.push(/* @__PURE__ */ (0, import_jsx_runtime4.jsx)("rect", { className: "dgame-tetris-pit", x: i * 100 + 7, y: j * 100 + 7, width: 86, height: 86, rx: 10 }, k++));
     }
   }
-  for (let i = 1; i < 10; i += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime5.jsx)("line", { x1: i * 100, y1: 0, x2: i * 100, y2: 2e3 }, k++));
-  for (let j = 1; j < 20; j += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime5.jsx)("line", { x1: 0, y1: j * 100, x2: 1e3, y2: j * 100 }, k++));
+  for (let i = 1; i < 10; i += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime4.jsx)("line", { x1: i * 100, y1: 0, x2: i * 100, y2: 2e3 }, k++));
+  for (let j = 1; j < 20; j += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime4.jsx)("line", { x1: 0, y1: j * 100, x2: 1e3, y2: j * 100 }, k++));
   return parts;
 })();
 function emptyBoard() {
@@ -11305,12 +11065,12 @@ var KEY_ACTIONS = {
   "Enter": "drop"
 };
 function TetrisGame(props) {
-  const [state, setState] = (0, import_react11.useState)(initial);
-  const [manualPause, setManualPause] = (0, import_react11.useState)(false);
-  const pausedRef = (0, import_react11.useRef)(!!(props && props.paused));
+  const [state, setState] = (0, import_react10.useState)(initial);
+  const [manualPause, setManualPause] = (0, import_react10.useState)(false);
+  const pausedRef = (0, import_react10.useRef)(!!(props && props.paused));
   pausedRef.current = !!(props && props.paused) || manualPause;
-  const stageRef = (0, import_react11.useRef)(null);
-  const act = (0, import_react11.useCallback)((action) => setState((s) => {
+  const stageRef = (0, import_react10.useRef)(null);
+  const act = (0, import_react10.useCallback)((action) => setState((s) => {
     if (pausedRef.current) return s;
     if (action === "left") {
       playSfx("move");
@@ -11332,21 +11092,21 @@ function TetrisGame(props) {
     }
     return s;
   }), []);
-  const softRef = (0, import_react11.useRef)(null);
-  const stateRef = (0, import_react11.useRef)(state);
+  const softRef = (0, import_react10.useRef)(null);
+  const stateRef = (0, import_react10.useRef)(state);
   stateRef.current = state;
-  const holdIdRef = (0, import_react11.useRef)(null);
-  const stopSoft = (0, import_react11.useCallback)(() => {
+  const holdIdRef = (0, import_react10.useRef)(null);
+  const stopSoft = (0, import_react10.useCallback)(() => {
     if (softRef.current) {
       clearInterval(softRef.current);
       softRef.current = null;
     }
   }, []);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (state.over || manualPause || props.paused) stopSoft();
     return stopSoft;
   }, [state.over, manualPause, props.paused, stopSoft]);
-  const onKeyDown = (0, import_react11.useCallback)((event) => {
+  const onKeyDown = (0, import_react10.useCallback)((event) => {
     const action = KEY_ACTIONS[event.key];
     if (action) {
       event.preventDefault();
@@ -11378,13 +11138,13 @@ function TetrisGame(props) {
       setManualPause(false);
     }
   }, [act, stopSoft]);
-  const onKeyUp = (0, import_react11.useCallback)((event) => {
+  const onKeyUp = (0, import_react10.useCallback)((event) => {
     if (KEY_ACTIONS[event.key] === "down") stopSoft();
   }, [stopSoft]);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (state.over) playSfx("over");
   }, [state.over]);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (pausedRef.current || state.over) return;
     const speed = Math.max(80, 720 - (state.level - 1) * 70);
     const timer = setInterval(() => act("down"), speed);
@@ -11405,18 +11165,18 @@ function TetrisGame(props) {
   }
   const nextType = state.next != null ? state.next : 0;
   const nextMat = PIECES[nextType].rots[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "dgame-game", "aria-label": "\u4FC4\u7F57\u65AF\u65B9\u5757", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h3", { children: "\u4FC4\u7F57\u65AF\u65B9\u5757" }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { children: "\u62FC\u6EE1\u4E00\u884C\u5373\u6D88\u9664\uFF0C\u901F\u5EA6\u968F\u7B49\u7EA7\u52A0\u5FEB\uFF1B\u65B9\u5757\u5806\u5230\u9876\u7AEF\u5C31\u7ED3\u675F\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("section", { className: "dgame-game", "aria-label": "\u4FC4\u7F57\u65AF\u65B9\u5757", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h3", { children: "\u4FC4\u7F57\u65AF\u65B9\u5757" }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "\u62FC\u6EE1\u4E00\u884C\u5373\u6D88\u9664\uFF0C\u901F\u5EA6\u968F\u7B49\u7EA7\u52A0\u5FEB\uFF1B\u65B9\u5757\u5806\u5230\u9876\u7AEF\u5C31\u7ED3\u675F\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { children: [
           "\u5F97\u5206 ",
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: state.score })
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: state.score })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { children: [
           "\u7B49\u7EA7 ",
           state.level,
           " \xB7 \u6D88\u884C ",
@@ -11424,33 +11184,33 @@ function TetrisGame(props) {
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-tetris", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-tetris-board", ref: stageRef, tabIndex: 0, onKeyDown, onKeyUp, onBlur: stopSoft, onClick: () => focusStage(stageRef), "aria-label": "\u4FC4\u7F57\u65AF\u65B9\u5757\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u4E0E\u7A7A\u683C\u63A7\u5236", children: [
-        display.map((row, rr) => row.map((cell, cc) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("i", { className: "dgame-tetris-cell", style: cell ? { background: cell, boxShadow: "0 0 8px " + cell + "aa, inset 0 0 4px rgba(255,255,255,.5)" } : void 0 }, rr + "-" + cc))),
-        state.over ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-over", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: "\u65B9\u5757\u5806\u5230\u9876\u4E86" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: () => setState(initial()), children: "\u518D\u6765\u4E00\u5C40" })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { className: "dgame-tetris-lines", viewBox: "0 0 1000 2000", preserveAspectRatio: "none", "aria-hidden": "true", children: TETRIS_GRID }),
-        !state.over && (props.paused || manualPause) ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-over", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: "\u5DF2\u6682\u505C" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: () => setManualPause(false), children: "\u7EE7\u7EED\uFF08P\uFF09" })
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-tetris", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-tetris-board", ref: stageRef, tabIndex: 0, onKeyDown, onKeyUp, onBlur: stopSoft, onClick: () => focusStage(stageRef), "aria-label": "\u4FC4\u7F57\u65AF\u65B9\u5757\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u4E0E\u7A7A\u683C\u63A7\u5236", children: [
+        display.map((row, rr) => row.map((cell, cc) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("i", { className: "dgame-tetris-cell", style: cell ? { background: cell, boxShadow: "0 0 8px " + cell + "aa, inset 0 0 4px rgba(255,255,255,.5)" } : void 0 }, rr + "-" + cc))),
+        state.over ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-over", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: "\u65B9\u5757\u5806\u5230\u9876\u4E86" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", onClick: () => setState(initial()), children: "\u518D\u6765\u4E00\u5C40" })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("svg", { className: "dgame-tetris-lines", viewBox: "0 0 1000 2000", preserveAspectRatio: "none", "aria-hidden": "true", children: TETRIS_GRID }),
+        !state.over && (props.paused || manualPause) ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-over", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: "\u5DF2\u6682\u505C" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", onClick: () => setManualPause(false), children: "\u7EE7\u7EED\uFF08P\uFF09" })
         ] }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-tetris-side", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-tetris-next", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "\u4E0B\u4E00\u4E2A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "dgame-tetris-nextbox", children: nextMat.map((row, r) => row.map((cell, c) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("i", { className: "dgame-tetris-cell", style: cell ? { background: PIECES[nextType].color } : void 0 }, r + "-" + c))) })
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-tetris-side", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-tetris-next", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u4E0B\u4E00\u4E2A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dgame-tetris-nextbox", children: nextMat.map((row, r) => row.map((cell, c) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("i", { className: "dgame-tetris-cell", style: cell ? { background: PIECES[nextType].color } : void 0 }, r + "-" + c))) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-tetris-keys", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("b", { children: "\u64CD\u4F5C" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "\u2190/\u2192 \u79FB\u52A8 \xB7 \u2193 \u5FEB\u901F\u4E0B\u6ED1 \xB7 \u2191/X \u65CB\u8F6C \xB7 Z \u53CD\u5411 \xB7 \u7A7A\u683C \u76F4\u843D \xB7 P \u6682\u505C \xB7 R \u91CD\u5F00" })
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-tetris-keys", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: "\u64CD\u4F5C" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u2190/\u2192 \u79FB\u52A8 \xB7 \u2193 \u5FEB\u901F\u4E0B\u6ED1 \xB7 \u2191/X \u65CB\u8F6C \xB7 Z \u53CD\u5411 \xB7 \u7A7A\u683C \u76F4\u843D \xB7 P \u6682\u505C \xB7 R \u91CD\u5F00" })
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", "aria-label": "\u5DE6\u79FB", onClick: () => act("left"), children: "\u2190 \u5DE6\u79FB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "\u65B9\u5411\u952E / X\u3001Z\u3001\u7A7A\u683C\u3001P" }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", "aria-label": "\u53F3\u79FB", onClick: () => act("right"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", "aria-label": "\u5DE6\u79FB", onClick: () => act("left"), children: "\u2190 \u5DE6\u79FB" }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "\u65B9\u5411\u952E / X\u3001Z\u3001\u7A7A\u683C\u3001P" }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", "aria-label": "\u53F3\u79FB", onClick: () => act("right"), children: [
         "\u53F3\u79FB ",
         "->"
       ] })
@@ -11483,15 +11243,15 @@ function TetrisPreview() {
     "JJSLLOSOII"
   ];
   const isFall = (r) => r === 1;
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dgcov-prev dgcov-prev-tetris", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dgp-tet-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("i", { className: COLORS2[ch] ? "c" + COLORS2[ch] + (isFall(r) ? " fall" : "") : "" }, r + "-" + c))) }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dgcov-prev dgcov-prev-tetris", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "dgp-tet-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("i", { className: COLORS2[ch] ? "c" + COLORS2[ch] + (isFall(r) ? " fall" : "") : "" }, r + "-" + c))) }) });
 }
 var tetrisGame = { Game: TetrisGame, Preview: TetrisPreview, css: `
 .dgame-tetris{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;align-self:center;width:fit-content;max-width:100%;margin-inline:auto;justify-content:center}.dgame-tetris-board{position:relative;flex:none;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(20,1fr);width:min(100%,188px);aspect-ratio:10/20;border:1px solid color-mix(in srgb,rgb(34 211 238) 35%,var(--dsw-alias-border-l1));border-radius:8px;overflow:hidden;outline:none;background:linear-gradient(180deg,#0c1024,#131a3d);padding:0;box-shadow:inset 0 0 30px rgb(0 0 0/.45)}.dgame-tetris-board:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,rgb(34 211 238) 40%,transparent)}.dgame-tetris-cell{position:relative;z-index:1;display:block;background:transparent;border-radius:2px;margin:1px}.dgame-tetris-nextbox{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);width:60px;height:32px}.dgame-tetris-side{flex:1 1 96px;display:flex;flex-direction:column;gap:9px;min-width:0;max-width:220px;color:var(--dsw-alias-label-tertiary);font-size:11px}.dgame-tetris-side b{color:var(--dsw-alias-label-secondary);font-size:12px}.dgame-tetris-side span{font-size:11px}.dgame-tetris-nextbox .dgame-tetris-cell{margin:1px}.dgame-tetris-keys span{display:block;line-height:1.6;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}.dgame-tetris-next{display:flex;flex-direction:column;gap:5px;align-items:center}.dgame-tetris-next span{color:var(--dsw-alias-label-secondary)}.dgame-tetris-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dgame-tetris-lines line{stroke:rgb(96 165 250/.28);stroke-width:3}.dgame-tetris-lines .dgame-tetris-pit{fill:rgb(0 0 0/.42);stroke:rgb(255 255 255/.07);stroke-width:2}@media (max-width:680px){.dgame-tetris{width:100%;gap:8px}.dgame-tetris-board{width:min(100%,170px)}}
 ` };
 
 // features/games/games/sokoban.jsx
-var import_react12 = require("react");
-var import_jsx_runtime6 = require("react/jsx-runtime");
+var import_react11 = require("react");
+var import_jsx_runtime5 = require("react/jsx-runtime");
 var LEVELS = [
   ["######", "#    #", "#@$ .#", "#    #", "######"],
   ["######", "# @  #", "# $  #", "# .  #", "######"],
@@ -11585,28 +11345,28 @@ function undo(state) {
 }
 var DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1], W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1] };
 function SokobanGame(props) {
-  const [level, setLevel] = (0, import_react12.useState)(0);
-  const [state, setState] = (0, import_react12.useState)(() => makeInitial(0));
-  const stageRef = (0, import_react12.useRef)(null);
-  const levelRef = (0, import_react12.useRef)(level);
+  const [level, setLevel] = (0, import_react11.useState)(0);
+  const [state, setState] = (0, import_react11.useState)(() => makeInitial(0));
+  const stageRef = (0, import_react11.useRef)(null);
+  const levelRef = (0, import_react11.useRef)(level);
   levelRef.current = level;
-  const move = (0, import_react12.useCallback)((dr, dc) => setState((s) => step(s, dr, dc)), []);
-  const prevWon = (0, import_react12.useRef)(false);
-  (0, import_react12.useEffect)(() => {
+  const move = (0, import_react11.useCallback)((dr, dc) => setState((s) => step(s, dr, dc)), []);
+  const prevWon = (0, import_react11.useRef)(false);
+  (0, import_react11.useEffect)(() => {
     if (state.wonNew && !prevWon.current) playSfx("win");
     prevWon.current = state.wonNew;
   }, [state.wonNew]);
-  const nextLevel = (0, import_react12.useCallback)(() => {
+  const nextLevel = (0, import_react11.useCallback)(() => {
     const n = (levelRef.current + 1) % LEVELS.length;
     setLevel(n);
     setState(makeInitial(n));
   }, []);
-  const pickLevel = (0, import_react12.useCallback)((i) => {
+  const pickLevel = (0, import_react11.useCallback)((i) => {
     setLevel(i);
     setState(makeInitial(i));
   }, []);
-  const reset = (0, import_react12.useCallback)(() => setState(makeInitial(levelRef.current)), []);
-  const onKeyDown = (0, import_react12.useCallback)((event) => {
+  const reset = (0, import_react11.useCallback)(() => setState(makeInitial(levelRef.current)), []);
+  const onKeyDown = (0, import_react11.useCallback)((event) => {
     const d = DIRS[event.key];
     if (d) {
       event.preventDefault();
@@ -11628,50 +11388,50 @@ function SokobanGame(props) {
   const grid = state.grid;
   const rows = grid.length, cols = grid[0].length;
   const width = "min(" + cols * 26 + "px, 100%, calc((100vh - 250px) * " + cols + " / " + rows + "))";
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "dgame-game", "aria-label": "\u63A8\u7BB1\u5B50", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h3", { children: "\u63A8\u7BB1\u5B50" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: "\u7528\u65B9\u5411\u952E\u628A\u7BB1\u5B50\u63A8\u5230\u76EE\u6807\u683C\u5B50\u4E0A\uFF1B\u5168\u90E8\u5230\u4F4D\u5373\u8FC7\u5173\uFF08U \u64A4\u9500\u3001R \u91CD\u7F6E\uFF09\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "dgame-game", "aria-label": "\u63A8\u7BB1\u5B50", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h3", { children: "\u63A8\u7BB1\u5B50" }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { children: "\u7528\u65B9\u5411\u952E\u628A\u7BB1\u5B50\u63A8\u5230\u76EE\u6807\u683C\u5B50\u4E0A\uFF1B\u5168\u90E8\u5230\u4F4D\u5373\u8FC7\u5173\uFF08U \u64A4\u9500\u3001R \u91CD\u7F6E\uFF09\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
           "\u6B65\u6570 ",
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { children: state.moves })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: state.moves })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
           "\u63A8\u7BB1 ",
           state.pushes
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-sokoban-levels", role: "tablist", "aria-label": "\u9009\u62E9\u5173\u5361", children: [
-      LEVELS.map((_, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", role: "tab", "aria-selected": i === level, className: i === level ? "on" : "", onClick: () => pickLevel(i), children: i + 1 }) }, i)),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: () => setState((s) => undo(s)), children: "\u64A4\u9500" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u7F6E" })
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-sokoban-levels", role: "tablist", "aria-label": "\u9009\u62E9\u5173\u5361", children: [
+      LEVELS.map((_, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", role: "tab", "aria-selected": i === level, className: i === level ? "on" : "", onClick: () => pickLevel(i), children: i + 1 }) }, i)),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: () => setState((s) => undo(s)), children: "\u64A4\u9500" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u7F6E" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-sokoban-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), style: { width, gridTemplateColumns: "repeat(" + cols + ",1fr)", gridTemplateRows: "repeat(" + rows + ",1fr)", aspectRatio: cols + " / " + rows }, "aria-label": "\u63A8\u7BB1\u5B50\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u79FB\u52A8\uFF0CU \u64A4\u9500\uFF0CR \u91CD\u7F6E", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-sokoban-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), style: { width, gridTemplateColumns: "repeat(" + cols + ",1fr)", gridTemplateRows: "repeat(" + rows + ",1fr)", aspectRatio: cols + " / " + rows }, "aria-label": "\u63A8\u7BB1\u5B50\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u79FB\u52A8\uFF0CU \u64A4\u9500\uFF0CR \u91CD\u7F6E", children: [
       grid.map((row, r) => row.map((ch, c) => {
         let cls = "dgame-soko-cell";
         if (ch === "#") cls += " wall";
         else if (ch === "." || ch === "*" || ch === "+") cls += " target";
         if (ch === "$" || ch === "*") cls += " box";
         if (ch === "@" || ch === "+") cls += " player";
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("i", { className: cls, "aria-hidden": "true" }, r + "-" + c);
+        return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("i", { className: cls, "aria-hidden": "true" }, r + "-" + c);
       })),
-      state.wonNew ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("strong", { children: [
+      state.wonNew ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("strong", { children: [
           "\u5168\u641E\u5B9A\uFF01\u7B2C ",
           level + 1,
           " \u5173\u901A\u8FC7"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: nextLevel, children: level + 1 < LEVELS.length ? "\u4E0B\u4E00\u5173" : "\u91CD\u65B0\u5F00\u59CB" })
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: nextLevel, children: level + 1 < LEVELS.length ? "\u4E0B\u4E00\u5173" : "\u91CD\u65B0\u5F00\u59CB" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => move(-1, 0), children: "\u2191" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 U \u64A4\u9500 \xB7 R \u91CD\u7F6E" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0B", onClick: () => move(1, 0), children: "\u2193" })
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => move(-1, 0), children: "\u2191" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 U \u64A4\u9500 \xB7 R \u91CD\u7F6E" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0B", onClick: () => move(1, 0), children: "\u2193" })
     ] })
   ] });
 }
@@ -11684,25 +11444,25 @@ function SokobanPreview() {
     "#######"
   ];
   const cls = { "#": "wall", " ": "floor", ".": "target", "$": "box", "*": "boxT", "@": "player", "+": "player" };
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dgcov-prev dgcov-prev-soko", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dgp-soko-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("i", { className: "dgp-soko-" + cls[ch] }, r + "-" + c))) }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dgcov-prev dgcov-prev-soko", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dgp-soko-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("i", { className: "dgp-soko-" + cls[ch] }, r + "-" + c))) }) });
 }
 var sokobanGame = { Game: SokobanGame, Preview: SokobanPreview, css: `
 .dgame-sokoban-stage{position:relative;display:grid;align-self:center;gap:0;padding:6px;border:1px solid color-mix(in srgb,rgb(250 204 21) 32%,var(--dsw-alias-border-l1));border-radius:8px;background:linear-gradient(180deg,#181420,#14101f);outline:none;box-shadow:inset 0 0 26px rgb(0 0 0/.4)}.dgame-sokoban-stage:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,rgb(250 204 21) 30%,transparent)}.dgame-soko-cell{position:relative;display:block;min-width:0;min-height:0}.dgame-soko-cell.wall{background:linear-gradient(180deg,#3a3350,#241f3a);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.4)}.dgame-soko-cell.target::before{content:'';position:absolute;inset:30%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 70%);box-shadow:0 0 8px color-mix(in srgb,#f59e0b 55%,transparent);opacity:.9}.dgame-soko-cell.box::after{content:'';position:absolute;inset:12%;border-radius:5px;background:linear-gradient(135deg,#d4a24a,#8a5a1c);box-shadow:0 2px 5px rgb(0 0 0/.45),inset 0 1px 0 rgba(255,255,255,.4);border:1px solid color-mix(in srgb,#fde68a 45%,transparent)}.dgame-soko-cell.box.target::after{background:linear-gradient(135deg,#34d399,#0f766e);border-color:#a7f3d0}.dgame-soko-cell.player::before{content:'';position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0f2fe,#38bdf8 70%);box-shadow:0 0 9px color-mix(in srgb,#38bdf8 70%,transparent)}.dgame-sokoban-levels{display:flex;gap:6px;align-items:center;align-self:center;flex-wrap:wrap;width:min(100%,340px);justify-content:center}.dgame-sokoban-levels button{min-width:30px;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;transition:all .15s ease}.dgame-sokoban-levels button.on{color:#fde68a;border-color:color-mix(in srgb,#f59e0b 60%,transparent);background:color-mix(in srgb,#f59e0b 18%,transparent)}.dgame-sokoban-levels button:hover{border-color:var(--dgame-accent);color:var(--dsw-alias-label-primary)}
 ` };
 
 // features/games/games/gomoku.jsx
-var import_react13 = require("react");
-var import_jsx_runtime7 = require("react/jsx-runtime");
+var import_react12 = require("react");
+var import_jsx_runtime6 = require("react/jsx-runtime");
 var GOMOKU_LINES = (() => {
   const P = (n) => n * 100 + 50;
-  const parts = [/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: P(0), y: P(0), width: 1400, height: 1400, strokeWidth: 6.5, fill: "none" }, "frame")];
+  const parts = [/* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: P(0), y: P(0), width: 1400, height: 1400, strokeWidth: 6.5, fill: "none" }, "frame")];
   let k = 0;
   for (let i = 1; i <= 13; i += 1) {
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(i), y1: P(0), x2: P(i), y2: P(14) }, k++));
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(0), y1: P(i), x2: P(14), y2: P(i) }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime6.jsx)("line", { x1: P(i), y1: P(0), x2: P(i), y2: P(14) }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime6.jsx)("line", { x1: P(0), y1: P(i), x2: P(14), y2: P(i) }, k++));
   }
   for (const [r, c] of [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]]) {
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { className: "dgame-gomoku-star", cx: P(c), cy: P(r), r: 15 }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { className: "dgame-gomoku-star", cx: P(c), cy: P(r), r: 15 }, k++));
   }
   return parts;
 })();
@@ -11808,22 +11568,22 @@ function aiMove(board) {
   return best || [7, 7];
 }
 function GomokuGame(props) {
-  const [board, setBoard] = (0, import_react13.useState)(emptyBoard2);
-  const [turn, setTurn] = (0, import_react13.useState)("b");
-  const [winner, setWinner] = (0, import_react13.useState)(null);
-  const [winCells, setWinCells] = (0, import_react13.useState)(null);
-  const [showResult, setShowResult] = (0, import_react13.useState)(false);
-  const [last, setLast] = (0, import_react13.useState)(null);
-  const [history, setHistory] = (0, import_react13.useState)([]);
-  const [thinking, setThinking] = (0, import_react13.useState)(false);
-  const boardRef = (0, import_react13.useRef)(board);
-  const stageRef = (0, import_react13.useRef)(null);
+  const [board, setBoard] = (0, import_react12.useState)(emptyBoard2);
+  const [turn, setTurn] = (0, import_react12.useState)("b");
+  const [winner, setWinner] = (0, import_react12.useState)(null);
+  const [winCells, setWinCells] = (0, import_react12.useState)(null);
+  const [showResult, setShowResult] = (0, import_react12.useState)(false);
+  const [last, setLast] = (0, import_react12.useState)(null);
+  const [history, setHistory] = (0, import_react12.useState)([]);
+  const [thinking, setThinking] = (0, import_react12.useState)(false);
+  const boardRef = (0, import_react12.useRef)(board);
+  const stageRef = (0, import_react12.useRef)(null);
   boardRef.current = board;
-  const turnRef = (0, import_react13.useRef)(turn);
+  const turnRef = (0, import_react12.useRef)(turn);
   turnRef.current = turn;
-  const winRef = (0, import_react13.useRef)(winner);
+  const winRef = (0, import_react12.useRef)(winner);
   winRef.current = winner;
-  const finish = (0, import_react13.useCallback)((b, r, c, color) => {
+  const finish = (0, import_react12.useCallback)((b, r, c, color) => {
     const line = winLine(b, r, c, color);
     if (line) {
       setWinner(color);
@@ -11837,7 +11597,7 @@ function GomokuGame(props) {
       playSfx("clear");
     } else playSfx("stone");
   }, []);
-  const place = (0, import_react13.useCallback)((r, c, color) => {
+  const place = (0, import_react12.useCallback)((r, c, color) => {
     if (boardRef.current[r][c]) return false;
     const next = boardRef.current.map((row) => row.slice());
     next[r][c] = color;
@@ -11848,7 +11608,7 @@ function GomokuGame(props) {
     finish(next, r, c, color);
     return true;
   }, [finish]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     if (turn !== "w" || winner || props.paused) return;
     setThinking(true);
     const t = setTimeout(() => {
@@ -11859,12 +11619,12 @@ function GomokuGame(props) {
     }, 260);
     return () => clearTimeout(t);
   }, [turn, winner, props.paused, place]);
-  const onCell = (0, import_react13.useCallback)((r, c) => {
+  const onCell = (0, import_react12.useCallback)((r, c) => {
     if (winRef.current || turnRef.current !== "b" || thinking || boardRef.current[r][c]) return;
     place(r, c, "b");
     setTurn("w");
   }, [thinking, place]);
-  const reset = (0, import_react13.useCallback)(() => {
+  const reset = (0, import_react12.useCallback)(() => {
     setBoard(emptyBoard2());
     setTurn("b");
     setWinner(null);
@@ -11874,7 +11634,7 @@ function GomokuGame(props) {
     setHistory([]);
     setThinking(false);
   }, []);
-  const undo2 = (0, import_react13.useCallback)(() => {
+  const undo2 = (0, import_react12.useCallback)(() => {
     if (thinking || history.length < 2) return;
     const h = history.slice(0, -2);
     const next = emptyBoard2();
@@ -11888,7 +11648,7 @@ function GomokuGame(props) {
     setShowResult(false);
     setLast(h.length ? h[h.length - 1] : null);
   }, [history, thinking]);
-  const onKeyDown = (0, import_react13.useCallback)((event) => {
+  const onKeyDown = (0, import_react12.useCallback)((event) => {
     if (event.key.toLowerCase() === "r") {
       event.preventDefault();
       reset();
@@ -11899,24 +11659,24 @@ function GomokuGame(props) {
   }, [reset, undo2]);
   useGameControls(stageRef, props.paused, onKeyDown);
   const statusText = winner === "b" ? "\u4F60\u8D62\u4E86 \xB7 \u4E94\u5B50\u8FDE\u73E0" : winner === "w" ? "AI \u8D62\u4E86 \xB7 \u518D\u8BD5\u4E00\u6B21" : winner === "draw" ? "\u548C\u68CB \xB7 \u68CB\u76D8\u5DF2\u6EE1" : turn === "b" ? "\u8F6E\u5230\u4F60\u843D\u5B50\uFF08\u9ED1\uFF09" : "AI \u601D\u8003\u4E2D\u2026\uFF08\u767D\uFF09";
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("section", { className: "dgame-game", "aria-label": "\u4E94\u5B50\u68CB", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h3", { children: "\u4E94\u5B50\u68CB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { children: "\u4F60\u6267\u9ED1\u5148\u624B\uFF0CAI \u6267\u767D\uFF1B\u5148\u5728\u6A2A\u7AD6\u659C\u4EFB\u4E00\u7EBF\u8FDE\u6210\u4E94\u5B50\u8005\u80DC\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "dgame-game", "aria-label": "\u4E94\u5B50\u68CB", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h3", { children: "\u4E94\u5B50\u68CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: "\u4F60\u6267\u9ED1\u5148\u624B\uFF0CAI \u6267\u767D\uFF1B\u5148\u5728\u6A2A\u7AD6\u659C\u4EFB\u4E00\u7EBF\u8FDE\u6210\u4E94\u5B50\u8005\u80DC\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: "\u56DE\u5408" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("strong", { className: "dg-gomoku-status", children: statusText }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u5F00" })
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "\u56DE\u5408" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { className: "dg-gomoku-status", children: statusText }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u5F00" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-gomoku-board", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), role: "grid", "aria-label": "\u5341\u4E94\u8DEF\u4E94\u5B50\u68CB\u68CB\u76D8", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("svg", { className: "dgame-gomoku-lines", viewBox: "0 0 1500 1500", preserveAspectRatio: "none", "aria-hidden": "true", children: GOMOKU_LINES }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-gomoku-board", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), role: "grid", "aria-label": "\u5341\u4E94\u8DEF\u4E94\u5B50\u68CB\u68CB\u76D8", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("svg", { className: "dgame-gomoku-lines", viewBox: "0 0 1500 1500", preserveAspectRatio: "none", "aria-hidden": "true", children: GOMOKU_LINES }),
       board.map((row, r) => row.map((cell, c) => {
         const isWin = winCells && winCells.some(([wr, wc]) => wr === r && wc === c);
-        return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
           "button",
           {
             type: "button",
@@ -11927,45 +11687,45 @@ function GomokuGame(props) {
               focusStage(stageRef);
               onCell(r, c);
             },
-            children: cell ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("i", { className: "dgame-gomoku-stone " + (cell === "b" ? "black" : "white") }) : null
+            children: cell ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("i", { className: "dgame-gomoku-stone " + (cell === "b" ? "black" : "white") }) : null
           },
           r + "-" + c
         );
       })),
-      winner && showResult ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "dgame-gomoku-result", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-gomoku-result-card " + winner, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dgame-gomoku-result-icon", "aria-hidden": "true", children: winner === "b" ? "\u{1F389}" : winner === "w" ? "\u{1F916}" : "\u{1F91D}" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("strong", { children: winner === "b" ? "\u4F60\u8D62\u4E86\uFF01" : winner === "w" ? "AI \u8D62\u4E86" : "\u548C\u68CB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { children: winner === "b" ? "\u4E94\u5B50\u8FDE\u73E0\uFF0C\u6F02\u4EAE\uFF01" : winner === "w" ? "\u518D\u63A5\u518D\u5389\uFF0C\u5377\u571F\u91CD\u6765\u3002" : "\u68CB\u76D8\u5DF2\u6EE1\uFF0C\u5E73\u5206\u79CB\u8272\u3002" }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-gomoku-result-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: (e) => {
+      winner && showResult ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dgame-gomoku-result", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-gomoku-result-card " + winner, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dgame-gomoku-result-icon", "aria-hidden": "true", children: winner === "b" ? "\u{1F389}" : winner === "w" ? "\u{1F916}" : "\u{1F91D}" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { children: winner === "b" ? "\u4F60\u8D62\u4E86\uFF01" : winner === "w" ? "AI \u8D62\u4E86" : "\u548C\u68CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: winner === "b" ? "\u4E94\u5B50\u8FDE\u73E0\uFF0C\u6F02\u4EAE\uFF01" : winner === "w" ? "\u518D\u63A5\u518D\u5389\uFF0C\u5377\u571F\u91CD\u6765\u3002" : "\u68CB\u76D8\u5DF2\u6EE1\uFF0C\u5E73\u5206\u79CB\u8272\u3002" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-gomoku-result-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: (e) => {
             e.stopPropagation();
             setShowResult(false);
           }, children: "\u67E5\u770B\u68CB\u76D8" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: (e) => {
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: (e) => {
             e.stopPropagation();
             reset();
           }, children: "\u518D\u6765\u4E00\u5C40" })
         ] })
       ] }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: statusText }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u5F00" })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: statusText }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u5F00" })
     ] })
   ] });
 }
 function GomokuPreview() {
   const P = (n) => n * 100 + 50;
   const stones = [[3, 3, "b"], [6, 3, "w"], [4, 4, "w"], [5, 5, "b"], [2, 6, "w"], [6, 6, "b"]];
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dgcov-prev dgcov-prev-gomoku", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { viewBox: "0 0 900 900", preserveAspectRatio: "xMidYMid slice", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 800, fill: "none", strokeWidth: 11 }),
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dgcov-prev dgcov-prev-gomoku", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { viewBox: "0 0 900 900", preserveAspectRatio: "xMidYMid slice", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 800, fill: "none", strokeWidth: 11 }),
     [1, 2, 3, 4, 5, 6, 7].map((i) => [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(i), y1: P(0), x2: P(i), y2: P(8) }, "v" + i),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(0), y1: P(i), x2: P(8), y2: P(i) }, "h" + i)
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("line", { x1: P(i), y1: P(0), x2: P(i), y2: P(8) }, "v" + i),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("line", { x1: P(0), y1: P(i), x2: P(8), y2: P(i) }, "h" + i)
     ]),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { className: "dgp-star", cx: P(4), cy: P(4), r: 16 }),
-    stones.map(([r, c, col], i) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { className: "dgp-stone-" + col, cx: P(c), cy: P(r), r: 40 }, i))
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { className: "dgp-star", cx: P(4), cy: P(4), r: 16 }),
+    stones.map(([r, c, col], i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { className: "dgp-stone-" + col, cx: P(c), cy: P(r), r: 40 }, i))
   ] }) });
 }
 var gomokuGame = { Game: GomokuGame, Preview: GomokuPreview, css: `
@@ -11987,7 +11747,7 @@ var gomokuGame = { Game: GomokuGame, Preview: GomokuPreview, css: `
 ` };
 
 // features/games/games/xiangqi.jsx
-var import_react14 = require("react");
+var import_react13 = require("react");
 
 // features/games/xiangqi-core.js
 var ROWS2 = 10;
@@ -12311,18 +12071,18 @@ function pickAmongBest(scored) {
 }
 
 // features/games/games/xiangqi.jsx
-var import_jsx_runtime8 = require("react/jsx-runtime");
+var import_jsx_runtime7 = require("react/jsx-runtime");
 var XIANGQI_LINES = (() => {
   const P = (n) => n * 100 + 50;
   const parts = [];
   let k = 0;
-  parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 900, strokeWidth: 7, fill: "none" }, "frame"));
-  for (let r = 1; r <= 8; r += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(0), y1: P(r), x2: P(8), y2: P(r) }, k++));
+  parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 900, strokeWidth: 7, fill: "none" }, "frame"));
+  for (let r = 1; r <= 8; r += 1) parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(0), y1: P(r), x2: P(8), y2: P(r) }, k++));
   for (let c = 1; c <= 7; c += 1) {
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(c), y1: P(0), x2: P(c), y2: P(4) }, k++));
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(c), y1: P(5), x2: P(c), y2: P(9) }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(c), y1: P(0), x2: P(c), y2: P(4) }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(c), y1: P(5), x2: P(c), y2: P(9) }, k++));
   }
-  parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${P(3)} ${P(0)}L${P(5)} ${P(2)}M${P(5)} ${P(0)}L${P(3)} ${P(2)}M${P(3)} ${P(7)}L${P(5)} ${P(9)}M${P(5)} ${P(7)}L${P(3)} ${P(9)}` }, k++));
+  parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: `M${P(3)} ${P(0)}L${P(5)} ${P(2)}M${P(5)} ${P(0)}L${P(3)} ${P(2)}M${P(3)} ${P(7)}L${P(5)} ${P(9)}M${P(5)} ${P(7)}L${P(3)} ${P(9)}` }, k++));
   const t = 14, o = 16;
   const marks = [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6, 3], [8, 3], [0, 6], [2, 6], [4, 6], [6, 6], [8, 6]];
   for (const [c, r] of marks) {
@@ -12335,7 +12095,7 @@ var XIANGQI_LINES = (() => {
       `M${P(c) + o} ${P(r) - o}H${P(c) + o + t}V${P(r) - o - t}`,
       `M${P(c) + o} ${P(r) + o}H${P(c) + o + t}V${P(r) + o + t}`
     );
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { className: "dgame-xiangqi-mark", strokeWidth: 2.6, d: seg.join("") }, k++));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { className: "dgame-xiangqi-mark", strokeWidth: 2.6, d: seg.join("") }, k++));
   }
   return parts;
 })();
@@ -12352,35 +12112,35 @@ function moveNotation(board, fr, fc, tr, tc) {
   return pieceChar(p) + num(file(fc)) + verb + num(to);
 }
 function XiangqiGame(props) {
-  const [board, setBoard] = (0, import_react14.useState)(initialBoard);
-  const [turn, setTurn] = (0, import_react14.useState)("r");
-  const [sel, setSel] = (0, import_react14.useState)(null);
-  const [targets, setTargets] = (0, import_react14.useState)([]);
-  const [over, setOver] = (0, import_react14.useState)(null);
-  const [check, setCheck] = (0, import_react14.useState)(false);
-  const [last, setLast] = (0, import_react14.useState)(null);
-  const [lastMove, setLastMove] = (0, import_react14.useState)(null);
-  const [moveLog, setMoveLog] = (0, import_react14.useState)([]);
-  const [moving, setMoving] = (0, import_react14.useState)(null);
-  const [thinking, setThinking] = (0, import_react14.useState)(false);
-  const [history, setHistory] = (0, import_react14.useState)([]);
-  const [repKeys, setRepKeys] = (0, import_react14.useState)(() => [posKey(initialBoard())]);
-  const pushKey = (0, import_react14.useCallback)((b) => setRepKeys((ks) => ks[ks.length - 1] === posKey(b) ? ks : ks.concat(posKey(b))), []);
-  const stageRef = (0, import_react14.useRef)(null);
-  const boardRef = (0, import_react14.useRef)(board);
+  const [board, setBoard] = (0, import_react13.useState)(initialBoard);
+  const [turn, setTurn] = (0, import_react13.useState)("r");
+  const [sel, setSel] = (0, import_react13.useState)(null);
+  const [targets, setTargets] = (0, import_react13.useState)([]);
+  const [over, setOver] = (0, import_react13.useState)(null);
+  const [check, setCheck] = (0, import_react13.useState)(false);
+  const [last, setLast] = (0, import_react13.useState)(null);
+  const [lastMove, setLastMove] = (0, import_react13.useState)(null);
+  const [moveLog, setMoveLog] = (0, import_react13.useState)([]);
+  const [moving, setMoving] = (0, import_react13.useState)(null);
+  const [thinking, setThinking] = (0, import_react13.useState)(false);
+  const [history, setHistory] = (0, import_react13.useState)([]);
+  const [repKeys, setRepKeys] = (0, import_react13.useState)(() => [posKey(initialBoard())]);
+  const pushKey = (0, import_react13.useCallback)((b) => setRepKeys((ks) => ks[ks.length - 1] === posKey(b) ? ks : ks.concat(posKey(b))), []);
+  const stageRef = (0, import_react13.useRef)(null);
+  const boardRef = (0, import_react13.useRef)(board);
   boardRef.current = board;
-  const turnRef = (0, import_react14.useRef)(turn);
+  const turnRef = (0, import_react13.useRef)(turn);
   turnRef.current = turn;
-  const overRef = (0, import_react14.useRef)(over);
+  const overRef = (0, import_react13.useRef)(over);
   overRef.current = over;
-  const thinkingRef = (0, import_react14.useRef)(thinking);
+  const thinkingRef = (0, import_react13.useRef)(thinking);
   thinkingRef.current = thinking;
-  const historyRef = (0, import_react14.useRef)(history);
+  const historyRef = (0, import_react13.useRef)(history);
   historyRef.current = history;
-  const movingRef = (0, import_react14.useRef)(false);
-  const pendingRef = (0, import_react14.useRef)(null);
-  const animTimerRef = (0, import_react14.useRef)(null);
-  const animateMove = (0, import_react14.useCallback)((b, fr, fc, tr, tc, after) => {
+  const movingRef = (0, import_react13.useRef)(false);
+  const pendingRef = (0, import_react13.useRef)(null);
+  const animTimerRef = (0, import_react13.useRef)(null);
+  const animateMove = (0, import_react13.useCallback)((b, fr, fc, tr, tc, after) => {
     const piece = boardRef.current[fr][fc];
     const capture = !!boardRef.current[tr][tc];
     pendingRef.current = { board: b, after };
@@ -12407,7 +12167,7 @@ function XiangqiGame(props) {
       }
     }, 260);
   }, []);
-  const restart = (0, import_react14.useCallback)(() => {
+  const restart = (0, import_react13.useCallback)(() => {
     if (animTimerRef.current) {
       clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
@@ -12430,7 +12190,7 @@ function XiangqiGame(props) {
     setMoving(null);
     setRepKeys([posKey(b)]);
   }, []);
-  const undo2 = (0, import_react14.useCallback)(() => {
+  const undo2 = (0, import_react13.useCallback)(() => {
     if (thinkingRef.current || overRef.current || turnRef.current !== "r" || movingRef.current) return;
     const h = historyRef.current;
     if (h.length < 2) return;
@@ -12448,7 +12208,7 @@ function XiangqiGame(props) {
     setCheck(inCheck(b, "r"));
     setRepKeys(hist.map(posKey).concat(posKey(b)));
   }, []);
-  const moveRed = (0, import_react14.useCallback)((tr, tc) => {
+  const moveRed = (0, import_react13.useCallback)((tr, tc) => {
     if (turnRef.current !== "r" || overRef.current || !sel || movingRef.current) return;
     const fr = sel[0], fc = sel[1];
     const nb = applyMove(boardRef.current, fr, fc, tr, tc);
@@ -12462,7 +12222,7 @@ function XiangqiGame(props) {
       } else setCheck(inCheck(nb, "b"));
     });
   }, [sel, pushKey, animateMove]);
-  const select = (0, import_react14.useCallback)((r, c) => {
+  const select = (0, import_react13.useCallback)((r, c) => {
     if (overRef.current || turnRef.current !== "r" || thinkingRef.current || movingRef.current) return;
     const p = boardRef.current[r][c];
     if (p && p.c === "r") {
@@ -12478,7 +12238,7 @@ function XiangqiGame(props) {
     setSel(null);
     setTargets([]);
   }, [sel, targets, moveRed]);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react13.useEffect)(() => {
     if (turn !== "b" || over || props.paused || movingRef.current) return;
     const t = setTimeout(() => {
       const seenCounts = /* @__PURE__ */ new Map();
@@ -12502,7 +12262,7 @@ function XiangqiGame(props) {
     setThinking(true);
     return () => clearTimeout(t);
   }, [turn, over, props.paused, repKeys, pushKey, animateMove]);
-  const onKeyDown = (0, import_react14.useCallback)((event) => {
+  const onKeyDown = (0, import_react13.useCallback)((event) => {
     if (event.key.toLowerCase() === "r") {
       event.preventDefault();
       restart();
@@ -12513,34 +12273,34 @@ function XiangqiGame(props) {
   }, [restart, undo2]);
   useGameControls(stageRef, props.paused, onKeyDown);
   const status = over === "r" ? "\u7EA2\u65B9\u80DC \xB7 \u606D\u559C" : over === "b" ? "\u9ED1\u65B9\u80DC \xB7 AI \u8D62" : moving ? moving.piece.c === "r" ? "\u7EA2\u65B9\u8D70\u5B50\u2026" : "AI \u8D70\u5B50\u2026" : thinking ? "AI \u601D\u8003\u4E2D\u2026" : check ? "\u5C06\u519B\uFF01" : turn === "r" ? "\u8F6E\u5230\u4F60\uFF08\u7EA2\u65B9\uFF09" : "\u8F6E\u5230 AI\uFF08\u9ED1\u65B9\uFF09";
-  const prevCheck = (0, import_react14.useRef)(false);
-  (0, import_react14.useEffect)(() => {
+  const prevCheck = (0, import_react13.useRef)(false);
+  (0, import_react13.useEffect)(() => {
     if (over === "r") playSfx("win");
     else if (over === "b") playSfx("over");
     else if (!thinking && check && !prevCheck.current) playSfx("check");
     prevCheck.current = !thinking && check;
   }, [check, thinking, over]);
-  (0, import_react14.useEffect)(() => () => {
+  (0, import_react13.useEffect)(() => () => {
     if (animTimerRef.current) clearTimeout(animTimerRef.current);
   }, []);
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "dgame-game", "aria-label": "\u8C61\u68CB", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h3", { children: "\u4E2D\u56FD\u8C61\u68CB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: "\u4F60\u6267\u7EA2\u5148\u884C\uFF0CAI \u6267\u9ED1\uFF1B\u5403\u6389\u5BF9\u65B9\u5C06/\u5E05\u5373\u80DC\u3002\u70B9\u51FB\u9009\u4E2D\u7EA2\u5B50\uFF0C\u518D\u70B9\u9AD8\u4EAE\u843D\u70B9\u8D70\u68CB\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("section", { className: "dgame-game", "aria-label": "\u8C61\u68CB", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h3", { children: "\u4E2D\u56FD\u8C61\u68CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { children: "\u4F60\u6267\u7EA2\u5148\u884C\uFF0CAI \u6267\u9ED1\uFF1B\u5403\u6389\u5BF9\u65B9\u5C06/\u5E05\u5373\u80DC\u3002\u70B9\u51FB\u9009\u4E2D\u7EA2\u5B50\uFF0C\u518D\u70B9\u9AD8\u4EAE\u843D\u70B9\u8D70\u68CB\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "\u5F53\u524D" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { className: "dg-gomoku-status", children: status }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: restart, children: "\u91CD\u5F00" })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: "\u5F53\u524D" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("strong", { className: "dg-gomoku-status", children: status }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: restart, children: "\u91CD\u5F00" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-xiangqi-board", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), role: "grid", "aria-label": "\u4E2D\u56FD\u8C61\u68CB\u68CB\u76D8", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("svg", { className: "dgame-xiangqi-lines", viewBox: "0 0 900 1000", preserveAspectRatio: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-xiangqi-board", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), role: "grid", "aria-label": "\u4E2D\u56FD\u8C61\u68CB\u68CB\u76D8", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { className: "dgame-xiangqi-lines", viewBox: "0 0 900 1000", preserveAspectRatio: "none", "aria-hidden": "true", children: [
         XIANGQI_LINES,
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { className: "dgame-xiangqi-rivertext", x: 230, y: 505, children: "\u695A \u6CB3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { className: "dgame-xiangqi-rivertext", x: 670, y: 505, children: "\u6F22 \u754C" })
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("text", { className: "dgame-xiangqi-rivertext", x: 230, y: 505, children: "\u695A \u6CB3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("text", { className: "dgame-xiangqi-rivertext", x: 670, y: 505, children: "\u6F22 \u754C" })
       ] }),
       board.map((row, r) => row.map((p, c) => {
         const mv = moving;
@@ -12551,7 +12311,7 @@ function XiangqiGame(props) {
         const isLastMoveFrom = lastMove && lastMove.fr === r && lastMove.fc === c;
         const isLand = !mv && lastMove && lastMove.tr === r && lastMove.tc === c;
         const isLast = last && last[0] === r && last[1] === c;
-        return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
           "button",
           {
             type: "button",
@@ -12562,12 +12322,12 @@ function XiangqiGame(props) {
               focusStage(stageRef);
               select(r, c);
             },
-            children: p && !isFlyFrom ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "dgame-xiangqi-pc " + p.c + (isDying ? " dying" : ""), children: pieceChar(p) }) : !p && isTargetMark ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "dgame-xiangqi-dot", "aria-hidden": "true" }) : null
+            children: p && !isFlyFrom ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dgame-xiangqi-pc " + p.c + (isDying ? " dying" : ""), children: pieceChar(p) }) : !p && isTargetMark ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dgame-xiangqi-dot", "aria-hidden": "true" }) : null
           },
           r + "-" + c
         );
       })),
-      moving ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      moving ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
         "span",
         {
           className: "dgame-xiangqi-pc dgame-xiangqi-fly " + moving.piece.c,
@@ -12583,35 +12343,35 @@ function XiangqiGame(props) {
         moving.fr + "-" + moving.fc + "-" + moving.tr + "-" + moving.tc + "-" + moving.piece.c
       ) : null
     ] }),
-    moveLog.length ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "dgame-xiangqi-log", role: "status", "aria-live": "polite", children: moveLog.slice(-4).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: m.side, children: m.text }, moveLog.length - 4 + i)) }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+    moveLog.length ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "dgame-xiangqi-log", role: "status", "aria-live": "polite", children: moveLog.slice(-4).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: m.side, children: m.text }, moveLog.length - 4 + i)) }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: undo2, children: "\u64A4\u9500" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { children: [
         status,
         " \xB7 R \u91CD\u5F00 \xB7 U \u64A4\u9500"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: restart, children: "\u91CD\u5F00" })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", onClick: restart, children: "\u91CD\u5F00" })
     ] })
   ] });
 }
 function XiangqiPreview() {
   const P = (n) => n * 100 + 50;
   const pc = (c, r, ch, col) => [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("circle", { cx: P(c), cy: P(r), r: 44, className: "dgp-xq-pc-" + col }, "pc" + c + r),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: P(c), y: P(r) + 2, className: "dgp-xq-tx-" + col, children: ch }, "tx" + c + r)
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { cx: P(c), cy: P(r), r: 44, className: "dgp-xq-pc-" + col }, "pc" + c + r),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("text", { x: P(c), y: P(r) + 2, className: "dgp-xq-tx-" + col, children: ch }, "tx" + c + r)
   ];
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "dgcov-prev dgcov-prev-xiangqi", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("svg", { viewBox: "0 0 900 1000", preserveAspectRatio: "xMidYMid slice", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 900, fill: "none", strokeWidth: 11 }),
-    [1, 2, 3, 4, 5, 6, 7, 8].map((r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(0), y1: P(r), x2: P(8), y2: P(r) }, "h" + r)),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(0), y1: P(0), x2: P(0), y2: P(9) }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(8), y1: P(0), x2: P(8), y2: P(9) }),
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dgcov-prev dgcov-prev-xiangqi", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { viewBox: "0 0 900 1000", preserveAspectRatio: "xMidYMid slice", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: P(0), y: P(0), width: 800, height: 900, fill: "none", strokeWidth: 11 }),
+    [1, 2, 3, 4, 5, 6, 7, 8].map((r) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(0), y1: P(r), x2: P(8), y2: P(r) }, "h" + r)),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(0), y1: P(0), x2: P(0), y2: P(9) }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(8), y1: P(0), x2: P(8), y2: P(9) }),
     [1, 2, 3, 4, 5, 6, 7].map((c) => [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(c), y1: P(0), x2: P(c), y2: P(4) }, "vt" + c),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("line", { x1: P(c), y1: P(5), x2: P(c), y2: P(9) }, "vb" + c)
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(c), y1: P(0), x2: P(c), y2: P(4) }, "vt" + c),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("line", { x1: P(c), y1: P(5), x2: P(c), y2: P(9) }, "vb" + c)
     ]),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${P(3)} ${P(0)}L${P(5)} ${P(2)}M${P(5)} ${P(0)}L${P(3)} ${P(2)}M${P(3)} ${P(7)}L${P(5)} ${P(9)}M${P(5)} ${P(7)}L${P(3)} ${P(9)}` }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { className: "dgp-xq-river", x: 235, y: 500, children: "\u695A\u6CB3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { className: "dgp-xq-river", x: 665, y: 500, children: "\u6F22\u754C" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: `M${P(3)} ${P(0)}L${P(5)} ${P(2)}M${P(5)} ${P(0)}L${P(3)} ${P(2)}M${P(3)} ${P(7)}L${P(5)} ${P(9)}M${P(5)} ${P(7)}L${P(3)} ${P(9)}` }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("text", { className: "dgp-xq-river", x: 235, y: 500, children: "\u695A\u6CB3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("text", { className: "dgp-xq-river", x: 665, y: 500, children: "\u6F22\u754C" }),
     pc(4, 0, "\u5C07", "b"),
     pc(1, 2, "\u70AE", "b"),
     pc(5, 3, "\u5352", "b"),
@@ -12625,8 +12385,8 @@ var xiangqiGame = { Game: XiangqiGame, Preview: XiangqiPreview, css: `
 ` };
 
 // features/games/games/snake.jsx
-var import_react15 = require("react");
-var import_jsx_runtime9 = require("react/jsx-runtime");
+var import_react14 = require("react");
+var import_jsx_runtime8 = require("react/jsx-runtime");
 var SIZE2 = 16;
 var DIRS3 = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1], W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1] };
 var OPPOSITE = { "-1,0": [1, 0], "1,0": [-1, 0], "0,1": [0, -1], "0,-1": [0, 1] };
@@ -12670,26 +12430,26 @@ function step2(state, dir) {
   return Object.assign({}, state, { snake });
 }
 function SnakeGame(props) {
-  const [state, setState] = (0, import_react15.useState)(initial2);
-  const [paused, setPaused] = (0, import_react15.useState)(false);
-  const [speedMode, setSpeedMode] = (0, import_react15.useState)(loadSpeedMode);
-  const stageRef = (0, import_react15.useRef)(null);
-  const dirRef = (0, import_react15.useRef)(state.dir);
-  const overRef = (0, import_react15.useRef)(state.over);
+  const [state, setState] = (0, import_react14.useState)(initial2);
+  const [paused, setPaused] = (0, import_react14.useState)(false);
+  const [speedMode, setSpeedMode] = (0, import_react14.useState)(loadSpeedMode);
+  const stageRef = (0, import_react14.useRef)(null);
+  const dirRef = (0, import_react14.useRef)(state.dir);
+  const overRef = (0, import_react14.useRef)(state.over);
   overRef.current = state.over;
-  const pausedRef = (0, import_react15.useRef)(!!(props && props.paused) || paused);
+  const pausedRef = (0, import_react14.useRef)(!!(props && props.paused) || paused);
   pausedRef.current = !!(props && props.paused) || paused;
-  const start = (0, import_react15.useCallback)(() => {
+  const start = (0, import_react14.useCallback)(() => {
     const init = initial2();
     init.started = true;
     dirRef.current = init.dir;
     setState(init);
     setPaused(false);
   }, []);
-  const begin = (0, import_react15.useCallback)(() => {
+  const begin = (0, import_react14.useCallback)(() => {
     setState((s) => s.started || s.over ? s : Object.assign({}, s, { started: true }));
   }, []);
-  const changeDir = (0, import_react15.useCallback)((nv) => {
+  const changeDir = (0, import_react14.useCallback)((nv) => {
     if (overRef.current || pausedRef.current) return;
     const cur = dirRef.current;
     const opp = OPPOSITE[cur[0] + "," + cur[1]];
@@ -12697,24 +12457,24 @@ function SnakeGame(props) {
     dirRef.current = nv;
     begin();
   }, [begin]);
-  (0, import_react15.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     if (state.over) playSfx("over");
   }, [state.over]);
-  (0, import_react15.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     if (!state.started || state.over || pausedRef.current) return;
     const mode = SPEED_MODES[speedMode] || SPEED_MODES.slow;
     const speed = Math.max(mode.min, mode.base - state.score * mode.stepMs);
     const timer = setInterval(() => setState((s) => s.over || !s.started || pausedRef.current ? s : step2(s, dirRef.current)), speed);
     return () => clearInterval(timer);
   }, [state.started, state.over, state.score, props.paused, paused, speedMode]);
-  const pickSpeed = (0, import_react15.useCallback)((m) => {
+  const pickSpeed = (0, import_react14.useCallback)((m) => {
     setSpeedMode(m);
     try {
       localStorage.setItem("dsh-dock.snake.speed", m);
     } catch {
     }
   }, []);
-  const onKeyDown = (0, import_react15.useCallback)((event) => {
+  const onKeyDown = (0, import_react14.useCallback)((event) => {
     const d = DIRS3[event.key];
     if (d) {
       event.preventDefault();
@@ -12744,64 +12504,64 @@ function SnakeGame(props) {
       let cls = "dgame-snake-cell";
       if (idx >= 0) cls += " bob" + (idx === 0 ? " head" : idx < 4 ? " body2" : "");
       if (isFood) cls += " food";
-      cells.push(/* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { className: cls, "aria-hidden": "true" }, r + "-" + c));
+      cells.push(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { className: cls, "aria-hidden": "true" }, r + "-" + c));
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "dgame-game", "aria-label": "\u8D2A\u5403\u86C7", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h3", { children: "\u8D2A\u5403\u86C7" }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { children: "\u56DE\u8F66\u5F00\u59CB/\u6682\u505C\uFF0C\u65B9\u5411\u952E\u63A7\u5236\u79FB\u52A8\uFF1B\u5403\u5230\u98DF\u7269\u53D8\u957F\u5E76\u7F13\u6162\u63D0\u901F\uFF0C\u649E\u5899\u6216\u54AC\u5230\u81EA\u5DF1\u5C31\u7ED3\u675F\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "dgame-game", "aria-label": "\u8D2A\u5403\u86C7", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h3", { children: "\u8D2A\u5403\u86C7" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: "\u56DE\u8F66\u5F00\u59CB/\u6682\u505C\uFF0C\u65B9\u5411\u952E\u63A7\u5236\u79FB\u52A8\uFF1B\u5403\u5230\u98DF\u7269\u53D8\u957F\u5E76\u7F13\u6162\u63D0\u901F\uFF0C\u649E\u5899\u6216\u54AC\u5230\u81EA\u5DF1\u5C31\u7ED3\u675F\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
           "\u957F\u5EA6 ",
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: state.score + 3 })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: state.score + 3 })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
           "\u5F97\u5206 ",
           state.score
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-snake-speeds", role: "radiogroup", "aria-label": "\u6E38\u620F\u901F\u5EA6", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u901F\u5EA6" }),
-      Object.entries(SPEED_MODES).map(([m, cfg]) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", role: "radio", "aria-checked": speedMode === m, className: speedMode === m ? "on" : "", onClick: () => pickSpeed(m), children: cfg.label }, m))
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-snake-speeds", role: "radiogroup", "aria-label": "\u6E38\u620F\u901F\u5EA6", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "\u901F\u5EA6" }),
+      Object.entries(SPEED_MODES).map(([m, cfg]) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", role: "radio", "aria-checked": speedMode === m, className: speedMode === m ? "on" : "", onClick: () => pickSpeed(m), children: cfg.label }, m))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-snake-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), "aria-label": "\u8D2A\u5403\u86C7\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u63A7\u5236\u79FB\u52A8\uFF0C\u56DE\u8F66\u5F00\u59CB", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dgame-snake-grid", children: cells }),
-      state.over ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("strong", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-snake-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), "aria-label": "\u8D2A\u5403\u86C7\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u65B9\u5411\u952E\u63A7\u5236\u79FB\u52A8\uFF0C\u56DE\u8F66\u5F00\u59CB", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "dgame-snake-grid", children: cells }),
+      state.over ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("strong", { children: [
           "\u649E\u4E0A\u4E86 \xB7 \u5F97 ",
           state.score,
           " \u5206"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: start, children: "\u91CD\u65B0\u5F00\u59CB" })
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: start, children: "\u91CD\u65B0\u5F00\u59CB" })
       ] }) : null,
-      !state.started && !state.over ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: "\u6309 Enter \u6216\u65B9\u5411\u952E\u5F00\u59CB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: start, children: "\u5F00\u59CB\u6E38\u620F" })
+      !state.started && !state.over ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: "\u6309 Enter \u6216\u65B9\u5411\u952E\u5F00\u59CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: start, children: "\u5F00\u59CB\u6E38\u620F" })
       ] }) : null,
-      state.started && !state.over && pausedRef.current ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: "\u5DF2\u6682\u505C" }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => setPaused(false), children: "\u7EE7\u7EED\uFF08P\uFF09" })
+      state.started && !state.over && pausedRef.current ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: "\u5DF2\u6682\u505C" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", onClick: () => setPaused(false), children: "\u7EE7\u7EED\uFF08P\uFF09" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => changeDir([-1, 0]), children: "\u2191" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 \u56DE\u8F66 \u5F00\u59CB/\u6682\u505C \xB7 R \u91CD\u5F00" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0B", onClick: () => changeDir([1, 0]), children: "\u2193" })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => changeDir([-1, 0]), children: "\u2191" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 \u56DE\u8F66 \u5F00\u59CB/\u6682\u505C \xB7 R \u91CD\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0B", onClick: () => changeDir([1, 0]), children: "\u2193" })
     ] })
   ] });
 }
 function SnakePreview() {
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "dgcov-prev dgcov-prev-snake", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: "12%", top: "62%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: "24%", top: "62%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: "36%", top: "62%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: "48%", top: "62%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: "60%", top: "62%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("b", {})
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "dgcov-prev dgcov-prev-snake", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { style: { left: "12%", top: "62%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { style: { left: "24%", top: "62%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { style: { left: "36%", top: "62%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { style: { left: "48%", top: "62%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("i", { style: { left: "60%", top: "62%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("b", {})
   ] });
 }
 var snakeGame = { Game: SnakeGame, Preview: SnakePreview, css: `
@@ -12814,8 +12574,8 @@ var snakeGame = { Game: SnakeGame, Preview: SnakePreview, css: `
 ` };
 
 // features/games/games/breakout.jsx
-var import_react16 = require("react");
-var import_jsx_runtime10 = require("react/jsx-runtime");
+var import_react15 = require("react");
+var import_jsx_runtime9 = require("react/jsx-runtime");
 var W = 320;
 var H = 360;
 var BRICK_COLS = 8;
@@ -12894,22 +12654,22 @@ function collideRect(x, y, r, bx, by, bw, bh) {
   return dx * dx + dy * dy < r * r;
 }
 function BreakoutGame(props) {
-  const canvasRef = (0, import_react16.useRef)(null);
-  const [score, setScore] = (0, import_react16.useState)(0);
-  const [lives, setLives] = (0, import_react16.useState)(3);
-  const [level, setLevel] = (0, import_react16.useState)(1);
-  const [status, setStatus] = (0, import_react16.useState)("play");
-  const keys = (0, import_react16.useRef)({});
-  const pausedRef = (0, import_react16.useRef)(!!(props && props.paused));
+  const canvasRef = (0, import_react15.useRef)(null);
+  const [score, setScore] = (0, import_react15.useState)(0);
+  const [lives, setLives] = (0, import_react15.useState)(3);
+  const [level, setLevel] = (0, import_react15.useState)(1);
+  const [status, setStatus] = (0, import_react15.useState)("play");
+  const keys = (0, import_react15.useRef)({});
+  const pausedRef = (0, import_react15.useRef)(!!(props && props.paused));
   pausedRef.current = !!(props && props.paused);
-  const game = (0, import_react16.useRef)(null);
-  const scoreRef = (0, import_react16.useRef)(0);
+  const game = (0, import_react15.useRef)(null);
+  const scoreRef = (0, import_react15.useRef)(0);
   scoreRef.current = score;
-  const statusRef = (0, import_react16.useRef)("play");
+  const statusRef = (0, import_react15.useRef)("play");
   statusRef.current = status;
-  const livesRef = (0, import_react16.useRef)(3);
+  const livesRef = (0, import_react15.useRef)(3);
   livesRef.current = lives;
-  const start = (0, import_react16.useCallback)((lvl) => {
+  const start = (0, import_react15.useCallback)((lvl) => {
     const bricks = makeBricks(lvl);
     game.current = {
       stars: Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * H, a: 0.25 + Math.random() * 0.5 })),
@@ -12919,20 +12679,20 @@ function BreakoutGame(props) {
       speed: SPEED * (1 + (lvl - 1) * 0.09)
     };
   }, []);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     start(1);
     setScore(0);
     setLives(3);
     setStatus("play");
   }, [start]);
-  const launchBall = (0, import_react16.useCallback)(() => {
+  const launchBall = (0, import_react15.useCallback)(() => {
     const g = game.current;
     if (!g) return;
     g.ball.vx = (Math.random() > 0.5 ? 1 : -1) * SPEED;
     g.ball.vy = -SPEED;
     g.launched = true;
   }, []);
-  const resetBall = (0, import_react16.useCallback)(() => {
+  const resetBall = (0, import_react15.useCallback)(() => {
     const g = game.current;
     if (g) {
       g.ball.x = W / 2;
@@ -12942,7 +12702,7 @@ function BreakoutGame(props) {
       g.launched = false;
     }
   }, []);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     const frame = () => {
       const g = game.current;
       const ctx = canvasRef.current && canvasRef.current.getContext("2d");
@@ -13028,7 +12788,7 @@ function BreakoutGame(props) {
     });
     return () => cancelAnimationFrame(raf);
   }, [resetBall]);
-  const onKeyDown = (0, import_react16.useCallback)((event) => {
+  const onKeyDown = (0, import_react15.useCallback)((event) => {
     if (pausedRef.current) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -13049,11 +12809,11 @@ function BreakoutGame(props) {
       livesRef.current = 3;
     }
   }, [launchBall, start]);
-  const onKeyUp = (0, import_react16.useCallback)((event) => {
+  const onKeyUp = (0, import_react15.useCallback)((event) => {
     if (event.key === "ArrowLeft") keys.current.left = false;
     else if (event.key === "ArrowRight") keys.current.right = false;
   }, []);
-  const onPointerMove = (0, import_react16.useCallback)((e) => {
+  const onPointerMove = (0, import_react15.useCallback)((e) => {
     const g = game.current, cv = canvasRef.current;
     if (!g || !cv) return;
     const rect2 = cv.getBoundingClientRect();
@@ -13061,18 +12821,18 @@ function BreakoutGame(props) {
     g.paddle.x = Math.max(0, Math.min(W - PADDLE_W, (e.clientX - rect2.left) / scale - PADDLE_W / 2));
   }, []);
   useGameControls(canvasRef, pausedRef.current, onKeyDown, onKeyUp);
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "dgame-game", "aria-label": "\u6253\u7816\u5757", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h3", { children: "\u6253\u7816\u5757" }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: "\u79FB\u52A8\u6321\u677F\u53CD\u5F39\u5C0F\u7403\uFF0C\u51FB\u788E\u6240\u6709\u7816\u5757\uFF1B\u7403\u843D\u5230\u5E95\u90E8\u6263\u4E00\u6761\u547D\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "dgame-game", "aria-label": "\u6253\u7816\u5757", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h3", { children: "\u6253\u7816\u5757" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { children: "\u79FB\u52A8\u6321\u677F\u53CD\u5F39\u5C0F\u7403\uFF0C\u51FB\u788E\u6240\u6709\u7816\u5757\uFF1B\u7403\u843D\u5230\u5E95\u90E8\u6263\u4E00\u6761\u547D\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
           "\u5F97\u5206 ",
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: score })
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: score })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
           "\u547D ",
           lives,
           " \xB7 \u7B2C ",
@@ -13081,30 +12841,30 @@ function BreakoutGame(props) {
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-breakout", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("canvas", { ref: canvasRef, width: W, height: H, tabIndex: 0, onKeyDown, onKeyUp, onPointerMove, onClick: (e) => {
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-breakout", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("canvas", { ref: canvasRef, width: W, height: H, tabIndex: 0, onKeyDown, onKeyUp, onPointerMove, onClick: (e) => {
         focusStage(canvasRef);
         launchBall();
       }, className: "dgame-breakout-canvas", "aria-label": "\u6253\u7816\u5757\u6E38\u620F\u533A\u57DF\uFF0C\u5DE6\u53F3\u65B9\u5411\u952E\u6216\u9F20\u6807\u79FB\u52A8\u6321\u677F\uFF0C\u7A7A\u683C\u6216\u70B9\u51FB\u53D1\u7403" }),
-      status === "win" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("strong", { children: [
+      status === "win" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("strong", { children: [
           "\u5168\u6D88\uFF01\u8FDB\u5165\u7B2C ",
           level,
           " \u5173"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => {
           start(level);
           setStatus("play");
           statusRef.current = "play";
         }, children: "\u4E0B\u4E00\u5173" })
       ] }) : null,
-      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("strong", { children: [
+      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("strong", { children: [
           "\u7403\u6389\u5149\u4E86 \xB7 \u5F97 ",
           score,
           " \u5206"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => {
           start(1);
           setScore(0);
           setLives(3);
@@ -13114,13 +12874,13 @@ function BreakoutGame(props) {
         }, children: "\u91CD\u65B0\u5F00\u59CB" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6\u79FB\u52A8", onClick: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6\u79FB\u52A8", onClick: () => {
         keys.current.left = false;
         game.current && (game.current.paddle.x = Math.max(0, game.current.paddle.x - 12));
       }, children: "\u2190 \u5DE6\u79FB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807\u79FB\u52A8 \xB7 \u7A7A\u683C/\u70B9\u51FB\u53D1\u7403" }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3\u79FB\u52A8", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807\u79FB\u52A8 \xB7 \u7A7A\u683C/\u70B9\u51FB\u53D1\u7403" }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3\u79FB\u52A8", onClick: () => {
         keys.current.right = false;
         game.current && (game.current.paddle.x = Math.min(W - PADDLE_W, game.current.paddle.x + 12));
       }, children: [
@@ -13132,12 +12892,12 @@ function BreakoutGame(props) {
 }
 function BreakoutPreview() {
   const cols = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#38bdf8", "#c084fc"];
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "dgcov-prev dgcov-prev-breakout", "aria-hidden": "true", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "dgcov-prev dgcov-prev-breakout", "aria-hidden": "true", children: [
     Array.from({ length: 12 }, (_, i) => {
       const row = Math.floor(i / 6), c = i % 6;
-      return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: 5 + c * 15 + "%", top: 10 + row * 12 + "%", background: cols[i % cols.length] } }, i);
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", { style: { left: 5 + c * 15 + "%", top: 10 + row * 12 + "%", background: cols[i % cols.length] } }, i);
     }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", {})
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("b", {})
   ] });
 }
 var breakoutGame = { Game: BreakoutGame, Preview: BreakoutPreview, css: `
@@ -13145,8 +12905,8 @@ var breakoutGame = { Game: BreakoutGame, Preview: BreakoutPreview, css: `
 ` };
 
 // features/games/games/racer.jsx
-var import_react17 = require("react");
-var import_jsx_runtime11 = require("react/jsx-runtime");
+var import_react16 = require("react");
+var import_jsx_runtime10 = require("react/jsx-runtime");
 var W2 = 300;
 var H2 = 420;
 var ROAD_W = 232;
@@ -13172,15 +12932,15 @@ function rect(ctx, x, y, w, h, r, fill) {
   ctx.fill();
 }
 function RacerGame(props) {
-  const canvasRef = (0, import_react17.useRef)(null);
-  const [status, setStatus] = (0, import_react17.useState)("play");
-  const game = (0, import_react17.useRef)(null);
-  const keys = (0, import_react17.useRef)({});
-  const statusRef = (0, import_react17.useRef)("play");
+  const canvasRef = (0, import_react16.useRef)(null);
+  const [status, setStatus] = (0, import_react16.useState)("play");
+  const game = (0, import_react16.useRef)(null);
+  const keys = (0, import_react16.useRef)({});
+  const statusRef = (0, import_react16.useRef)("play");
   statusRef.current = status;
-  const pausedRef = (0, import_react17.useRef)(!!(props && props.paused));
+  const pausedRef = (0, import_react16.useRef)(!!(props && props.paused));
   pausedRef.current = !!(props && props.paused);
-  const reset = (0, import_react17.useCallback)(() => {
+  const reset = (0, import_react16.useCallback)(() => {
     game.current = {
       stars: Array.from({ length: 50 }, () => ({ x: Math.random() * W2, y: Math.random() * H2, a: 0.2 + Math.random() * 0.5 })),
       player: { x: laneX(1), y: H2 - CAR_H - 16, w: CAR_W, h: CAR_H },
@@ -13194,15 +12954,15 @@ function RacerGame(props) {
       over: false
     };
   }, []);
-  (0, import_react17.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     reset();
     setStatus("play");
   }, [reset]);
-  const launch = (0, import_react17.useCallback)(() => {
+  const launch = (0, import_react16.useCallback)(() => {
     reset();
     setStatus("play");
   }, [reset]);
-  (0, import_react17.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     const draw2 = () => {
       const g = game.current, ctx = canvasRef.current && canvasRef.current.getContext("2d");
       if (!g || !ctx) return;
@@ -13304,7 +13064,7 @@ function RacerGame(props) {
     });
     return () => cancelAnimationFrame(raf);
   }, []);
-  const onKeyDown = (0, import_react17.useCallback)((event) => {
+  const onKeyDown = (0, import_react16.useCallback)((event) => {
     if (pausedRef.current) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -13317,11 +13077,11 @@ function RacerGame(props) {
       launch();
     }
   }, [launch]);
-  const onKeyUp = (0, import_react17.useCallback)((event) => {
+  const onKeyUp = (0, import_react16.useCallback)((event) => {
     if (event.key === "ArrowLeft") keys.current.left = false;
     else if (event.key === "ArrowRight") keys.current.right = false;
   }, []);
-  const onPointerMove = (0, import_react17.useCallback)((e) => {
+  const onPointerMove = (0, import_react16.useCallback)((e) => {
     const g = game.current, cv = canvasRef.current;
     if (!g || !cv) return;
     const rect0 = cv.getBoundingClientRect();
@@ -13329,35 +13089,35 @@ function RacerGame(props) {
     g.player.x = Math.max(ROAD_X + 2, Math.min(ROAD_X + ROAD_W - CAR_W - 2, (e.clientX - rect0.left) / scale - CAR_W / 2));
   }, []);
   useGameControls(canvasRef, pausedRef.current, onKeyDown, onKeyUp);
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "dgame-game", "aria-label": "\u6781\u901F\u8D5B\u8F66", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h3", { children: "\u6781\u901F\u8D5B\u8F66" }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { children: "\u5DE6\u53F3\u79FB\u52A8\u907F\u5F00\u8FCE\u9762\u6765\u8F66\u3001\u6536\u96C6\u91D1\u5E01\uFF0C\u8D8A\u5F00\u8D8A\u5FEB\uFF1B\u649E\u8F66\u5373\u7ED3\u675F\u3002\u8DDD\u79BB\u4E0E\u91D1\u5E01\u5B9E\u65F6\u663E\u793A\u5728\u6E38\u620F\u753B\u9762\u5DE6\u4E0A/\u53F3\u4E0A\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "dgame-game", "aria-label": "\u6781\u901F\u8D5B\u8F66", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h3", { children: "\u6781\u901F\u8D5B\u8F66" }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: "\u5DE6\u53F3\u79FB\u52A8\u907F\u5F00\u8FCE\u9762\u6765\u8F66\u3001\u6536\u96C6\u91D1\u5E01\uFF0C\u8D8A\u5F00\u8D8A\u5FEB\uFF1B\u649E\u8F66\u5373\u7ED3\u675F\u3002\u8DDD\u79BB\u4E0E\u91D1\u5E01\u5B9E\u65F6\u663E\u793A\u5728\u6E38\u620F\u753B\u9762\u5DE6\u4E0A/\u53F3\u4E0A\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u64CD\u4F5C" }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807" })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u64CD\u4F5C" }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-racer", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("canvas", { ref: canvasRef, width: W2, height: H2, tabIndex: 0, onKeyDown, onKeyUp, onPointerMove, onClick: () => focusStage(canvasRef), className: "dgame-racer-canvas", "aria-label": "\u6781\u901F\u8D5B\u8F66\u6E38\u620F\u533A\u57DF\uFF0C\u5DE6\u53F3\u65B9\u5411\u952E\u6216\u9F20\u6807\u63A7\u5236\u65B9\u5411" }),
-      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("strong", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-racer", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("canvas", { ref: canvasRef, width: W2, height: H2, tabIndex: 0, onKeyDown, onKeyUp, onPointerMove, onClick: () => focusStage(canvasRef), className: "dgame-racer-canvas", "aria-label": "\u6781\u901F\u8D5B\u8F66\u6E38\u620F\u533A\u57DF\uFF0C\u5DE6\u53F3\u65B9\u5411\u952E\u6216\u9F20\u6807\u63A7\u5236\u65B9\u5411" }),
+      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("strong", { children: [
           "\u649E\u8F66\u4E86 \xB7 \u884C\u9A76 ",
           game.current && Math.floor(game.current.dist / 60) || 0,
           " \u7C73"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", onClick: launch, children: "\u91CD\u65B0\u51FA\u53D1" })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", onClick: launch, children: "\u91CD\u65B0\u51FA\u53D1" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6", onClick: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6", onClick: () => {
         keys.current.left = false;
         if (game.current) game.current.player.x = Math.max(ROAD_X + 2, game.current.player.x - 14);
       }, children: "\u2190 \u5DE6\u79FB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807\u79FB\u52A8 \xB7 R \u91CD\u5F00" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u2190/\u2192 \u6216\u9F20\u6807\u79FB\u52A8 \xB7 R \u91CD\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3", onClick: () => {
         keys.current.right = false;
         if (game.current) game.current.player.x = Math.min(ROAD_X + ROAD_W - CAR_W - 2, game.current.player.x + 14);
       }, children: [
@@ -13368,13 +13128,13 @@ function RacerGame(props) {
   ] });
 }
 function RacerPreview() {
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "dgcov-prev dgcov-prev-racer", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { style: { left: "20%", top: "8%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { style: { left: "55%", top: "22%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { style: { left: "20%", top: "42%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { style: { left: "64%", top: "58%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { style: { left: "38%", top: "74%" } }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("b", {})
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "dgcov-prev dgcov-prev-racer", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: "20%", top: "8%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: "55%", top: "22%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: "20%", top: "42%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: "64%", top: "58%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { style: { left: "38%", top: "74%" } }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", {})
   ] });
 }
 var racerGame = { Game: RacerGame, Preview: RacerPreview, css: `
@@ -13382,7 +13142,7 @@ var racerGame = { Game: RacerGame, Preview: RacerPreview, css: `
 ` };
 
 // features/games/games/tank.jsx
-var import_react18 = require("react");
+var import_react17 = require("react");
 
 // features/games/tank-core.js
 var GRID = 15;
@@ -13586,31 +13346,31 @@ function nextWave(state) {
 }
 
 // features/games/games/tank.jsx
-var import_jsx_runtime12 = require("react/jsx-runtime");
+var import_jsx_runtime11 = require("react/jsx-runtime");
 var DIR_ANGLE = { up: 0, right: 90, down: 180, left: 270 };
 var ENEMY_COLORS = ["#f87171", "#fb923c", "#c084fc", "#4ade80", "#38bdf8"];
 function TankGame(props) {
-  const [snap, setSnap] = (0, import_react18.useState)(initialState);
-  const [status, setStatus] = (0, import_react18.useState)("play");
-  const snapRef = (0, import_react18.useRef)(snap);
+  const [snap, setSnap] = (0, import_react17.useState)(initialState);
+  const [status, setStatus] = (0, import_react17.useState)("play");
+  const snapRef = (0, import_react17.useRef)(snap);
   snapRef.current = snap;
-  const keys = (0, import_react18.useRef)({ dir: null, shoot: false });
-  const pausedRef = (0, import_react18.useRef)(!!(props && props.paused));
+  const keys = (0, import_react17.useRef)({ dir: null, shoot: false });
+  const pausedRef = (0, import_react17.useRef)(!!(props && props.paused));
   pausedRef.current = !!(props && props.paused);
-  const statusRef = (0, import_react18.useRef)("play");
+  const statusRef = (0, import_react17.useRef)("play");
   statusRef.current = status;
-  const boardRef = (0, import_react18.useRef)(null);
-  const start = (0, import_react18.useCallback)(() => {
+  const boardRef = (0, import_react17.useRef)(null);
+  const start = (0, import_react17.useCallback)(() => {
     setSnap(initialState());
     setStatus("play");
     statusRef.current = "play";
   }, []);
-  const nextLvl = (0, import_react18.useCallback)(() => {
+  const nextLvl = (0, import_react17.useCallback)(() => {
     setSnap((s) => nextWave(s));
     setStatus("play");
     statusRef.current = "play";
   }, []);
-  (0, import_react18.useEffect)(() => {
+  (0, import_react17.useEffect)(() => {
     const timer = setInterval(() => {
       if (pausedRef.current) return;
       setSnap((s) => {
@@ -13629,8 +13389,8 @@ function TankGame(props) {
     }, 120);
     return () => clearInterval(timer);
   }, []);
-  const stageRef = (0, import_react18.useRef)(null);
-  const onKeyDown = (0, import_react18.useCallback)((event) => {
+  const stageRef = (0, import_react17.useRef)(null);
+  const onKeyDown = (0, import_react17.useCallback)((event) => {
     if (pausedRef.current) return;
     const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
     const dir = map[event.key];
@@ -13647,7 +13407,7 @@ function TankGame(props) {
       start();
     }
   }, [start]);
-  const onKeyUp = (0, import_react18.useCallback)((event) => {
+  const onKeyUp = (0, import_react17.useCallback)((event) => {
     const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
     const dir = map[event.key];
     if (dir && keys.current.dir === dir) keys.current.dir = null;
@@ -13676,66 +13436,66 @@ function TankGame(props) {
       else if (grid[r][c] === BASE) cls += " base";
       if (playerPos && playerPos.r === r && playerPos.c === c) {
         cls += " pw";
-        inner = /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { className: "dgame-tank-body pw", style: { transform: "rotate(" + DIR_ANGLE[player.dir] + "deg)" } });
+        inner = /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { className: "dgame-tank-body pw", style: { transform: "rotate(" + DIR_ANGLE[player.dir] + "deg)" } });
       } else if (enemyMap[key]) {
         const e = enemyMap[key];
         cls += " en";
-        inner = /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { className: "dgame-tank-body en", style: { background: ENEMY_COLORS[(e.r + e.c) % ENEMY_COLORS.length], transform: "rotate(" + DIR_ANGLE[e.dir] + "deg)" } });
+        inner = /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { className: "dgame-tank-body en", style: { background: ENEMY_COLORS[(e.r + e.c) % ENEMY_COLORS.length], transform: "rotate(" + DIR_ANGLE[e.dir] + "deg)" } });
       }
       if (bullets && bulletMap[key]) cls += " bullet";
-      cells.push(/* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: cls, children: [
+      cells.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: cls, children: [
         inner,
-        bulletMap[key] ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { className: "dgame-tank-bullet", "aria-hidden": "true" }) : null,
-        grid[r][c] === BASE ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", { className: "dgame-tank-flag", "aria-hidden": "true", children: "\u2691" }) : null
+        bulletMap[key] ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { className: "dgame-tank-bullet", "aria-hidden": "true" }) : null,
+        grid[r][c] === BASE ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("b", { className: "dgame-tank-flag", "aria-hidden": "true", children: "\u2691" }) : null
       ] }, key));
     }
   }
   const statusText = status === "over" ? "\u57FA\u5730\u5931\u5B88 \xB7 \u6E38\u620F\u7ED3\u675F" : status === "wave" ? "\u7B2C " + snap.wave + " \u6CE2\u6E05\u7A7A\uFF01\u8FDB\u5165\u4E0B\u4E00\u6CE2" : "\u7B2C " + snap.wave + " \u6CE2 \xB7 \u5F85\u6B7C\u706D " + (snap.remaining + snap.enemies.length) + " \u8F86 \xB7 \u751F\u547D \xD7 " + (player && player.lives);
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "dgame-game", "aria-label": "\u5766\u514B\u5927\u6218", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h3", { children: "\u5766\u514B\u5927\u6218" }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { children: "\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u7A7A\u683C\u5F00\u70AE\uFF1B\u51FB\u6BC1\u654C\u65B9\u5766\u514B\uFF0C\u522B\u8BA9\u654C\u519B\u6467\u6BC1\u4E2D\u592E\u57FA\u5730\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "dgame-game", "aria-label": "\u5766\u514B\u5927\u6218", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h3", { children: "\u5766\u514B\u5927\u6218" }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { children: "\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u7A7A\u683C\u5F00\u70AE\uFF1B\u51FB\u6BC1\u654C\u65B9\u5766\u514B\uFF0C\u522B\u8BA9\u654C\u519B\u6467\u6BC1\u4E2D\u592E\u57FA\u5730\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { children: [
           "\u5F97\u5206 ",
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: snap.score })
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: snap.score })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { children: [
           "\u751F\u547D \xD7 ",
           player && player.lives
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-tank-stage", ref: stageRef, tabIndex: 0, role: "grid", onKeyDown, onKeyUp, onClick: () => focusStage(stageRef), "aria-label": "\u5766\u514B\u5927\u6218\u6E38\u620F\u533A\u57DF\uFF0C\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u7A7A\u683C\u5F00\u70AE", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-tank-grid", children: cells }),
-      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("strong", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-tank-stage", ref: stageRef, tabIndex: 0, role: "grid", onKeyDown, onKeyUp, onClick: () => focusStage(stageRef), "aria-label": "\u5766\u514B\u5927\u6218\u6E38\u620F\u533A\u57DF\uFF0C\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u7A7A\u683C\u5F00\u70AE", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dgame-tank-grid", children: cells }),
+      status === "over" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("strong", { children: [
           "\u80DC\u8D25\u5DF2\u5206 \xB7 \u5F97 ",
           snap.score,
           " \u5206"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", onClick: start, children: "\u91CD\u65B0\u5F00\u59CB" })
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", onClick: start, children: "\u91CD\u65B0\u5F00\u59CB" })
       ] }) : null,
-      status === "wave" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("strong", { children: [
+      status === "wave" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("strong", { children: [
           "\u7B2C ",
           snap.wave,
           " \u6CE2\u6E05\u7A7A\uFF01"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", onClick: nextLvl, children: "\u4E0B\u4E00\u6CE2" })
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", onClick: nextLvl, children: "\u4E0B\u4E00\u6CE2" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-controls dgame-tank-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dgame-controls dgame-tank-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", "aria-label": "\u5411\u4E0A", onClick: () => {
         keys.current.dir = "up";
         setTimeout(() => {
           if (keys.current.dir === "up") keys.current.dir = null;
         }, 90);
       }, children: "\u2191" }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 \u7A7A\u683C\u5F00\u70AE \xB7 R \u91CD\u5F00" }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgame-tank-fire", "aria-label": "\u5F00\u70AE", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "\u65B9\u5411\u952E / WASD \xB7 \u7A7A\u683C\u5F00\u70AE \xB7 R \u91CD\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "dgame-tank-fire", "aria-label": "\u5F00\u70AE", onClick: () => {
         keys.current.shoot = true;
         setTimeout(() => {
           keys.current.shoot = false;
@@ -13753,14 +13513,14 @@ function TankPreview() {
     "...P..F."
   ];
   const cls = { ".": "void", B: "brick", S: "steel", P: "pw", E: "en", F: "base" };
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgcov-prev dgcov-prev-tank", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgp-tank-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { className: "dgp-tank-" + cls[ch] }, r + "-" + c))) }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dgcov-prev dgcov-prev-tank", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dgp-tank-grid", children: ROWS3.flatMap((row, r) => row.split("").map((ch, c) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", { className: "dgp-tank-" + cls[ch] }, r + "-" + c))) }) });
 }
 var tankGame = { Game: TankGame, Preview: TankPreview, css: `
 .dgame-tank-stage{position:relative;align-self:center;width:min(100%,320px);aspect-ratio:1/1;border:1px solid color-mix(in srgb,rgb(250 204 21) 32%,var(--dsw-alias-border-l1));border-radius:8px;overflow:hidden;outline:none;background:linear-gradient(180deg,#1a1425,#100d1c);box-shadow:inset 0 0 26px rgb(0 0 0/.5)}.dgame-tank-stage:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,rgb(250 204 21) 30%,transparent)}.dgame-tank-grid{display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);width:100%;height:100%;gap:0}.dgame-tank-cell{position:relative;background:rgba(255,255,255,.03);min-width:0;min-height:0}.dgame-tank-cell.steel{background:linear-gradient(180deg,#94a3b8,#64748b)}.dgame-tank-cell.brick{background:repeating-linear-gradient(45deg,#a3672a 0 55%,#8a5a1c 55% 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.dgame-tank-cell.base{background:#fbbf24}.dgame-tank-cell.bullet::before{content:'';position:absolute;inset:38%;background:#fef3c7;box-shadow:0 0 5px #fef3c7;z-index:4}.dgame-tank-flag{position:absolute;inset:0;display:grid;place-items:center;color:#7c2d12;font-size:18px;z-index:2}.dgame-tank-body{position:absolute;inset:16%;display:block;border-radius:16%;z-index:3;transition:transform .1s ease}.dgame-tank-body.pw{background:linear-gradient(135deg,#fde047,#eab308);box-shadow:0 0 7px color-mix(in srgb,#eab308 55%,transparent)}.dgame-tank-body.en{background:#f87171;box-shadow:0 0 5px color-mix(in srgb,#f87171 40%,transparent)}.dgame-tank-body::before{content:'';position:absolute;left:38%;top:-30%;width:24%;height:64%;background:rgba(255,255,255,.5);border-radius:3px}.dgame-tank-controls{grid-template-columns:1fr auto 1fr}
 ` };
 
 // features/games/view.jsx
-var import_jsx_runtime13 = require("react/jsx-runtime");
+var import_jsx_runtime12 = require("react/jsx-runtime");
 var LANES = 3;
 var REACTOR_NEIGHBORS = [[0, 1, 3], [1, 0, 2, 4], [2, 1, 5], [3, 0, 4, 6], [4, 1, 3, 5, 7], [5, 2, 4, 8], [6, 3, 7], [7, 4, 6, 8], [8, 5, 7]];
 var FAB_POS_KEY = "dsh-dock/games/fab/v1";
@@ -13769,7 +13529,7 @@ var FAB_W = 36;
 var FAB_H = 120;
 var WIN_MIN_W = 360;
 var WIN_MIN_H = 340;
-function phaseLabel3(phase) {
+function phaseLabel2(phase) {
   return { think: "\u601D\u8003\u4E2D", write: "\u8F93\u51FA\u4E2D", code: "\u7F16\u5199\u4EE3\u7801", search: "\u67E5\u8D44\u6599" }[phase] || "\u5904\u7406\u4E2D";
 }
 function elapsedText(ms) {
@@ -13789,8 +13549,8 @@ function initialDash() {
   return { lane: 1, rocks: [], score: 0, shield: 3, running: true, nextId: 1 };
 }
 function useTaskPulse() {
-  const [status, setStatus] = (0, import_react19.useState)({ loading: true, active: [], error: false });
-  const refresh = (0, import_react19.useCallback)(() => fetch("dsh-dock/animation/status", {
+  const [status, setStatus] = (0, import_react18.useState)({ loading: true, active: [], error: false });
+  const refresh = (0, import_react18.useCallback)(() => fetch("dsh-dock/animation/status", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}"
@@ -13798,7 +13558,7 @@ function useTaskPulse() {
     if (!payload || !payload.ok) throw new Error("status unavailable");
     setStatus({ loading: false, active: Array.isArray(payload.data && payload.data.active) ? payload.data.active : [], error: false });
   }).catch(() => setStatus((current) => ({ loading: false, active: current.active || [], error: true }))), []);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react18.useEffect)(() => {
     refresh();
     const timer = setInterval(refresh, 2600);
     return () => clearInterval(timer);
@@ -13806,14 +13566,14 @@ function useTaskPulse() {
   return status;
 }
 function DashGame(props) {
-  const [dash, setDash] = (0, import_react19.useState)(initialDash);
-  const pausedRef = (0, import_react19.useRef)(!!(props && props.paused));
+  const [dash, setDash] = (0, import_react18.useState)(initialDash);
+  const pausedRef = (0, import_react18.useRef)(!!(props && props.paused));
   pausedRef.current = !!(props && props.paused);
-  const move = (0, import_react19.useCallback)((delta) => setDash((current) => Object.assign({}, current, {
+  const move = (0, import_react18.useCallback)((delta) => setDash((current) => Object.assign({}, current, {
     lane: Math.max(0, Math.min(LANES - 1, current.lane + delta))
   })), []);
-  const stageRef = (0, import_react19.useRef)(null);
-  const onKeyDown = (0, import_react19.useCallback)((event) => {
+  const stageRef = (0, import_react18.useRef)(null);
+  const onKeyDown = (0, import_react18.useCallback)((event) => {
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       move(-1);
@@ -13826,7 +13586,7 @@ function DashGame(props) {
     }
   }, [move, dash.running]);
   useGameControls(stageRef, props.paused, onKeyDown);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react18.useEffect)(() => {
     const timer = setInterval(() => {
       if (pausedRef.current || typeof document !== "undefined" && document.hidden) return;
       setDash((current) => {
@@ -13860,41 +13620,41 @@ function DashGame(props) {
     for (let lane = 0; lane < LANES; lane += 1) {
       const rock = dash.rocks.find((item) => item.row === row && item.lane === lane);
       const pilot = row === 4 && lane === dash.lane;
-      cells.push(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgame-dash-cell", children: [
-        rock ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", { className: "dgame-rock", children: "\u25C6" }) : null,
-        pilot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { className: "dgame-pilot", children: "\u25B2" }) : null
+      cells.push(/* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgame-dash-cell", children: [
+        rock ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { className: "dgame-rock", children: "\u25C6" }) : null,
+        pilot ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", { className: "dgame-pilot", children: "\u25B2" }) : null
       ] }, row + "-" + lane));
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "dgame-game", "aria-label": "\u661F\u9645\u8EB2\u907F\u5C0F\u6E38\u620F", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h3", { children: "\u661F\u9645\u8EB2\u907F" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u5DE6\u53F3\u79FB\u52A8\u8865\u7ED9\u8247\uFF0C\u907F\u5F00\u6B63\u5728\u5760\u843D\u7684\u9668\u77F3\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "dgame-game", "aria-label": "\u661F\u9645\u8EB2\u907F\u5C0F\u6E38\u620F", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h3", { children: "\u661F\u9645\u8EB2\u907F" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { children: "\u5DE6\u53F3\u79FB\u52A8\u8865\u7ED9\u8247\uFF0C\u907F\u5F00\u6B63\u5728\u5760\u843D\u7684\u9668\u77F3\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
           "\u5F97\u5206 ",
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: dash.score })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: dash.score })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { "aria-label": "\u62A4\u76FE " + dash.shield + " \u683C", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { "aria-label": "\u62A4\u76FE " + dash.shield + " \u683C", children: [
           "\u62A4\u76FE ",
           "\u2726".repeat(Math.max(0, dash.shield)),
           "\xB7".repeat(Math.max(0, 3 - dash.shield))
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-dash-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), "aria-label": "\u661F\u9645\u8EB2\u907F\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u5DE6\u53F3\u65B9\u5411\u952E\u6216\u4E0B\u65B9\u6309\u94AE\u79FB\u52A8", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgame-dash-grid", children: cells }),
-      !dash.running ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-over", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u62A4\u76FE\u8017\u5C3D" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", onClick: () => setDash(initialDash()), children: "\u91CD\u65B0\u51FA\u53D1" })
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-dash-stage", ref: stageRef, tabIndex: 0, onKeyDown, onClick: () => focusStage(stageRef), "aria-label": "\u661F\u9645\u8EB2\u907F\u6E38\u620F\u533A\u57DF\uFF0C\u4F7F\u7528\u5DE6\u53F3\u65B9\u5411\u952E\u6216\u4E0B\u65B9\u6309\u94AE\u79FB\u52A8", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-dash-grid", children: cells }),
+      !dash.running ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-over", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: "\u62A4\u76FE\u8017\u5C3D" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", onClick: () => setDash(initialDash()), children: "\u91CD\u65B0\u51FA\u53D1" })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-controls", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6\u79FB\u52A8", onClick: () => move(-1), children: "\u2190 \u5DE6\u79FB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u65B9\u5411\u952E / A\u3001D \xB7 \u7A7A\u683C\u91CD\u5F00" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3\u79FB\u52A8", onClick: () => move(1), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-controls", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", "aria-label": "\u5411\u5DE6\u79FB\u52A8", onClick: () => move(-1), children: "\u2190 \u5DE6\u79FB" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "\u65B9\u5411\u952E / A\u3001D \xB7 \u7A7A\u683C\u91CD\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("button", { type: "button", "aria-label": "\u5411\u53F3\u79FB\u52A8", onClick: () => move(1), children: [
         "\u53F3\u79FB ",
         "->"
       ] })
@@ -13903,10 +13663,10 @@ function DashGame(props) {
   ] });
 }
 function ReactorGame(props) {
-  const [cells, setCells] = (0, import_react19.useState)(makeReactor);
-  const [moves, setMoves] = (0, import_react19.useState)(0);
-  const [cursor, setCursor] = (0, import_react19.useState)(4);
-  const gridRef = (0, import_react19.useRef)(null);
+  const [cells, setCells] = (0, import_react18.useState)(makeReactor);
+  const [moves, setMoves] = (0, import_react18.useState)(0);
+  const [cursor, setCursor] = (0, import_react18.useState)(4);
+  const gridRef = (0, import_react18.useRef)(null);
   const solved = cells.every(Boolean);
   const toggle = (index) => {
     if (solved) return;
@@ -13945,38 +13705,38 @@ function ReactorGame(props) {
     }
   };
   useGameControls(gridRef, props.paused, onKeyDown);
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "dgame-game", "aria-label": "\u53CD\u5E94\u5806\u70B9\u4EAE\u5C0F\u6E38\u620F", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-game-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h3", { children: "\u53CD\u5E94\u5806\u70B9\u4EAE" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u70B9\u4E00\u4E0B\u4F1A\u5207\u6362\u76F8\u90BB\u6A21\u5757\uFF0C\u628A\u4E5D\u4E2A\u6A21\u5757\u5168\u90E8\u70B9\u4EAE\uFF1B\u952E\u76D8\uFF1A\u65B9\u5411\u952E\u9009\u683C\u3001Enter/\u7A7A\u683C \u70B9\u4EAE\u3001R \u91CD\u7F6E\u3002" })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "dgame-game", "aria-label": "\u53CD\u5E94\u5806\u70B9\u4EAE\u5C0F\u6E38\u620F", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-game-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h3", { children: "\u53CD\u5E94\u5806\u70B9\u4EAE" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { children: "\u70B9\u4E00\u4E0B\u4F1A\u5207\u6362\u76F8\u90BB\u6A21\u5757\uFF0C\u628A\u4E5D\u4E2A\u6A21\u5757\u5168\u90E8\u70B9\u4EAE\uFF1B\u952E\u76D8\uFF1A\u65B9\u5411\u952E\u9009\u683C\u3001Enter/\u7A7A\u683C \u70B9\u4EAE\u3001R \u91CD\u7F6E\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-score", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-score", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
           "\u64CD\u4F5C ",
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: moves })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: moves })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u7F6E" })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", onClick: reset, children: "\u91CD\u7F6E" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgame-reactor", ref: gridRef, tabIndex: 0, role: "group", "aria-label": "\u4E5D\u5BAB\u683C\u53CD\u5E94\u5806", onKeyDown, onClick: () => focusStage(gridRef), children: cells.map((on, index) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", tabIndex: -1, className: "dgame-reactor-cell" + (on ? " on" : "") + (cursor === index ? " focus" : ""), "aria-current": cursor === index ? "true" : void 0, "aria-label": (on ? "\u5DF2\u70B9\u4EAE" : "\u672A\u70B9\u4EAE") + "\u6A21\u5757 " + (index + 1), onClick: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-reactor", ref: gridRef, tabIndex: 0, role: "group", "aria-label": "\u4E5D\u5BAB\u683C\u53CD\u5E94\u5806", onKeyDown, onClick: () => focusStage(gridRef), children: cells.map((on, index) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", tabIndex: -1, className: "dgame-reactor-cell" + (on ? " on" : "") + (cursor === index ? " focus" : ""), "aria-current": cursor === index ? "true" : void 0, "aria-label": (on ? "\u5DF2\u70B9\u4EAE" : "\u672A\u70B9\u4EAE") + "\u6A21\u5757 " + (index + 1), onClick: () => {
       toggle(index);
       setCursor(index);
       focusStage(gridRef);
-    }, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}) }, index)) }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgame-reactor-status" + (solved ? " solved" : ""), children: solved ? "\u53CD\u5E94\u5806\u7A33\u5B9A\u8FD0\u884C \xB7 \u505A\u5F97\u6F02\u4EAE\uFF08R \u91CD\u65B0\u5F00\u59CB\uFF09" : "\u8BA9\u6240\u6709\u6A21\u5757\u53D1\u5149\uFF0C\u7ED9\u4EFB\u52A1\u4E00\u70B9\u80FD\u91CF" })
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}) }, index)) }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-reactor-status" + (solved ? " solved" : ""), children: solved ? "\u53CD\u5E94\u5806\u7A33\u5B9A\u8FD0\u884C \xB7 \u505A\u5F97\u6F02\u4EAE\uFF08R \u91CD\u65B0\u5F00\u59CB\uFF09" : "\u8BA9\u6240\u6709\u6A21\u5757\u53D1\u5149\uFF0C\u7ED9\u4EFB\u52A1\u4E00\u70B9\u80FD\u91CF" })
   ] });
 }
 function DashCover() {
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgcov-prev dgcov-prev-dash", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", {})
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgcov-prev dgcov-prev-dash", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", {})
   ] });
 }
 function ReactorCover() {
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgcov-prev dgcov-prev-reactor", "aria-hidden": "true", children: Array.from({ length: 9 }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}, i)) });
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgcov-prev dgcov-prev-reactor", "aria-hidden": "true", children: Array.from({ length: 9 }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}, i)) });
 }
 var GAMES = [
   {
@@ -14116,8 +13876,8 @@ var gamesBus = {
   }
 };
 function useGameWin() {
-  const [state, setState] = (0, import_react19.useState)(gamesBus.state);
-  (0, import_react19.useEffect)(() => gamesBus.subscribe(() => setState(gamesBus.state)), []);
+  const [state, setState] = (0, import_react18.useState)(gamesBus.state);
+  (0, import_react18.useEffect)(() => gamesBus.subscribe(() => setState(gamesBus.state)), []);
   return state;
 }
 var CATS = [
@@ -14127,19 +13887,19 @@ var CATS = [
 ];
 function GameCoverGrid(props) {
   const currentId = props && props.currentId;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgcov-groups", children: CATS.map((cat) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgcov-groups", children: CATS.map((cat) => {
     const list = GAMES.filter((g) => (g.cat || "casual") === cat.id);
     if (!list.length) return null;
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgcov-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgcov-sechead", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: cat.label }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: cat.desc }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("em", { children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgcov-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgcov-sechead", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", { children: cat.label }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: cat.desc }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("em", { children: [
           list.length,
           " \u6B3E"
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgcov-grid", role: "list", children: list.map((g) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgcov-grid", role: "list", children: list.map((g) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
         "button",
         {
           type: "button",
@@ -14147,13 +13907,13 @@ function GameCoverGrid(props) {
           className: "dgcov" + (currentId === g.id ? " on" : ""),
           onClick: () => props.onLaunch(g.id),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(g.Preview, {}),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgcov-name", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", { style: { background: g.accent } }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(g.Preview, {}),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgcov-name", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", { style: { background: g.accent } }),
               g.name,
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("em", { children: currentId === g.id ? "\u6B63\u5728\u73A9" : "\u5F00\u73A9" })
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("em", { children: currentId === g.id ? "\u6B63\u5728\u73A9" : "\u5F00\u73A9" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgcov-desc", children: g.desc })
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgcov-desc", children: g.desc })
           ]
         },
         g.id
@@ -14162,19 +13922,19 @@ function GameCoverGrid(props) {
   }) });
 }
 function TaskPill({ status }) {
-  if (status.loading) return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgwin-task", children: "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u72B6\u6001\u2026" });
+  if (status.loading) return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgwin-task", children: "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u72B6\u6001\u2026" });
   const task = status.active[0];
-  if (!task) return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgwin-task idle", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
+  if (!task) return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgwin-task idle", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
     "\u4EFB\u52A1\u7A7A\u95F2 \xB7 \u6162\u6162\u73A9"
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgwin-task live", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("b", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgwin-task live", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("b", { children: [
       status.active.length,
       " \u4E2A\u4EFB\u52A1"
     ] }),
-    phaseLabel3(task.phase),
+    phaseLabel2(task.phase),
     " \xB7 ",
     elapsedText(task.elapsed)
   ] });
@@ -14233,12 +13993,12 @@ function snapFabX(side) {
 function GameWindow(props) {
   const game = props.game;
   const status = useTaskPulse();
-  const [win, setWin] = (0, import_react19.useState)(() => typeof window === "undefined" ? { mode: "normal", x: 14, y: 14, w: 470, h: 600 } : restoreWinGeom());
-  const winRef = (0, import_react19.useRef)(win);
+  const [win, setWin] = (0, import_react18.useState)(() => typeof window === "undefined" ? { mode: "normal", x: 14, y: 14, w: 470, h: 600 } : restoreWinGeom());
+  const winRef = (0, import_react18.useRef)(win);
   winRef.current = win;
-  const pickerRef = (0, import_react19.useRef)(props.picker);
+  const pickerRef = (0, import_react18.useRef)(props.picker);
   pickerRef.current = props.picker;
-  (0, import_react19.useEffect)(() => {
+  (0, import_react18.useEffect)(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
       if (pickerRef.current) gamesBus.closePicker();
@@ -14282,56 +14042,56 @@ function GameWindow(props) {
   }
   const Game = game && game.Game;
   const style = win.mode === "max" ? { left: 10, top: 10, right: 10, bottom: 10, width: "auto", height: "auto" } : { left: win.x, top: win.y, width: win.w, height: props.picker ? "min(76vh, 640px)" : "auto" };
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin dgwin-" + win.mode, role: "dialog", "aria-label": "\u6E38\u620F\u7A97\u53E3\uFF1A" + (game ? game.name : "\u8DA3\u5473\u6E38\u620F"), style, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin dgwin-" + win.mode, role: "dialog", "aria-label": "\u6E38\u620F\u7A97\u53E3\uFF1A" + (game ? game.name : "\u8DA3\u5473\u6E38\u620F"), style, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
       "header",
       {
         className: "dgwin-bar",
         onPointerDown: (e) => beginDrag(e, "move"),
         onDoubleClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" })),
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgwin-ico", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GamepadIcon, { size: 15 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin-title", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: game ? game.name : "\u8DA3\u5473\u6E38\u620F" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: game ? game.desc : "\u9009\u4E00\u6B3E\u5C0F\u6E38\u620F\uFF0C\u8FB9\u7B49\u8FB9\u73A9" })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgwin-ico", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GamepadIcon, { size: 15 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin-title", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", { children: game ? game.name : "\u8DA3\u5473\u6E38\u620F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: game ? game.desc : "\u9009\u4E00\u6B3E\u5C0F\u6E38\u620F\uFF0C\u8FB9\u7B49\u8FB9\u73A9" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TaskPill, { status }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin-ctrls", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dgwin-btn", title: props.picker ? "\u6536\u8D77\u9009\u62E9\u5C42\uFF0C\u56DE\u5230\u6E38\u620F" : "\u5C55\u5F00\u9009\u62E9\u5C42\uFF0C\u6362\u4E00\u6B3E\u6E38\u620F", onClick: () => gamesBus.togglePicker(), children: props.picker ? "\u8FD4\u56DE" : "\u6362\u6E38\u620F" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dgwin-sq", title: win.mode === "min" ? "\u8FD8\u539F" : "\u6700\u5C0F\u5316", "aria-label": win.mode === "min" ? "\u8FD8\u539F\u7A97\u53E3" : "\u6700\u5C0F\u5316\u7A97\u53E3", onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "min" ? "normal" : "min" })), children: "\u2581" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dgwin-sq", title: win.mode === "max" ? "\u8FD8\u539F" : "\u6700\u5927\u5316", "aria-label": win.mode === "max" ? "\u8FD8\u539F\u7A97\u53E3" : "\u6700\u5927\u5316\u7A97\u53E3", onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" })), children: win.mode === "max" ? "\u2750" : "\u25A2" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dgwin-sq", title: "\u5173\u95ED\uFF08Esc\uFF09", "aria-label": "\u5173\u95ED\u6E38\u620F\u7A97\u53E3", onClick: () => gamesBus.close(), children: "\u2715" })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(TaskPill, { status }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin-ctrls", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgwin-btn", title: props.picker ? "\u6536\u8D77\u9009\u62E9\u5C42\uFF0C\u56DE\u5230\u6E38\u620F" : "\u5C55\u5F00\u9009\u62E9\u5C42\uFF0C\u6362\u4E00\u6B3E\u6E38\u620F", onClick: () => gamesBus.togglePicker(), children: props.picker ? "\u8FD4\u56DE" : "\u6362\u6E38\u620F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgwin-sq", title: win.mode === "min" ? "\u8FD8\u539F" : "\u6700\u5C0F\u5316", "aria-label": win.mode === "min" ? "\u8FD8\u539F\u7A97\u53E3" : "\u6700\u5C0F\u5316\u7A97\u53E3", onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "min" ? "normal" : "min" })), children: "\u2581" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgwin-sq", title: win.mode === "max" ? "\u8FD8\u539F" : "\u6700\u5927\u5316", "aria-label": win.mode === "max" ? "\u8FD8\u539F\u7A97\u53E3" : "\u6700\u5927\u5316\u7A97\u53E3", onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" })), children: win.mode === "max" ? "\u2750" : "\u25A2" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgwin-sq", title: "\u5173\u95ED\uFF08Esc\uFF09", "aria-label": "\u5173\u95ED\u6E38\u620F\u7A97\u53E3", onClick: () => gamesBus.close(), children: "\u2715" })
           ] })
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin-body", children: [
-      Game ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Game, { paused: props.picker || win.mode === "min" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgwin-empty", children: "\u4ECE\u300C\u6362\u6E38\u620F\u300D\u91CC\u6311\u4E00\u6B3E\u5F00\u59CB\u73A9\u3002" }),
-      game ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("footer", { className: "dgwin-tip", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin-body", children: [
+      Game ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Game, { paused: props.picker || win.mode === "min" }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgwin-empty", children: "\u4ECE\u300C\u6362\u6E38\u620F\u300D\u91CC\u6311\u4E00\u6B3E\u5F00\u59CB\u73A9\u3002" }),
+      game ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("footer", { className: "dgwin-tip", children: [
         game.tip,
         " \xB7 Esc \u5173\u95ED\u7A97\u53E3"
       ] }) : null,
-      props.picker ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin-picker", role: "dialog", "aria-label": "\u9009\u62E9\u5C0F\u6E38\u620F", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgwin-picker-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: "\u9009\u62E9\u5C0F\u6E38\u620F" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u70B9\u51FB\u5C01\u9762\u5F00\u73A9\uFF1B\u7A97\u53E3\u4F4D\u7F6E\u548C\u5927\u5C0F\u968F\u4F60\u8C03" })
+      props.picker ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin-picker", role: "dialog", "aria-label": "\u9009\u62E9\u5C0F\u6E38\u620F", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgwin-picker-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", { children: "\u9009\u62E9\u5C0F\u6E38\u620F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "\u70B9\u51FB\u5C01\u9762\u5F00\u73A9\uFF1B\u7A97\u53E3\u4F4D\u7F6E\u548C\u5927\u5C0F\u968F\u4F60\u8C03" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dgwin-picker-close", "aria-label": "\u5173\u95ED\u9009\u62E9\u5C42", title: "\u5173\u95ED", onClick: () => gamesBus.closePicker(), children: "\u2715" })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "dgwin-picker-close", "aria-label": "\u5173\u95ED\u9009\u62E9\u5C42", title: "\u5173\u95ED", onClick: () => gamesBus.closePicker(), children: "\u2715" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GameCoverGrid, { currentId: game && game.id, onLaunch: (id) => gamesBus.launch(id) })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameCoverGrid, { currentId: game && game.id, onLaunch: (id) => gamesBus.launch(id) })
       ] }) : null
     ] }),
-    win.mode === "normal" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgwin-resize", title: "\u62D6\u52A8\u8C03\u6574\u7A97\u53E3\u5927\u5C0F", "aria-hidden": "true", onPointerDown: (e) => beginDrag(e, "size") }) : null
+    win.mode === "normal" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgwin-resize", title: "\u62D6\u52A8\u8C03\u6574\u7A97\u53E3\u5927\u5C0F", "aria-hidden": "true", onPointerDown: (e) => beginDrag(e, "size") }) : null
   ] });
 }
 function GameFab(props) {
-  const [pos, setPos] = (0, import_react19.useState)(null);
-  const [dragging, setDragging] = (0, import_react19.useState)(false);
-  const dragRef = (0, import_react19.useRef)(null);
-  const clickBlockRef = (0, import_react19.useRef)(false);
-  const sideRef = (0, import_react19.useRef)("left");
-  (0, import_react19.useEffect)(() => {
+  const [pos, setPos] = (0, import_react18.useState)(null);
+  const [dragging, setDragging] = (0, import_react18.useState)(false);
+  const dragRef = (0, import_react18.useRef)(null);
+  const clickBlockRef = (0, import_react18.useRef)(false);
+  const sideRef = (0, import_react18.useRef)("left");
+  (0, import_react18.useEffect)(() => {
     if (typeof window === "undefined") return;
     let next = { side: "left", y: Math.round(window.innerHeight * 0.34) };
     try {
@@ -14346,7 +14106,7 @@ function GameFab(props) {
       y: Math.min(Math.max(8, next.y), Math.max(8, window.innerHeight - FAB_H - 8))
     });
   }, []);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react18.useEffect)(() => {
     if (typeof window === "undefined") return;
     const update = () => {
       if (dragRef.current) return;
@@ -14409,7 +14169,7 @@ function GameFab(props) {
     }
   };
   if (!pos) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
     "button",
     {
       type: "button",
@@ -14424,50 +14184,50 @@ function GameFab(props) {
         if (!clickBlockRef.current) gamesBus.entry();
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgfab-ico", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GamepadIcon, { size: 16 }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dgfab-label", children: "\u8DA3\u5473\u6E38\u620F" })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgfab-ico", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GamepadIcon, { size: 16 }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dgfab-label", children: "\u8DA3\u5473\u6E38\u620F" })
       ]
     }
   );
 }
 function GamepadIcon(props) {
   const size = props && props.size || 16;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.3", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "1.6", y: "4.6", width: "12.8", height: "6.8", rx: "3.2" }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M4.7 6.8v2.6M3.4 8.1h2.6" }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "10.4", cy: "6.9", r: ".95", fill: "currentColor", stroke: "none" }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12.2", cy: "8.7", r: ".95", fill: "currentColor", stroke: "none" })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.3", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("rect", { x: "1.6", y: "4.6", width: "12.8", height: "6.8", rx: "3.2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("path", { d: "M4.7 6.8v2.6M3.4 8.1h2.6" }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("circle", { cx: "10.4", cy: "6.9", r: ".95", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("circle", { cx: "12.2", cy: "8.7", r: ".95", fill: "currentColor", stroke: "none" })
   ] });
 }
 function GamesOverlay() {
   const winState = useGameWin();
-  const [panelOpen, setPanelOpen2] = (0, import_react19.useState)(panelNav.open);
-  (0, import_react19.useEffect)(() => {
+  const [panelOpen, setPanelOpen2] = (0, import_react18.useState)(panelNav.open);
+  (0, import_react18.useEffect)(() => {
     setPanelOpen2(panelNav.open);
     return subscribePanel(() => setPanelOpen2(panelNav.open));
   }, []);
   const game = winState.game ? GAMES.find((g) => g.id === winState.game) : null;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GameFab, { hidden: winState.open || panelOpen }),
-    winState.open ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GameWindow, { game, picker: winState.picker }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameFab, { hidden: winState.open || panelOpen }),
+    winState.open ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameWindow, { game, picker: winState.picker }) : null
   ] });
 }
 function TaskStatus({ status }) {
   const task = status.active[0];
-  if (status.loading) return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgame-task-status loading", children: "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u72B6\u6001\u2026" });
-  if (!task) return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-task-status", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
+  if (status.loading) return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-task-status loading", children: "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u72B6\u6001\u2026" });
+  if (!task) return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-task-status", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
     " \u4EFB\u52A1\u6682\u65F6\u7A7A\u95F2 \xB7 \u6E38\u620F\u968F\u65F6\u53EF\u73A9"
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dgame-task-status live", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dgame-task-status live", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("strong", { children: [
         status.active.length,
         " \u4E2A\u4EFB\u52A1\u8FDB\u884C\u4E2D \xB7 ",
-        phaseLabel3(task.phase)
+        phaseLabel2(task.phase)
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { title: task.title, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { title: task.title, children: [
         task.title || "\u5F53\u524D\u4EFB\u52A1",
         " \xB7 \u5DF2\u8FD0\u884C ",
         elapsedText(task.elapsed)
@@ -14478,32 +14238,32 @@ function TaskStatus({ status }) {
 function GamesView() {
   const status = useTaskPulse();
   const winState = useGameWin();
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "dgame", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "dgame-hero", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgame-eyebrow", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "dgame", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("header", { className: "dgame-hero", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgame-eyebrow", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
           " \u7B49\u5F85\u4E5F\u53EF\u4EE5\u5F88\u597D\u73A9"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { children: "\u8DA3\u5473\u6E38\u620F" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u4EFB\u52A1\u5728\u540E\u53F0\u7EE7\u7EED\u6267\u884C\uFF1B\u6E38\u620F\u5728\u5C40\u90E8\u6D6E\u52A8\u7A97\u53E3\u91CC\u8FD0\u884C\uFF0C\u4E0D\u94FA\u6EE1\u5168\u5C4F\u3001\u4E0D\u906E\u6321\u4F1A\u8BDD\u5185\u5BB9\uFF0C\u4E5F\u4E0D\u5F71\u54CD\u6587\u4EF6\u6216\u6B63\u5728\u8FD0\u884C\u7684\u667A\u80FD\u4F53\u3002" })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h2", { children: "\u8DA3\u5473\u6E38\u620F" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { children: "\u4EFB\u52A1\u5728\u540E\u53F0\u7EE7\u7EED\u6267\u884C\uFF1B\u6E38\u620F\u5728\u5C40\u90E8\u6D6E\u52A8\u7A97\u53E3\u91CC\u8FD0\u884C\uFF0C\u4E0D\u94FA\u6EE1\u5168\u5C4F\u3001\u4E0D\u906E\u6321\u4F1A\u8BDD\u5185\u5BB9\uFF0C\u4E5F\u4E0D\u5F71\u54CD\u6587\u4EF6\u6216\u6B63\u5728\u8FD0\u884C\u7684\u667A\u80FD\u4F53\u3002" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dgame-planet", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", {})
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dgame-planet", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("b", {})
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TaskStatus, { status }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dgame-launch-note", children: "\u70B9\u51FB\u5C01\u9762\u5728\u6D6E\u52A8\u7A97\u53E3\u5F00\u73A9\uFF1A\u7A97\u53E3\u53EF\u62D6\u52A8\u3001\u53EF\u8C03\u5927\u5C0F\u3001\u53EF\u6700\u5927\u5316\u6700\u5C0F\u5316\uFF1B\u5C4F\u5E55\u4FA7\u8FB9\u7684\u300C\u8DA3\u5473\u6E38\u620F\u300D\u78C1\u5438\u5165\u53E3\u8D34\u5728\u5DE6\u4FA7\u8FB9\u680F\u53F3\u7F18\uFF08\u4E0D\u6321\u5DE5\u4F5C\u533A\u76EE\u5F55\uFF09\uFF0C\u53EF\u4E0A\u4E0B\u632A\u4F4D\u3001\u5DE6\u53F3\u6362\u8FB9\uFF0C\u4F4D\u7F6E\u90FD\u4F1A\u8BB0\u4F4F\uFF1B\u5341\u6B3E\u5C0F\u6E38\u620F\u90FD\u652F\u6301\u952E\u76D8\uFF08\u80FD\u914D\u6309\u94AE\u7684\u4E5F\u914D\u4E86\u6309\u94AE\uFF09\u64CD\u4F5C\u3002" }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(GameCoverGrid, { currentId: winState.open ? winState.game : null, onLaunch: (id) => {
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(TaskStatus, { status }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dgame-launch-note", children: "\u70B9\u51FB\u5C01\u9762\u5728\u6D6E\u52A8\u7A97\u53E3\u5F00\u73A9\uFF1A\u7A97\u53E3\u53EF\u62D6\u52A8\u3001\u53EF\u8C03\u5927\u5C0F\u3001\u53EF\u6700\u5927\u5316\u6700\u5C0F\u5316\uFF1B\u5C4F\u5E55\u4FA7\u8FB9\u7684\u300C\u8DA3\u5473\u6E38\u620F\u300D\u78C1\u5438\u5165\u53E3\u8D34\u5728\u5DE6\u4FA7\u8FB9\u680F\u53F3\u7F18\uFF08\u4E0D\u6321\u5DE5\u4F5C\u533A\u76EE\u5F55\uFF09\uFF0C\u53EF\u4E0A\u4E0B\u632A\u4F4D\u3001\u5DE6\u53F3\u6362\u8FB9\uFF0C\u4F4D\u7F6E\u90FD\u4F1A\u8BB0\u4F4F\uFF1B\u5341\u6B3E\u5C0F\u6E38\u620F\u90FD\u652F\u6301\u952E\u76D8\uFF08\u80FD\u914D\u6309\u94AE\u7684\u4E5F\u914D\u4E86\u6309\u94AE\uFF09\u64CD\u4F5C\u3002" }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameCoverGrid, { currentId: winState.open ? winState.game : null, onLaunch: (id) => {
       gamesBus.launch(id);
       setPanelOpen(false);
     } }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("footer", { className: "dgame-foot", children: "\u6E38\u620F\u4E2D\u6309 Esc \u5173\u95ED\u7A97\u53E3\uFF1B\u6E38\u620F\u4E0D\u53D1\u9001\u4EFB\u4F55\u6D88\u606F\uFF0C\u4E5F\u4E0D\u6539\u52A8\u5DE5\u4F5C\u533A\u3002\u65B9\u5411\u952E / WASD\u3001Enter\u3001\u7A7A\u683C\u3001R\u3001U\u3001P \u7B49\u952E\u968F\u6E38\u620F\u53EF\u7528\uFF1B\u4E94\u5B50\u68CB\u3001\u8C61\u68CB\u652F\u6301\u64A4\u9500/\u91CD\u5F00\u3002" })
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("footer", { className: "dgame-foot", children: "\u6E38\u620F\u4E2D\u6309 Esc \u5173\u95ED\u7A97\u53E3\uFF1B\u6E38\u620F\u4E0D\u53D1\u9001\u4EFB\u4F55\u6D88\u606F\uFF0C\u4E5F\u4E0D\u6539\u52A8\u5DE5\u4F5C\u533A\u3002\u65B9\u5411\u952E / WASD\u3001Enter\u3001\u7A7A\u683C\u3001R\u3001U\u3001P \u7B49\u952E\u968F\u6E38\u620F\u53EF\u7528\uFF1B\u4E94\u5B50\u68CB\u3001\u8C61\u68CB\u652F\u6301\u64A4\u9500/\u91CD\u5F00\u3002" })
   ] });
 }
 function GamesHomeStat() {
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u5341\u6B3E\u6D6E\u52A8\u7A97\u53E3\u5C0F\u6E38\u620F \xB7 \u4E94\u5B50\u68CB/\u8C61\u68CB/\u4FC4\u7F57\u65AF\u65B9\u5757/\u63A8\u7BB1\u5B50\u2026\u4EFB\u52A1\u7B49\u5F85\u4E0D\u65E0\u804A" });
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "\u5341\u6B3E\u6D6E\u52A8\u7A97\u53E3\u5C0F\u6E38\u620F \xB7 \u4E94\u5B50\u68CB/\u8C61\u68CB/\u4FC4\u7F57\u65AF\u65B9\u5757/\u63A8\u7BB1\u5B50\u2026\u4EFB\u52A1\u7B49\u5F85\u4E0D\u65E0\u804A" });
 }
 var baseCss = `
 .dgame{--dgame-accent:var(--dk-games-accent,#7c3aed);--dgame-accent-soft:color-mix(in srgb,var(--dgame-accent) 16%,transparent);display:flex;flex-direction:column;gap:14px;max-width:760px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5}.dgame h2,.dgame h3,.dgame p{margin:0}.dgame-hero{position:relative;display:flex;justify-content:space-between;gap:18px;overflow:hidden;padding:17px 18px;border:1px solid color-mix(in srgb,var(--dgame-accent) 35%,var(--dsw-alias-border-l1));border-radius:16px;background:radial-gradient(circle at 88% 30%,color-mix(in srgb,#38bdf8 25%,transparent),transparent 28%),radial-gradient(circle at 8% 100%,color-mix(in srgb,#a855f7 24%,transparent),transparent 34%),var(--dsw-alias-bg-layer-1)}.dgame-hero>div{position:relative;z-index:1;display:flex;flex-direction:column;gap:5px;max-width:540px}.dgame-hero h2{font-size:21px;letter-spacing:-.02em}.dgame-hero p,.dgame-foot{color:var(--dsw-alias-label-secondary);font-size:12px}.dgame-eyebrow{display:inline-flex;align-items:center;gap:7px;color:var(--dgame-accent);font-size:11px;font-weight:700}.dgame-eyebrow i,.dgame-task-status>i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px currentColor;opacity:.9}.dgame-planet{position:relative;z-index:1;align-self:center;display:block;width:76px;height:76px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0f2fe 0 4%,#60a5fa 18%,#3730a3 59%,#1e1b4b);box-shadow:0 0 30px color-mix(in srgb,#818cf8 45%,transparent)}.dgame-planet::after{content:'';position:absolute;left:-16px;top:33px;width:106px;height:27px;border:3px solid color-mix(in srgb,#c4b5fd 72%,transparent);border-radius:50%;transform:rotate(-17deg)}.dgame-planet i{position:absolute;right:15px;top:14px;width:9px;height:9px;border-radius:50%;background:#818cf8;box-shadow:-23px 24px 0 5px color-mix(in srgb,#312e81 52%,transparent)}.dgame-planet b{position:absolute;left:-9px;top:9px;width:5px;height:5px;border-radius:50%;background:#fef3c7;box-shadow:58px -20px 0 #fef3c7,76px 43px 0 #bae6fd}.dgame-task-status{display:flex;align-items:center;gap:9px;min-height:40px;padding:9px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary)}.dgame-task-status>i{color:var(--dsw-alias-label-tertiary);box-shadow:0 0 0 4px color-mix(in srgb,var(--dsw-alias-label-tertiary) 13%,transparent)}.dgame-task-status.live{color:var(--dgame-accent);border-color:color-mix(in srgb,var(--dgame-accent) 36%,var(--dsw-alias-border-l1));background:var(--dgame-accent-soft)}.dgame-task-status.live>i{box-shadow:0 0 0 4px color-mix(in srgb,var(--dgame-accent) 17%,transparent);animation:dgame-pulse 1.8s ease-in-out infinite}.dgame-task-status div{display:flex;flex:1;min-width:0;flex-direction:column}.dgame-task-status strong{font-size:12px}.dgame-task-status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}.dgame-task-status.loading{color:var(--dsw-alias-label-tertiary)}@keyframes dgame-pulse{50%{transform:scale(.72);opacity:.5}}.dgame-launch-note{color:var(--dsw-alias-label-secondary);font-size:12px}.dgame-game{display:flex;flex-direction:column;gap:11px;padding:15px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}.dgame-game-head{display:flex;justify-content:space-between;gap:12px}.dgame-game-head>div:first-child{display:flex;flex-direction:column;gap:3px}.dgame-game h3{font-size:16px}.dgame-game p{font-size:12px;color:var(--dsw-alias-label-secondary)}.dgame-score{display:flex;align-items:flex-end;gap:9px;flex-direction:column;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}.dgame-score strong{color:var(--dgame-accent);font-size:17px;line-height:1}.dgame-score button{min-height:28px;padding:3px 8px;font-size:11px}.dgame-dash-stage{position:relative;align-self:center;width:min(100%,360px);border:1px solid color-mix(in srgb,var(--dgame-accent) 30%,var(--dsw-alias-border-l1));border-radius:13px;overflow:hidden;outline:none;background:radial-gradient(circle at 50% -16%,color-mix(in srgb,#38bdf8 25%,transparent),transparent 42%),linear-gradient(180deg,#10162d,#17142d)}.dgame-dash-stage:focus-visible{box-shadow:0 0 0 3px var(--dgame-accent-soft)}.dgame-dash-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(5,52px);padding:7px;background:repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 1px),color-mix(in srgb,#c4b5fd 15%,transparent) calc(33.333% - 1px) 33.333%)}.dgame-dash-cell{position:relative;display:grid;place-items:center;border-bottom:1px dashed color-mix(in srgb,#c4b5fd 13%,transparent)}.dgame-rock{font-style:normal;color:#fb7185;text-shadow:0 0 12px #f43f5e;font-size:22px;animation:dgame-rock .55s cubic-bezier(.2,.8,.25,1)}.dgame-pilot{position:relative;color:#a5f3fc;font-size:25px;text-shadow:0 0 14px #38bdf8;animation:dgame-pilot .9s ease-in-out infinite alternate}.dgame-pilot::after{content:'';position:absolute;left:46%;top:19px;width:4px;height:18px;background:linear-gradient(#fef3c7,transparent);transform:translateX(-50%)}@keyframes dgame-rock{from{opacity:0;transform:translateY(-13px) scale(.65)}to{opacity:1;transform:none}}@keyframes dgame-pilot{to{transform:translateY(-2px)}}.dgame-over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;background:color-mix(in srgb,#111827 74%,transparent);backdrop-filter:blur(2px);color:#fef3c7}.dgame-over strong{font-size:17px}.dgame-over button{padding:7px 12px;color:#fef3c7;background:color-mix(in srgb,#f59e0b 25%,transparent);border-color:#f59e0b}.dgame-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;align-self:center;width:min(100%,360px)}.dgame-controls button{min-height:42px;padding:8px 10px;font-weight:600}.dgame-controls span{text-align:center;color:var(--dsw-alias-label-tertiary);font-size:11px}.dgame-reactor{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-self:center;width:min(100%,360px);padding:10px;border-radius:13px;background:linear-gradient(135deg,color-mix(in srgb,#312e81 34%,transparent),color-mix(in srgb,#0f172a 45%,transparent));border:1px solid color-mix(in srgb,var(--dgame-accent) 22%,var(--dsw-alias-border-l1))}.dgame-reactor-cell{position:relative;aspect-ratio:1;border:1px solid color-mix(in srgb,#94a3b8 30%,transparent);border-radius:12px;background:#171a33;cursor:pointer;transition:transform .16s ease,background .22s ease,border-color .22s ease,box-shadow .22s ease}.dgame-reactor-cell:hover{transform:translateY(-2px);border-color:var(--dgame-accent)}.dgame-reactor-cell:focus-visible{outline:2px solid var(--dgame-accent);outline-offset:2px}.dgame-reactor-cell i{position:absolute;inset:23%;border-radius:9px;background:#303252;transition:inherit}.dgame-reactor-cell.on{border-color:#67e8f9;background:color-mix(in srgb,#164e63 70%,#0f172a)}.dgame-reactor-cell.on i{background:radial-gradient(circle at 35% 30%,#ecfeff,#67e8f9 36%,#2563eb 78%);box-shadow:0 0 15px color-mix(in srgb,#22d3ee 65%,transparent)}.dgame-reactor-cell.focus{border-color:#a5f3fc;box-shadow:0 0 0 2px var(--dgame-accent) inset,0 0 14px color-mix(in srgb,#22d3ee 48%,transparent)}.dgame-reactor-cell.focus i{box-shadow:0 0 0 2px color-mix(in srgb,#ecfeff 55%,transparent) inset}.dgame-reactor:focus-visible{outline:2px solid var(--dgame-accent);outline-offset:3px}.dgame-reactor-status{align-self:center;min-height:36px;padding:8px 12px;border-radius:9px;color:var(--dsw-alias-label-secondary);font-size:12px}.dgame-reactor-status.solved{color:var(--dk-ok);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#0d9488) 13%,transparent)}.dgame-foot{padding:0 2px}.dgame-foot::before{content:'\u2726';margin-right:6px;color:var(--dgame-accent)}
@@ -14544,24 +14304,24 @@ var dgcovGroupCss = `
 .dgcov-prev-tank{display:grid;place-items:center;background:linear-gradient(180deg,#1a1425,#100d1c)}.dgp-tank-grid{display:grid;grid-template-columns:repeat(8,18px);grid-auto-rows:18px;gap:2px}.dgp-tank-grid i{display:block;border-radius:3px}.dgp-tank-void{background:rgba(255,255,255,.035)}.dgp-tank-brick{background:repeating-linear-gradient(45deg,#a3672a 0 55%,#8a5a1c 55% 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.dgp-tank-steel{background:linear-gradient(180deg,#94a3b8,#64748b)}.dgp-tank-pw{background:linear-gradient(135deg,#fde047,#eab308);box-shadow:0 0 7px rgba(234,179,8,.55);border-radius:5px}.dgp-tank-en{background:#f87171;box-shadow:0 0 5px rgba(248,113,113,.4);border-radius:5px}.dgp-tank-base{background:#fbbf24;border-radius:50%}
 
 `;
-var css5 = [baseCss, tetrisGame.css, sokobanGame.css, gomokuGame.css, xiangqiGame.css, snakeGame.css, breakoutGame.css, racerGame.css, tankGame.css, dgcovGroupCss].filter(Boolean).join("\n");
-var feature9 = {
+var css4 = [baseCss, tetrisGame.css, sokobanGame.css, gomokuGame.css, xiangqiGame.css, snakeGame.css, breakoutGame.css, racerGame.css, tankGame.css, dgcovGroupCss].filter(Boolean).join("\n");
+var feature8 = {
   id: "games",
   name: "\u8DA3\u5473\u6E38\u620F",
   order: 135,
   accent: "#a78bfa",
   description: "\u4EFB\u52A1\u7B49\u5F85\u65F6\u53EF\u73A9\u7684\u5341\u6B3E\u5C0F\u6E38\u620F\uFF1A\u4E94\u5B50\u68CB\u3001\u4E2D\u56FD\u8C61\u68CB\uFF08\u4F60 vs AI\uFF09\u3001\u4FC4\u7F57\u65AF\u65B9\u5757\u3001\u63A8\u7BB1\u5B50\u3001\u8D2A\u5403\u86C7\u3001\u6253\u7816\u5757\u3001\u6781\u901F\u8D5B\u8F66\u3001\u5766\u514B\u5927\u6218\u3001\u661F\u9645\u8EB2\u907F\u3001\u53CD\u5E94\u5806\u70B9\u4EAE\u3002\u6D6E\u52A8\u7A97\u53E3\u8FD0\u884C\uFF08\u53EF\u62D6\u52A8\u3001\u53EF\u8C03\u5927\u5C0F\u3001\u53EF\u6700\u5927\u5316\u6700\u5C0F\u5316\uFF0C\u4E0D\u906E\u6321\u4F1A\u8BDD\uFF09\uFF0C\u5C4F\u5E55\u4FA7\u8FB9\u78C1\u5438\u5FEB\u6377\u5165\u53E3\u8D34\u5728\u5DE6\u4FA7\u8FB9\u680F\u53F3\u7F18\uFF08\u4E0D\u6321\u5DE5\u4F5C\u533A\u76EE\u5F55\uFF09\uFF0C\u53EF\u4E0A\u4E0B\u632A\u4F4D\u3001\u5DE6\u53F3\u6362\u8FB9\uFF1B\u5747\u652F\u6301\u952E\u76D8",
   defaultEnabled: false,
-  css: css5,
+  css: css4,
   View: GamesView,
   HomeStat: GamesHomeStat,
   Overlay: GamesOverlay
 };
 
 // features/mobile-relay/view.jsx
-var import_react20 = require("react");
+var import_react19 = require("react");
 var import_qrcode = __toESM(require_browser(), 1);
-var import_jsx_runtime14 = require("react/jsx-runtime");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 function rpc(method, payload) {
   return fetch("dsh-dock/mobile-relay/" + method, {
     method: "POST",
@@ -14580,24 +14340,24 @@ function copy(value) {
 }
 function RelayIcon({ name, size = 18 }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
-  if (name === "link") return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { ...common, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M10.5 13.5a4 4 0 0 0 5.66.01l2-2a4 4 0 0 0-5.66-5.66l-1.15 1.14" }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M13.5 10.5a4 4 0 0 0-5.66-.01l-2 2a4 4 0 0 0 5.66 5.66l1.15-1.14" })
+  if (name === "link") return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10.5 13.5a4 4 0 0 0 5.66.01l2-2a4 4 0 0 0-5.66-5.66l-1.15 1.14" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M13.5 10.5a4 4 0 0 0-5.66-.01l-2 2a4 4 0 0 0 5.66 5.66l1.15-1.14" })
   ] });
-  if (name === "copy") return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { ...common, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("rect", { x: "8", y: "8", width: "11", height: "12", rx: "1.5" }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" })
+  if (name === "copy") return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "8", y: "8", width: "11", height: "12", rx: "1.5" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" })
   ] });
-  if (name === "close") return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "m6 6 12 12M18 6 6 18" }) });
-  if (name === "check") return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "m5 12 4.2 4.2L19 6.5" }) });
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { ...common, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "12", cy: "12", r: "8" }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M12 8v4l2.5 2" })
+  if (name === "close") return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "m6 6 12 12M18 6 6 18" }) });
+  if (name === "check") return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "m5 12 4.2 4.2L19 6.5" }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "8" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 8v4l2.5 2" })
   ] });
 }
 function useCompact() {
-  const [compact, setCompact] = (0, import_react20.useState)(() => typeof window !== "undefined" && window.matchMedia("(max-width: 680px)").matches);
-  (0, import_react20.useEffect)(() => {
+  const [compact, setCompact] = (0, import_react19.useState)(() => typeof window !== "undefined" && window.matchMedia("(max-width: 680px)").matches);
+  (0, import_react19.useEffect)(() => {
     const media = window.matchMedia("(max-width: 680px)");
     const update = () => setCompact(media.matches);
     update();
@@ -14608,23 +14368,23 @@ function useCompact() {
 }
 function RemoteCard() {
   const compact = useCompact();
-  const [lan, setLan] = (0, import_react20.useState)(null);
-  const [username, setUsername] = (0, import_react20.useState)("");
-  const [password, setPassword] = (0, import_react20.useState)("");
-  const [newPassword, setNewPassword] = (0, import_react20.useState)("");
-  const [port, setPort] = (0, import_react20.useState)("");
-  const [address, setAddress] = (0, import_react20.useState)("");
-  const [qr, setQr] = (0, import_react20.useState)("");
-  const [busy, setBusy] = (0, import_react20.useState)("");
-  const [message, setMessage] = (0, import_react20.useState)("");
-  const [messageKind, setMessageKind] = (0, import_react20.useState)("error");
-  const [changing, setChanging] = (0, import_react20.useState)(false);
-  const [remote, setRemote] = (0, import_react20.useState)(false);
-  const notify2 = (0, import_react20.useCallback)((text, kind) => {
+  const [lan, setLan] = (0, import_react19.useState)(null);
+  const [username, setUsername] = (0, import_react19.useState)("");
+  const [password, setPassword] = (0, import_react19.useState)("");
+  const [newPassword, setNewPassword] = (0, import_react19.useState)("");
+  const [port, setPort] = (0, import_react19.useState)("");
+  const [address, setAddress] = (0, import_react19.useState)("");
+  const [qr, setQr] = (0, import_react19.useState)("");
+  const [busy, setBusy] = (0, import_react19.useState)("");
+  const [message, setMessage] = (0, import_react19.useState)("");
+  const [messageKind, setMessageKind] = (0, import_react19.useState)("error");
+  const [changing, setChanging] = (0, import_react19.useState)(false);
+  const [remote, setRemote] = (0, import_react19.useState)(false);
+  const notify2 = (0, import_react19.useCallback)((text, kind) => {
     setMessage(text);
     setMessageKind(kind || "error");
   }, []);
-  const refresh = (0, import_react20.useCallback)(async () => {
+  const refresh = (0, import_react19.useCallback)(async () => {
     try {
       const data = await rpc("lan");
       setLan(data);
@@ -14634,19 +14394,19 @@ function RemoteCard() {
       notify2(e && e.message ? e.message : String(e));
     }
   }, [notify2]);
-  (0, import_react20.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     refresh();
     const timer = setInterval(refresh, 3e3);
     return () => clearInterval(timer);
   }, [refresh]);
-  (0, import_react20.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     fetch("/__dsh_auth/health", { method: "POST" }).then((r) => setRemote(Boolean(r.ok))).catch(() => setRemote(false));
   }, []);
   const active = Boolean(lan && lan.gatewayActive);
   const gatewayPort = lan && lan.gatewayPort ? lan.gatewayPort : 3081;
   const suggestedPort = lan && lan.mainPort ? lan.mainPort + 1 : gatewayPort;
-  const lanLink = (0, import_react20.useMemo)(() => address && active ? "http://" + address + ":" + gatewayPort : "", [address, active, gatewayPort]);
-  (0, import_react20.useEffect)(() => {
+  const lanLink = (0, import_react19.useMemo)(() => address && active ? "http://" + address + ":" + gatewayPort : "", [address, active, gatewayPort]);
+  (0, import_react19.useEffect)(() => {
     let live = true;
     if (!lanLink) {
       setQr("");
@@ -14732,59 +14492,59 @@ function RemoteCard() {
     const info = typeof window !== "undefined" ? window.__DSH_REMOTE__ : null;
     if (info && info.logout) window.location.href = info.logout;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "dmr " + (compact ? "dmr-compact" : ""), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-status-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dmr-eyebrow", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {}),
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "dmr " + (compact ? "dmr-compact" : ""), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-status-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dmr-eyebrow", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
           " \u8FDC\u7A0B\u8BBF\u95EE"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h3", { children: active ? "\u5165\u53E3\u5DF2\u5F00\u542F" : "\u4ECE\u4EFB\u4F55\u8BBE\u5907\u8BBF\u95EE\u8FD9\u4E2A DSH" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { children: active ? "\u8BBE\u5907\u8BBF\u95EE\u4E0B\u65B9\u5730\u5740\uFF0C\u7528\u8D26\u53F7\u5BC6\u7801\u767B\u5F55\u5373\u53EF\u4F7F\u7528\u5B8C\u6574 DSH\uFF08\u4E0E\u672C\u673A\u540C\u4E00\u5B9E\u4F8B\uFF0C\u4EFB\u52A1\u8FDB\u5EA6\u5B9E\u65F6\u4E00\u81F4\uFF09\u3002" : "\u5F00\u542F\u540E\uFF0C\u5C40\u57DF\u7F51/\u865A\u62DF\u7F51\u8BBE\u5907\u8BBF\u95EE\u7F51\u5173\u5730\u5740\u5E76\u767B\u5F55\uFF0C\u5373\u53EF\u4F7F\u7528\u4E0E\u672C\u673A\u5B8C\u5168\u4E00\u81F4\u7684 DSH\u3002" })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h3", { children: active ? "\u5165\u53E3\u5DF2\u5F00\u542F" : "\u4ECE\u4EFB\u4F55\u8BBE\u5907\u8BBF\u95EE\u8FD9\u4E2A DSH" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: active ? "\u8BBE\u5907\u8BBF\u95EE\u4E0B\u65B9\u5730\u5740\uFF0C\u7528\u8D26\u53F7\u5BC6\u7801\u767B\u5F55\u5373\u53EF\u4F7F\u7528\u5B8C\u6574 DSH\uFF08\u4E0E\u672C\u673A\u540C\u4E00\u5B9E\u4F8B\uFF0C\u4EFB\u52A1\u8FDB\u5EA6\u5B9E\u65F6\u4E00\u81F4\uFF09\u3002" : "\u5F00\u542F\u540E\uFF0C\u5C40\u57DF\u7F51/\u865A\u62DF\u7F51\u8BBE\u5907\u8BBF\u95EE\u7F51\u5173\u5730\u5740\u5E76\u767B\u5F55\uFF0C\u5373\u53EF\u4F7F\u7528\u4E0E\u672C\u673A\u5B8C\u5168\u4E00\u81F4\u7684 DSH\u3002" })
       ] }),
-      remote && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dmr-secondary", onClick: logout, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RelayIcon, { name: "close" }),
+      remote && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "dmr-secondary", onClick: logout, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RelayIcon, { name: "close" }),
         "\u9000\u51FA\u767B\u5F55"
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("ol", { className: "dmr-steps", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "1" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "\u8BBE\u7F6E\u8D26\u53F7\u5BC6\u7801" }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "\u8FDC\u7A0B\u767B\u5F55\u7684\u552F\u4E00\u51ED\u636E\uFF0C\u6539\u5BC6\u540E\u6240\u6709\u8BBE\u5907\u91CD\u65B0\u767B\u5F55\u3002" })
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("ol", { className: "dmr-steps", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "1" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u8BBE\u7F6E\u8D26\u53F7\u5BC6\u7801" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("small", { children: "\u8FDC\u7A0B\u767B\u5F55\u7684\u552F\u4E00\u51ED\u636E\uFF0C\u6539\u5BC6\u540E\u6240\u6709\u8BBE\u5907\u91CD\u65B0\u767B\u5F55\u3002" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "\u5F00\u542F\u5165\u53E3" }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "\u7F51\u5173\u76D1\u542C 0.0.0.0\uFF08\u9ED8\u8BA4\u4E3B\u7AEF\u53E3+1\uFF0C\u53EF\u6539\uFF09\uFF0C\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u672C\u673A\u3002" })
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u5F00\u542F\u5165\u53E3" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("small", { children: "\u7F51\u5173\u76D1\u542C 0.0.0.0\uFF08\u9ED8\u8BA4\u4E3B\u7AEF\u53E3+1\uFF0C\u53EF\u6539\uFF09\uFF0C\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u672C\u673A\u3002" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "\u8BBE\u5907\u8BBF\u95EE" }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "\u626B\u7801\u6216\u8F93\u5165\u5730\u5740\u767B\u5F55\uFF1B\u5F02\u5730\u7EC4\u7F51\uFF08Tailscale \u7B49\uFF09\u7528\u7EC4\u7F51 IP \u76F4\u8FDE\u3002" })
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u8BBE\u5907\u8BBF\u95EE" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("small", { children: "\u626B\u7801\u6216\u8F93\u5165\u5730\u5740\u767B\u5F55\uFF1B\u5F02\u5730\u7EC4\u7F51\uFF08Tailscale \u7B49\uFF09\u7528\u7EC4\u7F51 IP \u76F4\u8FDE\u3002" })
         ] })
       ] })
     ] }),
-    !active ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-network-grid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dmr-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u8D26\u53F7" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { value: username, onChange: (e) => setUsername(e.target.value), autoComplete: "username", placeholder: "\u767B\u5F55\u8D26\u53F7" })
+    !active ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-network-grid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "dmr-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u8D26\u53F7" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { value: username, onChange: (e) => setUsername(e.target.value), autoComplete: "username", placeholder: "\u767B\u5F55\u8D26\u53F7" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dmr-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u5BC6\u7801" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "password", value: password, onChange: (e) => setPassword(e.target.value), autoComplete: "new-password", placeholder: lan && lan.accountSet ? "\u5DF2\u8BBE\u7F6E\uFF0C\u7559\u7A7A\u6CBF\u7528" : "\u81F3\u5C11 6 \u4F4D" })
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "dmr-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u5BC6\u7801" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { type: "password", value: password, onChange: (e) => setPassword(e.target.value), autoComplete: "new-password", placeholder: lan && lan.accountSet ? "\u5DF2\u8BBE\u7F6E\uFF0C\u7559\u7A7A\u6CBF\u7528" : "\u81F3\u5C11 6 \u4F4D" })
       ] })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-network-grid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dmr-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u76D1\u542C\u7AEF\u53E3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { value: port, onChange: (e) => setPort(e.target.value), inputMode: "numeric", type: "number", min: "1024", max: "65535", placeholder: "\u9ED8\u8BA4 " + suggestedPort, "aria-describedby": "dmr-lan-port-help" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("small", { id: "dmr-lan-port-help", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-network-grid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "dmr-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u76D1\u542C\u7AEF\u53E3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { value: port, onChange: (e) => setPort(e.target.value), inputMode: "numeric", type: "number", min: "1024", max: "65535", placeholder: "\u9ED8\u8BA4 " + suggestedPort, "aria-describedby": "dmr-lan-port-help" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("small", { id: "dmr-lan-port-help", children: [
           "\u7F51\u5173\u548C\u4E3B\u670D\u52A1\u662F\u540C\u4E00\u53F0\u673A\u5668\u4E0A\u7684\u4E24\u4E2A\u7AEF\u53E3\uFF0C\u4E0D\u80FD\u76F8\u540C\uFF1A\u4E3B\u5B9E\u4F8B ",
           lan && lan.mainPort ? lan.mainPort : "\u2026",
           " \u53EA\u7559\u7ED9\u672C\u673A\uFF0C\u5176\u4ED6\u8BBE\u5907\u8D70\u7F51\u5173\u7AEF\u53E3\u767B\u5F55\u3002\u7559\u7A7A\u5373\u7528 ",
@@ -14792,79 +14552,79 @@ function RemoteCard() {
           "\uFF08\u4E3B\u7AEF\u53E3+1\uFF09\u3002"
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-security", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "\u5B89\u5168\u8BF4\u660E" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { children: "\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u76D1\u542C 127.0.0.1\uFF1A\u8FDC\u7A0B\u8BBE\u5907\u53EA\u80FD\u7ECF\u8FD9\u4E2A\u767B\u5F55\u7F51\u5173\u8FDB\u5165\uFF0C\u4E0D\u5B58\u5728\u514D\u767B\u5F55\u7684\u76F4\u8FDE\u8DEF\u5F84\u3002\u8D26\u53F7\u5BC6\u7801\u53EA\u53D1\u7ED9\u81EA\u5DF1\uFF1B\u6539\u5BC6\u540E\u6240\u6709\u8BBE\u5907\u9700\u91CD\u65B0\u767B\u5F55\u3002" })
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-security", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u5B89\u5168\u8BF4\u660E" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u76D1\u542C 127.0.0.1\uFF1A\u8FDC\u7A0B\u8BBE\u5907\u53EA\u80FD\u7ECF\u8FD9\u4E2A\u767B\u5F55\u7F51\u5173\u8FDB\u5165\uFF0C\u4E0D\u5B58\u5728\u514D\u767B\u5F55\u7684\u76F4\u8FDE\u8DEF\u5F84\u3002\u8D26\u53F7\u5BC6\u7801\u53EA\u53D1\u7ED9\u81EA\u5DF1\uFF1B\u6539\u5BC6\u540E\u6240\u6709\u8BBE\u5907\u9700\u91CD\u65B0\u767B\u5F55\u3002" })
       ] })
     ] }),
-    active ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dmr-share", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-share-layout", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-qr-card", children: [
-        qr ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("img", { src: qr, alt: "\u8FDC\u7A0B\u8BBF\u95EE\u5730\u5740\u4E8C\u7EF4\u7801", width: "220", height: "220" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dmr-qr-loading", children: "\u6B63\u5728\u751F\u6210\u4E8C\u7EF4\u7801\u2026" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "\u626B\u7801\u6216\u8F93\u5165\u5730\u5740" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "\u6253\u5F00\u540E\u8F93\u5165\u8D26\u53F7\u5BC6\u7801\u767B\u5F55" })
+    active ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dmr-share", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-share-layout", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-qr-card", children: [
+        qr ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("img", { src: qr, alt: "\u8FDC\u7A0B\u8BBF\u95EE\u5730\u5740\u4E8C\u7EF4\u7801", width: "220", height: "220" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dmr-qr-loading", children: "\u6B63\u5728\u751F\u6210\u4E8C\u7EF4\u7801\u2026" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "\u626B\u7801\u6216\u8F93\u5165\u5730\u5740" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("small", { children: "\u6253\u5F00\u540E\u8F93\u5165\u8D26\u53F7\u5BC6\u7801\u767B\u5F55" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-share-detail", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dmr-eyebrow", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {}),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-share-detail", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "dmr-eyebrow", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("i", {}),
             " \u767B\u5F55\u7F51\u5173\u5DF2\u8FD0\u884C"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h4", { children: lanLink })
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h4", { children: lanLink })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dmr-link", title: lanLink, children: lanLink }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-share-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dmr-primary", onClick: copyLink, disabled: !lanLink, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RelayIcon, { name: "copy" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dmr-link", title: lanLink, children: lanLink }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-share-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "dmr-primary", onClick: copyLink, disabled: !lanLink, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RelayIcon, { name: "copy" }),
             "\u590D\u5236\u5730\u5740"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dmr-secondary dmr-danger", onClick: disable, disabled: busy === "stop", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RelayIcon, { name: "close" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "dmr-secondary dmr-danger", onClick: disable, disabled: busy === "stop", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RelayIcon, { name: "close" }),
             busy === "stop" ? "\u6B63\u5728\u5173\u95ED\u2026" : "\u5173\u95ED\u8FDC\u7A0B\u8BBF\u95EE"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("small", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("small", { children: [
           "\u5DF2\u767B\u5F55\u8BBE\u5907\uFF1A",
           typeof lan.devices === "number" ? lan.devices : 0,
           " \u53F0\uFF08\u6539\u5BC6\u6216\u5173\u95ED\u5165\u53E3\u5373\u5168\u90E8\u4E0B\u7EBF\uFF09"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u672C\u673A\uFF08\u7ED3\u6784\u4E0A\u4E0D\u5B58\u5728\u514D\u767B\u5F55\u76F4\u8FDE\uFF09\uFF1B\u8D26\u53F7\u5BC6\u7801\u53EA\u53D1\u7ED9\u81EA\u5DF1\u3002\u82E5\u5F00\u542F\u524D\u5DF2\u6709\u65E7\u670D\u52A1\u5668\u6A21\u5F0F\uFF080.0.0.0\uFF09\u914D\u7F6E\uFF0C\u4F1A\u4E00\u5E76\u79FB\u9664\u5E76\u63D0\u793A\u91CD\u542F\u3002" })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("small", { children: "\u4E3B\u5B9E\u4F8B\u4FDD\u6301\u4EC5\u672C\u673A\uFF08\u7ED3\u6784\u4E0A\u4E0D\u5B58\u5728\u514D\u767B\u5F55\u76F4\u8FDE\uFF09\uFF1B\u8D26\u53F7\u5BC6\u7801\u53EA\u53D1\u7ED9\u81EA\u5DF1\u3002\u82E5\u5F00\u542F\u524D\u5DF2\u6709\u65E7\u670D\u52A1\u5668\u6A21\u5F0F\uFF080.0.0.0\uFF09\u914D\u7F6E\uFF0C\u4F1A\u4E00\u5E76\u79FB\u9664\u5E76\u63D0\u793A\u91CD\u542F\u3002" })
       ] })
-    ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dmr-primary", onClick: enable, disabled: busy === "start", children: busy === "start" ? "\u6B63\u5728\u5F00\u542F\u2026" : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RelayIcon, { name: "link" }),
+    ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dmr-primary", onClick: enable, disabled: busy === "start", children: busy === "start" ? "\u6B63\u5728\u5F00\u542F\u2026" : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RelayIcon, { name: "link" }),
       "\u5F00\u542F\u8FDC\u7A0B\u8BBF\u95EE"
     ] }) }),
-    active ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-section-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h4", { children: "\u4FEE\u6539\u8D26\u53F7\u5BC6\u7801" }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dmr-text-button", onClick: () => setChanging((v) => !v), children: changing ? "\u6536\u8D77" : "\u4FEE\u6539" })
+    active ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-section-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h4", { children: "\u4FEE\u6539\u8D26\u53F7\u5BC6\u7801" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dmr-text-button", onClick: () => setChanging((v) => !v), children: changing ? "\u6536\u8D77" : "\u4FEE\u6539" })
       ] }),
-      changing ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-note", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dmr-network-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dmr-field", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u8D26\u53F7" }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { value: username, onChange: (e) => setUsername(e.target.value), autoComplete: "username" })
+      changing ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-note", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dmr-network-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "dmr-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u8D26\u53F7" }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { value: username, onChange: (e) => setUsername(e.target.value), autoComplete: "username" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dmr-field", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u65B0\u5BC6\u7801" }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "password", value: newPassword, onChange: (e) => setNewPassword(e.target.value), autoComplete: "new-password", placeholder: "\u81F3\u5C11 6 \u4F4D" })
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "dmr-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "\u65B0\u5BC6\u7801" }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { type: "password", value: newPassword, onChange: (e) => setNewPassword(e.target.value), autoComplete: "new-password", placeholder: "\u81F3\u5C11 6 \u4F4D" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dmr-secondary", onClick: saveAuth, disabled: busy === "auth" || !username.trim() || newPassword.length < 6, children: busy === "auth" ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\uFF08\u6240\u6709\u8BBE\u5907\u91CD\u65B0\u767B\u5F55\uFF09" })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("p", { className: "dmr-note", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "dmr-secondary", onClick: saveAuth, disabled: busy === "auth" || !username.trim() || newPassword.length < 6, children: busy === "auth" ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\uFF08\u6240\u6709\u8BBE\u5907\u91CD\u65B0\u767B\u5F55\uFF09" })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "dmr-note", children: [
         "\u5F53\u524D\u8D26\u53F7\uFF1A",
         lan.username || "\u2014",
         "\u3002\u4FEE\u6539\u540E\u6240\u6709\u5DF2\u767B\u5F55\u8BBE\u5907\u5C06\u88AB\u5F3A\u5236\u9000\u51FA\u3002"
       ] })
     ] }) : null,
-    message ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dmr-message " + (messageKind === "success" ? "success" : "error"), role: "alert", children: message }) : null
+    message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dmr-message " + (messageKind === "success" ? "success" : "error"), role: "alert", children: message }) : null
   ] });
 }
 function MobileRelayView() {
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RemoteCard, {});
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RemoteCard, {});
 }
 function MobileRelayHomeStat() {
-  const [summary, setSummary] = (0, import_react20.useState)("\u672A\u5F00\u542F\uFF0C\u5F00\u542F\u540E\u53EF\u8FDC\u7A0B\u767B\u5F55");
-  (0, import_react20.useEffect)(() => {
+  const [summary, setSummary] = (0, import_react19.useState)("\u672A\u5F00\u542F\uFF0C\u5F00\u542F\u540E\u53EF\u8FDC\u7A0B\u767B\u5F55");
+  (0, import_react19.useEffect)(() => {
     const refresh = () => {
       rpc("lan").then((data) => {
         const devices = typeof data.devices === "number" && data.devices > 0 ? " \xB7 " + data.devices + " \u53F0\u8BBE\u5907\u5728\u7EBF" : "";
@@ -14876,9 +14636,9 @@ function MobileRelayHomeStat() {
     const timer = setInterval(refresh, 1e4);
     return () => clearInterval(timer);
   }, []);
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: summary });
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: summary });
 }
-var feature10 = {
+var feature9 = {
   id: "mobile-relay",
   name: "\u8FDC\u7A0B\u8BBF\u95EE",
   order: 80,
@@ -14893,7 +14653,7 @@ var feature10 = {
 };
 
 // features/mcpconfig/view.js
-var import_react21 = __toESM(require("react"), 1);
+var import_react20 = __toESM(require("react"), 1);
 var ENDPOINT = "dsh-dock/mcpconfig";
 var SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/;
 var ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -15086,12 +14846,12 @@ function stateClass(state) {
   return "dkmc-state";
 }
 function Field(props) {
-  return import_react21.default.createElement(
+  return import_react20.default.createElement(
     "div",
     { className: "dkmc-field" },
-    import_react21.default.createElement("label", { className: "dkmc-flabel" }, props.label),
+    import_react20.default.createElement("label", { className: "dkmc-flabel" }, props.label),
     props.children,
-    props.hint ? import_react21.default.createElement("p", { className: "dkmc-hint" }, props.hint) : null
+    props.hint ? import_react20.default.createElement("p", { className: "dkmc-hint" }, props.hint) : null
   );
 }
 function ServerForm(props) {
@@ -15101,17 +14861,17 @@ function ServerForm(props) {
   const onCancel = props.onCancel;
   const saving = props.saving;
   const onExample = props.onExample;
-  const input = (p) => import_react21.default.createElement("input", Object.assign({ className: "dkmc-input" }, p));
+  const input = (p) => import_react20.default.createElement("input", Object.assign({ className: "dkmc-input" }, p));
   const isEdit = form.mode === "edit";
-  return import_react21.default.createElement(
+  return import_react20.default.createElement(
     "div",
     { className: "dkmc-editor" },
-    import_react21.default.createElement(
+    import_react20.default.createElement(
       "div",
       { className: "dkmc-editor-head" },
-      import_react21.default.createElement("span", { className: "dkmc-editor-title" }, isEdit ? "\u7F16\u8F91 MCP \u670D\u52A1\u5668" : "\u65B0\u589E MCP \u670D\u52A1\u5668"),
-      import_react21.default.createElement("span", { className: "dkmc-editor-sub" }, isEdit ? form.serverName : "\u5199\u56DE cordis.patch.yml \u7684\u6258\u7BA1\u5757\u5E76\u70ED\u5E94\u7528"),
-      !isEdit && typeof onExample === "function" ? import_react21.default.createElement("button", {
+      import_react20.default.createElement("span", { className: "dkmc-editor-title" }, isEdit ? "\u7F16\u8F91 MCP \u670D\u52A1\u5668" : "\u65B0\u589E MCP \u670D\u52A1\u5668"),
+      import_react20.default.createElement("span", { className: "dkmc-editor-sub" }, isEdit ? form.serverName : "\u5199\u56DE cordis.patch.yml \u7684\u6258\u7BA1\u5757\u5E76\u70ED\u5E94\u7528"),
+      !isEdit && typeof onExample === "function" ? import_react20.default.createElement("button", {
         type: "button",
         className: "dkmc-btn ghost sm dkmc-example",
         title: "\u4E00\u952E\u586B\u5165\u672C\u673A Xiaomi-OCR MCP \u670D\u52A1\u5668\u914D\u7F6E",
@@ -15119,7 +14879,7 @@ function ServerForm(props) {
         onClick: onExample
       }, "\u586B\u5165\u672C\u673A Xiaomi-OCR \u793A\u4F8B") : null
     ),
-    props.error ? import_react21.default.createElement("p", { className: "dkmc-error" }, props.error) : null,
+    props.error ? import_react20.default.createElement("p", { className: "dkmc-error" }, props.error) : null,
     Field({
       label: "serverName",
       hint: "\u5DE5\u5177\u540D\u524D\u7F00\uFF1A\u6A21\u578B\u770B\u5230\u7684\u662F mcp__<serverName>__<tool>\uFF1B\u987B\u5339\u914D " + SERVER_NAME_RE
@@ -15129,14 +14889,14 @@ function ServerForm(props) {
       disabled: isEdit,
       onChange: (e) => patch({ serverName: e.target.value })
     })),
-    Field({ label: "\u4F20\u8F93\u65B9\u5F0F" }, import_react21.default.createElement(
+    Field({ label: "\u4F20\u8F93\u65B9\u5F0F" }, import_react20.default.createElement(
       "select",
       {
         className: "dkmc-input dkmc-select",
         value: form.transport,
         onChange: (e) => patch({ transport: e.target.value })
       },
-      TRANSPORTS.map((t) => import_react21.default.createElement("option", { key: t.value, value: t.value }, t.label))
+      TRANSPORTS.map((t) => import_react20.default.createElement("option", { key: t.value, value: t.value }, t.label))
     )),
     form.transport === "streamable-http" ? Field(
       { label: "url", hint: "MCP \u7AEF\u70B9\uFF08Streamable HTTP\uFF09\uFF0C\u987B\u4EE5 http:// \u6216 https:// \u5F00\u5934" },
@@ -15147,7 +14907,7 @@ function ServerForm(props) {
     ),
     form.transport === "streamable-http" ? Field(
       { label: "headers\uFF08\u6BCF\u884C\u4E00\u4E2A KEY: VALUE\uFF09", hint: "\u5982 Authorization: Bearer xxx\uFF1B\u503C\u4E3A\u7A7A\u7684\u884C\u5FFD\u7565" },
-      import_react21.default.createElement("textarea", {
+      import_react20.default.createElement("textarea", {
         className: "dkmc-input dkmc-textarea",
         rows: 4,
         spellCheck: false,
@@ -15155,12 +14915,12 @@ function ServerForm(props) {
         placeholder: "Authorization: Bearer xxxxx",
         onChange: (e) => patch({ headersText: e.target.value })
       })
-    ) : import_react21.default.createElement(
-      import_react21.default.Fragment,
+    ) : import_react20.default.createElement(
+      import_react20.default.Fragment,
       null,
       Field(
         { label: "args\uFF08\u6BCF\u884C\u4E00\u4E2A\u53C2\u6570\uFF09" },
-        import_react21.default.createElement("textarea", {
+        import_react20.default.createElement("textarea", {
           className: "dkmc-input dkmc-textarea",
           rows: 4,
           spellCheck: false,
@@ -15171,7 +14931,7 @@ function ServerForm(props) {
       ),
       Field(
         { label: "env\uFF08\u6BCF\u884C\u4E00\u4E2A KEY=VALUE\uFF09", hint: "\u73AF\u5883\u53D8\u91CF\u4F1A\u660E\u6587\u5199\u8FDB profile \u8865\u4E01\u5C42\uFF08\u6587\u4EF6 0600\uFF0C\u4EC5\u672C\u673A\u53EF\u8BFB\uFF09\uFF1B\u6CA1\u6709\u53EF\u7559\u7A7A" },
-        import_react21.default.createElement("textarea", {
+        import_react20.default.createElement("textarea", {
           className: "dkmc-input dkmc-textarea",
           rows: 3,
           spellCheck: false,
@@ -15185,21 +14945,21 @@ function ServerForm(props) {
         input({ value: form.cwd, placeholder: "/home/me/work/demo-service", onChange: (e) => patch({ cwd: e.target.value }) })
       )
     ),
-    import_react21.default.createElement(
+    import_react20.default.createElement(
       "details",
       { className: "dkmc-advanced" },
-      import_react21.default.createElement("summary", { className: "dkmc-summary" }, "\u9AD8\u7EA7"),
-      import_react21.default.createElement(
+      import_react20.default.createElement("summary", { className: "dkmc-summary" }, "\u9AD8\u7EA7"),
+      import_react20.default.createElement(
         "div",
         { className: "dkmc-advanced-body" },
         Field(
           { label: "toolCallTimeoutMs", hint: "\u5355\u6B21 MCP \u5DE5\u5177\u8C03\u7528\u8D85\u65F6\uFF08\u6BEB\u79D2\uFF09\uFF0C\u9ED8\u8BA4 " + DEFAULT_TOOL_TIMEOUT_MS },
           input({ value: form.toolCallTimeoutMs, inputMode: "numeric", placeholder: String(DEFAULT_TOOL_TIMEOUT_MS), onChange: (e) => patch({ toolCallTimeoutMs: e.target.value }) })
         ),
-        import_react21.default.createElement(
+        import_react20.default.createElement(
           "label",
           { className: "dkmc-check" },
-          import_react21.default.createElement("input", {
+          import_react20.default.createElement("input", {
             type: "checkbox",
             checked: !!form.failOnStartupError,
             onChange: () => patch({ failOnStartupError: !form.failOnStartupError })
@@ -15208,11 +14968,11 @@ function ServerForm(props) {
         )
       )
     ),
-    import_react21.default.createElement(
+    import_react20.default.createElement(
       "div",
       { className: "dkmc-editor-actions" },
-      import_react21.default.createElement("button", { type: "button", className: "dkmc-btn ghost", disabled: saving, onClick: onCancel }, "\u53D6\u6D88"),
-      import_react21.default.createElement(
+      import_react20.default.createElement("button", { type: "button", className: "dkmc-btn ghost", disabled: saving, onClick: onCancel }, "\u53D6\u6D88"),
+      import_react20.default.createElement(
         "button",
         { type: "button", className: "dkmc-btn primary", disabled: saving, onClick: onSave },
         saving ? "\u4FDD\u5B58\u4E2D\u2026" : isEdit ? "\u4FDD\u5B58\u4FEE\u6539" : "\u65B0\u589E\u5E76\u4FDD\u5B58"
@@ -15221,13 +14981,13 @@ function ServerForm(props) {
   );
 }
 function McpConfigView() {
-  const [snap, setSnap] = import_react21.default.useState({ loading: true, error: null, data: null });
-  const [drafts, setDrafts] = import_react21.default.useState([]);
-  const [form, setForm] = import_react21.default.useState(null);
-  const [formError, setFormError] = import_react21.default.useState(null);
-  const [saving, setSaving] = import_react21.default.useState(false);
-  const [msg, setMsg] = import_react21.default.useState(null);
-  const [delArm, setDelArm] = import_react21.default.useState(null);
+  const [snap, setSnap] = import_react20.default.useState({ loading: true, error: null, data: null });
+  const [drafts, setDrafts] = import_react20.default.useState([]);
+  const [form, setForm] = import_react20.default.useState(null);
+  const [formError, setFormError] = import_react20.default.useState(null);
+  const [saving, setSaving] = import_react20.default.useState(false);
+  const [msg, setMsg] = import_react20.default.useState(null);
+  const [delArm, setDelArm] = import_react20.default.useState(null);
   const refresh = async () => {
     setSnap((s) => Object.assign({}, s, { loading: true, error: null }));
     try {
@@ -15243,7 +15003,7 @@ function McpConfigView() {
       setSnap({ loading: false, error: messageOf(e), data: null });
     }
   };
-  import_react21.default.useEffect(() => {
+  import_react20.default.useEffect(() => {
     refresh();
   }, []);
   const commit = async (nextDrafts, successText) => {
@@ -15360,31 +15120,31 @@ function McpConfigView() {
   const enabledCount = drafts.filter((d) => d.enabled).length;
   const toolsTotal = drafts.reduce((n, d) => n + (Number.isFinite(d.toolCount) ? d.toolCount : 0), 0);
   const body = [
-    import_react21.default.createElement(
+    import_react20.default.createElement(
       "div",
       { key: "head", className: "dkmc-head" },
-      import_react21.default.createElement(
+      import_react20.default.createElement(
         "div",
         { className: "dkmc-head-title" },
-        import_react21.default.createElement("h2", { className: "dkmc-title" }, "MCP\u7BA1\u7406"),
-        import_react21.default.createElement(
+        import_react20.default.createElement("h2", { className: "dkmc-title" }, "MCP\u7BA1\u7406"),
+        import_react20.default.createElement(
           "span",
           { className: "dkmc-badge " + (hmrAvailable ? "ok" : "warn"), title: hmrAvailable ? "\u4FDD\u5B58\u540E\u7531 dsh-hmr \u539F\u5730\u91CD\u8F7D\uFF0C\u65E0\u9700\u91CD\u542F" : "\u5F53\u524D profile \u672A\u542F\u7528 HMR\uFF1A\u4FDD\u5B58\u540E\u9700\u91CD\u542F DSH \u751F\u6548" },
           hmrAvailable ? "\u5373\u65F6\u751F\u6548" : "\u9700\u91CD\u542F DSH \u751F\u6548"
         )
       ),
-      import_react21.default.createElement(
+      import_react20.default.createElement(
         "p",
         { className: "dkmc-intro" },
         "\u7BA1\u7406 DSH \u4F7F\u7528\u7684 MCP \u670D\u52A1\u5668\uFF08\u65B0\u589E / \u7F16\u8F91 / \u5220\u9664 / \u542F\u505C\uFF09\uFF0C\u4FDD\u5B58\u540E\u5199\u56DE\u5F53\u524D profile \u7684 cordis \u8865\u4E01\u5C42\u6258\u7BA1\u5757\uFF1B\u8FDE\u63A5\u6210\u529F\u540E\u6A21\u578B\u5DE5\u5177\u5217\u8868\u51FA\u73B0 mcp__<serverName>__<tool>\u3002"
       )
     ),
-    import_react21.default.createElement(
+    import_react20.default.createElement(
       "div",
       { key: "meta", className: "dkmc-meta" },
-      import_react21.default.createElement("span", { className: "dkmc-meta-label" }, "\u8865\u4E01\u6587\u4EF6"),
-      import_react21.default.createElement("code", { className: "dkmc-path", title: patchPath || void 0 }, patchPath || "\uFF08\u5C1A\u672A\u8BFB\u53D6\uFF09"),
-      import_react21.default.createElement(
+      import_react20.default.createElement("span", { className: "dkmc-meta-label" }, "\u8865\u4E01\u6587\u4EF6"),
+      import_react20.default.createElement("code", { className: "dkmc-path", title: patchPath || void 0 }, patchPath || "\uFF08\u5C1A\u672A\u8BFB\u53D6\uFF09"),
+      import_react20.default.createElement(
         "button",
         { type: "button", className: "dkmc-btn ghost sm", disabled: snap.loading || saving, onClick: () => {
           setMsg(null);
@@ -15395,38 +15155,38 @@ function McpConfigView() {
     )
   ];
   if (warnings.length > 0) {
-    body.push(import_react21.default.createElement(
+    body.push(import_react20.default.createElement(
       "ul",
       { key: "warnings", className: "dkmc-warnings" },
-      warnings.map((w, i) => import_react21.default.createElement("li", { key: i, className: "dkmc-warning" }, w))
+      warnings.map((w, i) => import_react20.default.createElement("li", { key: i, className: "dkmc-warning" }, w))
     ));
   }
   if (snap.error) {
-    body.push(import_react21.default.createElement("p", { key: "loaderr", className: "dkmc-error" }, "MCP \u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF1A" + snap.error));
+    body.push(import_react20.default.createElement("p", { key: "loaderr", className: "dkmc-error" }, "MCP \u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF1A" + snap.error));
   }
   if (msg) {
-    body.push(import_react21.default.createElement("p", {
+    body.push(import_react20.default.createElement("p", {
       key: "msg",
       className: "dkmc-msg " + (msg.tone === "ok" ? "ok" : msg.tone === "warn" ? "warn" : "err"),
       role: "status"
     }, msg.text));
   }
   if (!data) {
-    body.push(import_react21.default.createElement(
+    body.push(import_react20.default.createElement(
       "div",
       { key: "empty-loading", className: "dkmc-empty" },
       snap.loading ? "\u6B63\u5728\u8BFB\u53D6 MCP \u670D\u52A1\u5668\u2026" : "\u6682\u65F6\u8BFB\u4E0D\u5230 MCP \u914D\u7F6E\uFF0C\u70B9\u4E0A\u65B9\u300C\u5237\u65B0\u300D\u91CD\u8BD5"
     ));
   } else {
-    body.push(import_react21.default.createElement(
+    body.push(import_react20.default.createElement(
       "div",
       { key: "summary", className: "dkmc-summary-line" },
       "\u5171 " + serverCount + " \u53F0\u670D\u52A1\u5668 \xB7 " + enabledCount + " \u53F0\u542F\u7528 \xB7 \u5DF2\u6CE8\u518C\u5DE5\u5177 " + toolsTotal + " \u4E2A"
     ));
     if (drafts.length === 0) {
-      body.push(import_react21.default.createElement("div", { key: "empty", className: "dkmc-empty" }, "\u8FD8\u6CA1\u6709 MCP \u670D\u52A1\u5668\u2014\u2014\u70B9\u4E0B\u65B9\u300C\u65B0\u589E MCP \u670D\u52A1\u5668\u300D\u6DFB\u52A0\uFF0C\u6216\u5148\u586B\u5165\u672C\u673A Xiaomi-OCR \u793A\u4F8B\u3002"));
+      body.push(import_react20.default.createElement("div", { key: "empty", className: "dkmc-empty" }, "\u8FD8\u6CA1\u6709 MCP \u670D\u52A1\u5668\u2014\u2014\u70B9\u4E0B\u65B9\u300C\u65B0\u589E MCP \u670D\u52A1\u5668\u300D\u6DFB\u52A0\uFF0C\u6216\u5148\u586B\u5165\u672C\u673A Xiaomi-OCR \u793A\u4F8B\u3002"));
     } else {
-      body.push(import_react21.default.createElement(
+      body.push(import_react20.default.createElement(
         "ul",
         { key: "cards", className: "dkmc-cards" },
         drafts.map((draft, index) => {
@@ -15434,25 +15194,25 @@ function McpConfigView() {
           const state = draft.state || "unknown";
           const stateText = STATE_TEXT[state] || STATE_TEXT.unknown;
           const toolTitle = draft.tools && draft.tools.length > 0 ? draft.tools.join("\n") : "\u5C1A\u672A\u6CE8\u518C\u5DE5\u5177";
-          return import_react21.default.createElement(
+          return import_react20.default.createElement(
             "li",
             { key: draft.serverName + ":" + index, className: "dkmc-card" + (editing ? " editing" : "") },
-            import_react21.default.createElement(
+            import_react20.default.createElement(
               "div",
               { className: "dkmc-rowhead" },
-              import_react21.default.createElement("span", { className: "dkmc-name" }, draft.serverName || "\uFF08\u672A\u547D\u540D\uFF09"),
-              import_react21.default.createElement("span", { className: "dkmc-tag" }, draft.transport === "streamable-http" ? "HTTP" : "stdio"),
-              import_react21.default.createElement(
+              import_react20.default.createElement("span", { className: "dkmc-name" }, draft.serverName || "\uFF08\u672A\u547D\u540D\uFF09"),
+              import_react20.default.createElement("span", { className: "dkmc-tag" }, draft.transport === "streamable-http" ? "HTTP" : "stdio"),
+              import_react20.default.createElement(
                 "span",
                 { className: stateClass(state), title: stateText },
-                import_react21.default.createElement("span", { className: stateDotClass(state), "aria-hidden": true }),
+                import_react20.default.createElement("span", { className: stateDotClass(state), "aria-hidden": true }),
                 stateText
               ),
-              import_react21.default.createElement("span", { className: "dkmc-tools", title: toolTitle }, (Number.isFinite(draft.toolCount) ? draft.toolCount : 0) + " \u4E2A\u5DE5\u5177"),
-              import_react21.default.createElement(
+              import_react20.default.createElement("span", { className: "dkmc-tools", title: toolTitle }, (Number.isFinite(draft.toolCount) ? draft.toolCount : 0) + " \u4E2A\u5DE5\u5177"),
+              import_react20.default.createElement(
                 "span",
                 { className: "dkmc-actions" },
-                import_react21.default.createElement("button", {
+                import_react20.default.createElement("button", {
                   type: "button",
                   className: "dkmc-switch" + (draft.enabled ? " on" : ""),
                   role: "switch",
@@ -15462,14 +15222,14 @@ function McpConfigView() {
                   disabled: saving,
                   onClick: () => toggle(draft)
                 }, draft.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u505C\u7528"),
-                import_react21.default.createElement("button", {
+                import_react20.default.createElement("button", {
                   type: "button",
                   className: "dkmc-btn ghost sm",
                   "aria-expanded": editing,
                   disabled: saving,
                   onClick: () => editing ? closeForm() : openEdit(draft, index)
                 }, editing ? "\u6536\u8D77" : "\u7F16\u8F91"),
-                import_react21.default.createElement("button", {
+                import_react20.default.createElement("button", {
                   type: "button",
                   className: "dkmc-btn danger sm" + (delArm === draft.serverName ? " arm" : ""),
                   title: delArm === draft.serverName ? "\u518D\u70B9\u4E00\u6B21\u786E\u8BA4\u5220\u9664" : "\u5220\u9664\u8BE5 MCP \u670D\u52A1\u5668",
@@ -15478,8 +15238,8 @@ function McpConfigView() {
                 }, delArm === draft.serverName ? "\u786E\u8BA4\u5220\u9664\uFF1F" : "\u5220\u9664")
               )
             ),
-            draft.error ? import_react21.default.createElement("p", { className: "dkmc-error dkmc-error-line", title: draft.error }, draft.error) : null,
-            editing ? import_react21.default.createElement(ServerForm, {
+            draft.error ? import_react20.default.createElement("p", { className: "dkmc-error dkmc-error-line", title: draft.error }, draft.error) : null,
+            editing ? import_react20.default.createElement(ServerForm, {
               form,
               patch: patchForm,
               error: formError,
@@ -15492,13 +15252,13 @@ function McpConfigView() {
       ));
     }
   }
-  body.push(import_react21.default.createElement(
+  body.push(import_react20.default.createElement(
     "div",
     { key: "add", className: "dkmc-addblock" },
-    form && form.mode === "create" ? import_react21.default.createElement(
+    form && form.mode === "create" ? import_react20.default.createElement(
       "div",
       { className: "dkmc-card dkmc-addcard" },
-      import_react21.default.createElement(ServerForm, {
+      import_react20.default.createElement(ServerForm, {
         form,
         patch: patchForm,
         error: formError,
@@ -15507,16 +15267,16 @@ function McpConfigView() {
         onSave: saveForm,
         onCancel: closeForm
       })
-    ) : import_react21.default.createElement(
+    ) : import_react20.default.createElement(
       "div",
       { className: "dkmc-addrow" },
-      import_react21.default.createElement("button", { type: "button", className: "dkmc-addbtn", disabled: saving, onClick: openCreate }, "\uFF0B \u65B0\u589E MCP \u670D\u52A1\u5668"),
-      import_react21.default.createElement("button", { type: "button", className: "dkmc-btn ghost", disabled: saving, onClick: fillXiaomiExample }, "\u586B\u5165\u672C\u673A Xiaomi-OCR \u793A\u4F8B")
+      import_react20.default.createElement("button", { type: "button", className: "dkmc-addbtn", disabled: saving, onClick: openCreate }, "\uFF0B \u65B0\u589E MCP \u670D\u52A1\u5668"),
+      import_react20.default.createElement("button", { type: "button", className: "dkmc-btn ghost", disabled: saving, onClick: fillXiaomiExample }, "\u586B\u5165\u672C\u673A Xiaomi-OCR \u793A\u4F8B")
     )
   ));
-  return import_react21.default.createElement("div", { className: "dkmc-page" }, body);
+  return import_react20.default.createElement("div", { className: "dkmc-page" }, body);
 }
-var feature11 = {
+var feature10 = {
   id: "mcpconfig",
   name: "MCP\u7BA1\u7406",
   order: 101,
@@ -15610,7 +15370,7 @@ var feature11 = {
 };
 
 // features/dshtools/view.jsx
-var import_react22 = __toESM(require("react"), 1);
+var import_react21 = __toESM(require("react"), 1);
 var ENDPOINT2 = "dsh-dock/dshtools";
 var LARGE_FILE_BYTES = 32 * 1024 * 1024;
 var store = {
@@ -15785,7 +15545,7 @@ async function resolveFileMenu(remote, target, signal) {
   }];
 }
 function DownloadIcon() {
-  return import_react22.default.createElement(
+  return import_react21.default.createElement(
     "svg",
     {
       width: 14,
@@ -15794,7 +15554,7 @@ function DownloadIcon() {
       fill: "none",
       "aria-hidden": "true"
     },
-    import_react22.default.createElement("path", {
+    import_react21.default.createElement("path", {
       d: "M8 2.5v7.2m0 0 2.8-2.8M8 9.7 5.2 6.9M3 13h10",
       stroke: "currentColor",
       strokeWidth: 1.4,
@@ -15884,10 +15644,10 @@ var CSS2 = [
   ".dkht-note{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.6;}"
 ].join("\n");
 function DshToolsView(props) {
-  const [, force] = import_react22.default.useReducer((n) => n + 1, 0);
-  const [busy, setBusy] = import_react22.default.useState("");
-  const [error, setError] = import_react22.default.useState("");
-  import_react22.default.useEffect(() => {
+  const [, force] = import_react21.default.useReducer((n) => n + 1, 0);
+  const [busy, setBusy] = import_react21.default.useState("");
+  const [error, setError] = import_react21.default.useState("");
+  import_react21.default.useEffect(() => {
     const off = subscribe(() => force());
     ensureLoaded().then(() => force());
     return off;
@@ -15906,36 +15666,36 @@ function DshToolsView(props) {
     }
   };
   const groups = store.groups;
-  return import_react22.default.createElement(
+  return import_react21.default.createElement(
     "div",
     { className: "dkht" },
-    import_react22.default.createElement(
+    import_react21.default.createElement(
       "div",
       { className: "dkht-intro" },
       "\u8FD9\u91CC\u7ED9 DSH \u81EA\u5E26\u754C\u9762\u8865\u5145\u80FD\u529B\uFF0C\u6309\u5206\u7EC4\u9010\u9879\u52FE\u9009\uFF1B\u52FE\u9009\u72B6\u6001\u4FDD\u5B58\u5728\u529F\u80FD\u575E\u8BBE\u7F6E\u91CC\uFF0C\u6362\u6D4F\u89C8\u5668\u4E5F\u4E00\u81F4\u3002",
       "\u53D6\u6D88\u52FE\u9009\u5373\u5B8C\u5168\u64A4\u6389\u5BF9\u5E94\u5165\u53E3\uFF0C\u4E0D\u5F71\u54CD DSH \u539F\u6709\u529F\u80FD\u3002"
     ),
-    error ? import_react22.default.createElement("div", { className: "dkht-error" }, error) : null,
-    store.error ? import_react22.default.createElement("div", { className: "dkht-error" }, store.error) : null,
-    !store.ready && !store.error ? import_react22.default.createElement("div", { className: "dkht-empty" }, "\u6B63\u5728\u8BFB\u53D6\u914D\u7F6E\u2026") : null,
-    groups.map((group) => import_react22.default.createElement(
+    error ? import_react21.default.createElement("div", { className: "dkht-error" }, error) : null,
+    store.error ? import_react21.default.createElement("div", { className: "dkht-error" }, store.error) : null,
+    !store.ready && !store.error ? import_react21.default.createElement("div", { className: "dkht-empty" }, "\u6B63\u5728\u8BFB\u53D6\u914D\u7F6E\u2026") : null,
+    groups.map((group) => import_react21.default.createElement(
       "div",
       { className: "dkht-group", key: group.id },
-      import_react22.default.createElement(
+      import_react21.default.createElement(
         "div",
         { className: "dkht-group-head" },
-        import_react22.default.createElement("span", { className: "dkht-group-name" }, group.name),
-        group.description ? import_react22.default.createElement("span", { className: "dkht-group-desc" }, group.description) : null
+        import_react21.default.createElement("span", { className: "dkht-group-name" }, group.name),
+        group.description ? import_react21.default.createElement("span", { className: "dkht-group-desc" }, group.description) : null
       ),
       group.items.map((item) => {
         const id = group.id + "/" + item.key;
-        return import_react22.default.createElement(
+        return import_react21.default.createElement(
           "label",
           {
             key: item.key,
             className: "dkht-item" + (item.value === true ? " on" : "") + (busy === id ? " busy" : "")
           },
-          import_react22.default.createElement("input", {
+          import_react21.default.createElement("input", {
             type: "checkbox",
             className: "dkht-check",
             checked: item.value === true,
@@ -15944,23 +15704,23 @@ function DshToolsView(props) {
               void toggle(group, item);
             }
           }),
-          import_react22.default.createElement(
+          import_react21.default.createElement(
             "span",
             { className: "dkht-text" },
-            import_react22.default.createElement("span", { className: "dkht-name" }, item.name),
-            item.description ? import_react22.default.createElement("span", { className: "dkht-desc" }, item.description) : null
+            import_react21.default.createElement("span", { className: "dkht-name" }, item.name),
+            item.description ? import_react21.default.createElement("span", { className: "dkht-desc" }, item.description) : null
           )
         );
       })
     )),
-    import_react22.default.createElement(
+    import_react21.default.createElement(
       "div",
       { className: "dkht-note" },
       "\u540E\u7EED\u65B0\u589E\u7684 DSH \u589E\u5F3A\u80FD\u529B\u4F1A\u4EE5\u65B0\u5206\u7EC4/\u65B0\u52FE\u9009\u9879\u51FA\u73B0\u5728\u8FD9\u91CC\uFF0C\u65E0\u9700\u53E6\u5916\u914D\u7F6E\u3002"
     )
   );
 }
-var feature12 = {
+var feature11 = {
   id: "dshtools",
   name: "DSH\u529F\u80FD",
   order: 170,
@@ -15972,7 +15732,7 @@ var feature12 = {
 };
 
 // features/git/view.jsx
-var import_react23 = require("react");
+var import_react22 = require("react");
 
 // features/git/rpc.js
 async function rpc2(method, body) {
@@ -16013,7 +15773,7 @@ function fmtAgo(iso) {
   if (month < 12) return month + " \u4E2A\u6708\u524D";
   return Math.floor(month / 12) + " \u5E74\u524D";
 }
-function fmtTime4(iso) {
+function fmtTime3(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
@@ -16027,7 +15787,7 @@ function fmtDateTime(iso) {
   const p = (x) => String(x).padStart(2, "0");
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
 }
-function truncate4(str, max) {
+function truncate3(str, max) {
   if (!str) return "";
   const s = String(str);
   return s.length > max ? s.slice(0, max) + "\u2026" : s;
@@ -16102,52 +15862,52 @@ async function pickDirectory(ctx) {
 }
 
 // features/git/view.jsx
-var import_jsx_runtime15 = require("react/jsx-runtime");
+var import_jsx_runtime14 = require("react/jsx-runtime");
 function DiffHunk(props) {
   const h = props.hunk;
   let oldNo = h.oldStart;
   let newNo = h.newStart;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hunk-head", children: h.header }),
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-hunk", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-hunk-head", children: h.header }),
     h.lines.map((line, i) => {
       const isAdd = line.kind === "+";
       const isDel = line.kind === "-";
       const oldLabel = isAdd ? "" : String(oldNo++);
       const newLabel = isDel ? "" : String(newNo++);
-      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-line" + (isAdd ? " add" : isDel ? " del" : ""), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ln", children: oldLabel }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ln", children: newLabel }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sign", children: isAdd ? "+" : isDel ? "\u2212" : " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-code", children: line.text || " " })
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-line" + (isAdd ? " add" : isDel ? " del" : ""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ln", children: oldLabel }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ln", children: newLabel }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-sign", children: isAdd ? "+" : isDel ? "\u2212" : " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-code", children: line.text || " " })
       ] }, i);
     })
   ] });
 }
 function DiffFile(props) {
   const f = props.file;
-  const [open, setOpen] = (0, import_react23.useState)(props.defaultOpen !== false);
+  const [open, setOpen] = (0, import_react22.useState)(props.defaultOpen !== false);
   const statusLabel = f.status === "added" ? "\u65B0\u589E" : f.status === "deleted" ? "\u5220\u9664" : f.status === "renamed" ? "\u91CD\u547D\u540D" : "\u4FEE\u6539";
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-file" + (open ? " open" : ""), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-file-head", onClick: () => setOpen((v) => !v), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", children: open ? "\u25BE" : "\u25B8" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-file-path", title: f.path, children: f.path }),
-      f.oldPath && f.oldPath !== f.path ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-file-old", title: f.oldPath, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-file" + (open ? " open" : ""), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-file-head", onClick: () => setOpen((v) => !v), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-caret", children: open ? "\u25BE" : "\u25B8" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-file-path", title: f.path, children: f.path }),
+      f.oldPath && f.oldPath !== f.path ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-file-old", title: f.oldPath, children: [
         "\u2190 ",
         f.oldPath
       ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tag " + f.status, children: statusLabel }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-tag " + f.status, children: statusLabel }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
         "+",
         f.additions
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
         "\u2212",
         f.deletions
       ] })
     ] }),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-      f.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null,
-      f.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : f.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: f.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) })
+    open ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      f.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null,
+      f.binary ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : f.hunks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diff", children: f.hunks.map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DiffHunk, { hunk: h }, i)) })
     ] }) : null
   ] });
 }
@@ -16168,8 +15928,8 @@ function buildTree(files) {
   return root;
 }
 function FileTree(props) {
-  const tree = (0, import_react23.useMemo)(() => buildTree(props.files || []), [props.files]);
-  const [collapsed, setCollapsed] = (0, import_react23.useState)({});
+  const tree = (0, import_react22.useMemo)(() => buildTree(props.files || []), [props.files]);
+  const [collapsed, setCollapsed] = (0, import_react22.useState)({});
   const toggle = (path) => setCollapsed((prev) => Object.assign({}, prev, { [path]: !prev[path] }));
   const render = (node, depth) => {
     const out = [];
@@ -16177,9 +15937,9 @@ function FileTree(props) {
       const key = "d:" + dir.path;
       const isCollapsed = !!collapsed[dir.path];
       out.push(
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-tree-row dir", style: { paddingLeft: depth * 12 + 6 + "px" }, onClick: () => toggle(dir.path), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", children: isCollapsed ? "\u25B8" : "\u25BE" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tree-name", children: dir.name })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-tree-row dir", style: { paddingLeft: depth * 12 + 6 + "px" }, onClick: () => toggle(dir.path), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-caret", children: isCollapsed ? "\u25B8" : "\u25BE" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-tree-name", children: dir.name })
         ] }, key)
       );
       if (!isCollapsed) out.push(...render(dir, depth + 1));
@@ -16188,8 +15948,8 @@ function FileTree(props) {
       const key = f.__key || f.path;
       const selected = props.selected === key;
       out.push(
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tree-row file" + (selected ? " on" : ""), style: { paddingLeft: depth * 12 + 18 + "px" }, title: f.path, children: [
-          props.checked ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-tree-row file" + (selected ? " on" : ""), style: { paddingLeft: depth * 12 + 18 + "px" }, title: f.path, children: [
+          props.checked ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
             "input",
             {
               type: "checkbox",
@@ -16202,7 +15962,7 @@ function FileTree(props) {
               onChange: (ev) => props.onCheck && props.onCheck(key, ev.target.checked)
             }
           ) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
             "button",
             {
               type: "button",
@@ -16210,25 +15970,25 @@ function FileTree(props) {
               onClick: () => props.onSelect(key),
               onDoubleClick: () => props.onOpen && props.onOpen(key),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tree-name", children: f.path.split("/").pop() }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-tree-name", children: f.path.split("/").pop() }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
                   "+",
                   f.additions
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
                   "\u2212",
                   f.deletions
                 ] })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-tree-view", onClick: () => props.onOpen && props.onOpen(key), title: "\u67E5\u770B\u53D8\u66F4", children: "\u67E5\u770B" })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-tree-view", onClick: () => props.onOpen && props.onOpen(key), title: "\u67E5\u770B\u53D8\u66F4", children: "\u67E5\u770B" })
         ] }, "f:" + key)
       );
     }
     return out;
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-tree", children: render(tree, 0) });
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-tree", children: render(tree, 0) });
 }
 function isTestPath(path) {
   return /(^|\/)(__tests__|tests?|specs?)(\/|$)|(\.|\/)(test|spec)\.[^/]+$/i.test(String(path || ""));
@@ -16242,12 +16002,12 @@ function fileGlyph(path) {
 }
 function ChangeFileCard(props) {
   const entry = props.entry;
-  const cardRef = (0, import_react23.useRef)(null);
-  const [nearViewport, setNearViewport] = (0, import_react23.useState)(false);
-  const [file, setFile] = (0, import_react23.useState)(null);
-  const [loading, setLoading] = (0, import_react23.useState)(false);
-  const [error, setError] = (0, import_react23.useState)("");
-  (0, import_react23.useEffect)(() => {
+  const cardRef = (0, import_react22.useRef)(null);
+  const [nearViewport, setNearViewport] = (0, import_react22.useState)(false);
+  const [file, setFile] = (0, import_react22.useState)(null);
+  const [loading, setLoading] = (0, import_react22.useState)(false);
+  const [error, setError] = (0, import_react22.useState)("");
+  (0, import_react22.useEffect)(() => {
     if (!props.open) return;
     if (typeof IntersectionObserver === "undefined" || !cardRef.current) {
       setNearViewport(true);
@@ -16262,7 +16022,7 @@ function ChangeFileCard(props) {
     observer.observe(cardRef.current);
     return () => observer.disconnect();
   }, [props.open]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!props.open || !nearViewport) return;
     let stopped = false;
     setLoading(true);
@@ -16284,36 +16044,36 @@ function ChangeFileCard(props) {
   const glyph = fileGlyph(entry.path);
   const status = entry.untracked ? "A" : entry.origPath && entry.origPath !== entry.path ? "R" : String(entry.index || "").includes("D") || String(entry.worktree || "").includes("D") ? "D" : String(entry.index || "").includes("A") ? "A" : "M";
   const repoLabel = props.repoLabel || "";
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("section", { ref: cardRef, className: "dkg-changes-file" + (props.open ? " open" : ""), "data-change-key": props.fileKey, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-file-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-file-toggle", "aria-label": (props.open ? "\u6298\u53E0\u6587\u4EF6 " : "\u5C55\u5F00\u6587\u4EF6 ") + entry.path, "aria-expanded": props.open, onClick: props.onToggle, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-caret" + (props.open ? " open" : ""), children: "\u25BE" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-file-icon " + glyph.tone, "aria-hidden": "true", children: glyph.label }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-file-title", title: entry.origPath && entry.origPath !== entry.path ? entry.origPath + " \u2192 " + entry.path : entry.path, children: [
-        repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-tag", title: entry.__repo, children: repoLabel }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-file-path", children: entry.path })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { ref: cardRef, className: "dkg-changes-file" + (props.open ? " open" : ""), "data-change-key": props.fileKey, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-file-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-file-toggle", "aria-label": (props.open ? "\u6298\u53E0\u6587\u4EF6 " : "\u5C55\u5F00\u6587\u4EF6 ") + entry.path, "aria-expanded": props.open, onClick: props.onToggle, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-caret" + (props.open ? " open" : ""), children: "\u25BE" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-file-icon " + glyph.tone, "aria-hidden": "true", children: glyph.label }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-file-title", title: entry.origPath && entry.origPath !== entry.path ? entry.origPath + " \u2192 " + entry.path : entry.path, children: [
+        repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-repo-tag", title: entry.__repo, children: repoLabel }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-file-path", children: entry.path })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-status " + status.toLowerCase(), children: status }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-counts", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-status " + status.toLowerCase(), children: status }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-changes-counts", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
           "+",
           entry.additions || 0
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
           "\u2212",
           entry.deletions || 0
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-stage", "aria-label": (entry.staged ? "\u53D6\u6D88\u6682\u5B58 " : "\u6682\u5B58 ") + entry.path, disabled: props.busy, onClick: props.onStage, children: entry.staged ? "\u53D6\u6D88\u6682\u5B58" : "\u6682\u5B58" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-viewed" + (props.viewed ? " on" : ""), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", "aria-label": "\u6807\u8BB0 " + entry.path + " \u4E3A\u5DF2\u5BA1\u9605", checked: !!props.viewed, onChange: props.onToggleViewed }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-viewed-mark", "aria-hidden": "true", children: props.viewed ? "\u2713" : "\u25CB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-viewed-label", children: "\u5DF2\u5BA1\u9605" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-stage", "aria-label": (entry.staged ? "\u53D6\u6D88\u6682\u5B58 " : "\u6682\u5B58 ") + entry.path, disabled: props.busy, onClick: props.onStage, children: entry.staged ? "\u53D6\u6D88\u6682\u5B58" : "\u6682\u5B58" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-changes-viewed" + (props.viewed ? " on" : ""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", "aria-label": "\u6807\u8BB0 " + entry.path + " \u4E3A\u5DF2\u5BA1\u9605", checked: !!props.viewed, onChange: props.onToggleViewed }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-viewed-mark", "aria-hidden": "true", children: props.viewed ? "\u2713" : "\u25CB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-viewed-label", children: "\u5DF2\u5BA1\u9605" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-file-open", title: "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00", "aria-label": "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00 " + entry.path, onClick: props.onOpenModal, children: "\u2197" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-file-open", title: "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00", "aria-label": "\u5728\u6D6E\u7A97\u4E2D\u6253\u5F00 " + entry.path, onClick: props.onOpenModal, children: "\u2197" })
     ] }),
-    props.open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-body" + (props.wrap ? " wrap" : "") + (props.split ? " split" : ""), tabIndex: 0, "aria-label": entry.path + " \u5DEE\u5F02\u5185\u5BB9", children: !nearViewport ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6EDA\u52A8\u5230\u6B64\u5904\u540E\u52A0\u8F7D\u5DEE\u5F02\u2026" }) : loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6B63\u5728\u8BFB\u53D6\u5DEE\u5F02\u2026" }) : error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : !file ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }) : file.binary ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : props.split ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideBySideDiff, { file }) : (file.hunks || []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diff", children: (file.hunks || []).map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffHunk, { hunk: h }, i)) }),
-      file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-file-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null
+    props.open ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-body" + (props.wrap ? " wrap" : "") + (props.split ? " split" : ""), tabIndex: 0, "aria-label": entry.path + " \u5DEE\u5F02\u5185\u5BB9", children: !nearViewport ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u6EDA\u52A8\u5230\u6B64\u5904\u540E\u52A0\u8F7D\u5DEE\u5F02\u2026" }) : loading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u6B63\u5728\u8BFB\u53D6\u5DEE\u5F02\u2026" }) : error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: error }) : !file ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }) : file.binary ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" }) : props.split ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SideBySideDiff, { file }) : (file.hunks || []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diff", children: (file.hunks || []).map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DiffHunk, { hunk: h }, i)) }),
+      file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-file-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u6253\u5F00\u6D6E\u7A97\u67E5\u770B\u6216\u63D0\u4EA4\u524D\u786E\u8BA4\u3002" }) : null
     ] }) }) : null
   ] });
 }
@@ -16360,28 +16120,28 @@ function SideLine(props) {
   const cell = props.cell;
   const kind = props.kind;
   const cls = "dkg-sd-line" + (cell === null ? " blank" : kind === "same" ? "" : kind === "add" ? " add" : kind === "del" ? " del" : " change");
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: cls, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sd-ln", children: cell === null ? "" : String(cell.no) }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sd-code", children: cell === null ? "" : cell.text || " " })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: cls, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-sd-ln", children: cell === null ? "" : String(cell.no) }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-sd-code", children: cell === null ? "" : cell.text || " " })
   ] });
 }
 function SideBySideDiff(props) {
   const file = props.file;
   const hunks = file && file.hunks || [];
-  if (file && file.binary) return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" });
-  if (hunks.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" });
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-sd", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-sd-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u65E7\u7248\u672C" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u65B0\u7248\u672C" })
+  if (file && file.binary) return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u9010\u884C\u5DEE\u5F02\u3002" });
+  if (hunks.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\uFF08\u53EF\u80FD\u53EA\u662F\u6587\u4EF6\u6A21\u5F0F\u53D8\u5316\uFF09\u3002" });
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-sd", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-sd-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u65E7\u7248\u672C" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u65B0\u7248\u672C" })
     ] }),
     hunks.map((h, hi) => {
       const rows = pairHunkLines(h.lines, h.oldStart, h.newStart);
-      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-sd-hunk", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-sd-hunk-head", children: h.header }),
-        rows.map((row, ri) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-sd-row", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideLine, { cell: row.old, kind: row.kind }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideLine, { cell: row.new, kind: row.kind })
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-sd-hunk", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-sd-hunk-head", children: h.header }),
+        rows.map((row, ri) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-sd-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SideLine, { cell: row.old, kind: row.kind }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SideLine, { cell: row.new, kind: row.kind })
         ] }, ri))
       ] }, hi);
     })
@@ -16406,10 +16166,10 @@ function changedLinesOf(hunks) {
 }
 function FullFileView(props) {
   const { oldContent, newContent, hunks, truncated } = props;
-  const oldLines = (0, import_react23.useMemo)(() => String(oldContent || "").split("\n"), [oldContent]);
-  const newLines = (0, import_react23.useMemo)(() => String(newContent || "").split("\n"), [newContent]);
-  const marks = (0, import_react23.useMemo)(() => changedLinesOf(hunks), [hunks]);
-  const removedOld = (0, import_react23.useMemo)(() => {
+  const oldLines = (0, import_react22.useMemo)(() => String(oldContent || "").split("\n"), [oldContent]);
+  const newLines = (0, import_react22.useMemo)(() => String(newContent || "").split("\n"), [newContent]);
+  const marks = (0, import_react22.useMemo)(() => changedLinesOf(hunks), [hunks]);
+  const removedOld = (0, import_react22.useMemo)(() => {
     const set = /* @__PURE__ */ new Set();
     for (const h of hunks || []) {
       let no = Number(h && h.oldStart) || 0;
@@ -16424,35 +16184,35 @@ function FullFileView(props) {
     }
     return set;
   }, [hunks]);
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ff", children: [
-    truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6587\u4EF6\u8F83\u5927\uFF0C\u53EA\u663E\u793A\u524D\u4E00\u90E8\u5206\u3002" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ff-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ff", children: [
+    truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6587\u4EF6\u8F83\u5927\uFF0C\u53EA\u663E\u793A\u524D\u4E00\u90E8\u5206\u3002" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ff-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
         "\u6539\u52A8\u524D\uFF08",
         oldLines.length,
         " \u884C\uFF09"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
         "\u6539\u52A8\u540E\uFF08",
         newLines.length,
         " \u884C\uFF09"
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ff-cols", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-ff-col", children: oldLines.map((text, i) => {
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ff-cols", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-ff-col", children: oldLines.map((text, i) => {
         const no = i + 1;
         const hit = removedOld.has(no);
-        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ff-row" + (hit ? " del" : ""), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ff-ln", children: no }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ff-code", children: text || " " })
+        return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ff-row" + (hit ? " del" : ""), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ff-ln", children: no }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ff-code", children: text || " " })
         ] }, no);
       }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-ff-col", children: newLines.map((text, i) => {
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-ff-col", children: newLines.map((text, i) => {
         const no = i + 1;
         const hit = marks.changed.has(no);
-        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ff-row" + (hit ? " changed" : ""), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ff-ln", children: no }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ff-code", children: text || " " })
+        return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ff-row" + (hit ? " changed" : ""), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ff-ln", children: no }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ff-code", children: text || " " })
         ] }, no);
       }) })
     ] })
@@ -16460,7 +16220,7 @@ function FullFileView(props) {
 }
 function DockDialog(props) {
   const { title, children, confirmText, cancelText, danger, busy, onConfirm, onCancel } = props;
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     const onKey = (ev) => {
       if (ev.key === "Escape") {
         ev.stopPropagation();
@@ -16477,15 +16237,15 @@ function DockDialog(props) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onConfirm, onCancel]);
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-mask", onClick: onCancel, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-dlg", onClick: (ev) => ev.stopPropagation(), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-dlg-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-title", children: title }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-dlg-x", onClick: onCancel, title: "\u5173\u95ED\uFF08Esc\uFF09", children: "\u2715" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-mask", onClick: onCancel, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-dlg", onClick: (ev) => ev.stopPropagation(), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-dlg-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-dlg-title", children: title }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-dlg-x", onClick: onCancel, title: "\u5173\u95ED\uFF08Esc\uFF09", children: "\u2715" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-body", children }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-dlg-foot", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: onCancel, disabled: busy, children: cancelText || "\u53D6\u6D88" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-body", children }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-dlg-foot", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: onCancel, disabled: busy, children: cancelText || "\u53D6\u6D88" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         "button",
         {
           type: "button",
@@ -16647,19 +16407,19 @@ function dockToPanel(panel, win, gap, minW) {
 }
 function DiffModal(props) {
   const { file, files, onClose, onPick } = props;
-  const [max, setMax] = (0, import_react23.useState)(false);
-  const [size, setSize] = (0, import_react23.useState)(() => readModalSize());
-  const [pos, setPos] = (0, import_react23.useState)(() => readModalPos(null, readModalSize()));
-  const [docked, setDocked] = (0, import_react23.useState)(() => readModalDock());
-  const [mode, setMode] = (0, import_react23.useState)("diff");
-  const [full, setFull] = (0, import_react23.useState)(null);
-  const [both, setBoth] = (0, import_react23.useState)(null);
-  const [fullLoading, setFullLoading] = (0, import_react23.useState)(false);
-  const [fullError, setFullError] = (0, import_react23.useState)("");
-  const freeSizeRef = (0, import_react23.useRef)(null);
-  const boxRef = (0, import_react23.useRef)(null);
-  const dragRef = (0, import_react23.useRef)(null);
-  (0, import_react23.useEffect)(() => {
+  const [max, setMax] = (0, import_react22.useState)(false);
+  const [size, setSize] = (0, import_react22.useState)(() => readModalSize());
+  const [pos, setPos] = (0, import_react22.useState)(() => readModalPos(null, readModalSize()));
+  const [docked, setDocked] = (0, import_react22.useState)(() => readModalDock());
+  const [mode, setMode] = (0, import_react22.useState)("diff");
+  const [full, setFull] = (0, import_react22.useState)(null);
+  const [both, setBoth] = (0, import_react22.useState)(null);
+  const [fullLoading, setFullLoading] = (0, import_react22.useState)(false);
+  const [fullError, setFullError] = (0, import_react22.useState)("");
+  const freeSizeRef = (0, import_react22.useRef)(null);
+  const boxRef = (0, import_react22.useRef)(null);
+  const dragRef = (0, import_react22.useRef)(null);
+  (0, import_react22.useEffect)(() => {
     const onKey = (ev) => {
       if (ev.key === "Escape") {
         ev.stopPropagation();
@@ -16754,7 +16514,7 @@ function DiffModal(props) {
     document.addEventListener("mouseup", onUp);
   };
   if (!file) return null;
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!docked) return;
     if (freeSizeRef.current === null && size) freeSizeRef.current = size;
     const panel = document.querySelector(".dkg");
@@ -16777,7 +16537,7 @@ function DiffModal(props) {
       if (observer) observer.disconnect();
     };
   }, [docked]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (docked) return;
     if (freeSizeRef.current) {
       setSize(freeSizeRef.current);
@@ -16798,35 +16558,35 @@ function DiffModal(props) {
   return (
     // 不要遮罩：遮罩会拦掉右侧面板的点击，导致必须先关窗口才能选下一个文件。
     // 关闭走标题栏的「关闭」按钮或 Esc。
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-modal-layer" + (docked ? " docked" : ""), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal" + (max ? " max" : ""), style, onClick: (ev) => ev.stopPropagation(), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal-head", onMouseDown: max ? void 0 : startMove, title: max ? void 0 : "\u62D6\u52A8\u6807\u9898\u680F\u53EF\u79FB\u52A8\u7A97\u53E3", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-modal-title", title: file.path, children: file.path }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-modal-layer" + (docked ? " docked" : ""), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-modal" + (max ? " max" : ""), style, onClick: (ev) => ev.stopPropagation(), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-modal-head", onMouseDown: max ? void 0 : startMove, title: max ? void 0 : "\u62D6\u52A8\u6807\u9898\u680F\u53EF\u79FB\u52A8\u7A97\u53E3", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-modal-title", title: file.path, children: file.path }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
           "+",
           file.additions
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
           "\u2212",
           file.deletions
         ] }),
-        Array.isArray(files) && files.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        Array.isArray(files) && files.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           "select",
           {
             className: "dkg-modal-pick",
             value: file.__key || file.path,
             onChange: (ev) => onPick(ev.target.value),
             title: "\u5207\u6362\u5230\u5176\u5B83\u6587\u4EF6",
-            children: files.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: f.__key || f.path, children: [
+            children: files.map((f) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("option", { value: f.__key || f.path, children: [
               f.__repo && f.__repo !== props.repo ? shortRepoLabel(f.__repo, props.rootDir || "") + " \xB7 " : "",
               f.path
             ] }, f.__key || f.path))
           }
         ) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal-modes", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn sm" + (mode === "diff" ? " on" : ""), onClick: () => switchMode("diff"), title: "\u53EA\u770B\u6539\u52A8\u7684\u7247\u6BB5", children: "\u5DEE\u5F02" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn sm" + (mode === "full" ? " on" : ""), onClick: () => switchMode("full"), title: "\u663E\u793A\u6574\u4E2A\u6587\u4EF6\uFF0C\u6539\u52A8\u884C\u9AD8\u4EAE", children: "\u5168\u6587\u4EF6" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-modal-modes", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn sm" + (mode === "diff" ? " on" : ""), onClick: () => switchMode("diff"), title: "\u53EA\u770B\u6539\u52A8\u7684\u7247\u6BB5", children: "\u5DEE\u5F02" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn sm" + (mode === "full" ? " on" : ""), onClick: () => switchMode("full"), title: "\u663E\u793A\u6574\u4E2A\u6587\u4EF6\uFF0C\u6539\u52A8\u884C\u9AD8\u4EAE", children: "\u5168\u6587\u4EF6" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           "button",
           {
             type: "button",
@@ -16840,22 +16600,22 @@ function DiffModal(props) {
             children: docked ? "\u53D6\u6D88\u8D34\u8FB9" : "\u8D34\u8FB9"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setMax((v) => !v), title: "\u6700\u5927\u5316 / \u8FD8\u539F\uFF08F\uFF09", children: max ? "\u8FD8\u539F" : "\u6700\u5927\u5316" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: onClose, title: "\u5173\u95ED\uFF08Esc\uFF09", children: "\u5173\u95ED" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setMax((v) => !v), title: "\u6700\u5927\u5316 / \u8FD8\u539F\uFF08F\uFF09", children: max ? "\u8FD8\u539F" : "\u6700\u5927\u5316" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: onClose, title: "\u5173\u95ED\uFF08Esc\uFF09", children: "\u5173\u95ED" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-modal-body", children: [
-        file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u8C28\u614E\u786E\u8BA4\u63D0\u4EA4\u5185\u5BB9\u3002" }) : null,
-        mode === "full" ? fullLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u6587\u4EF6\u2026" }) : fullError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: fullError }) : both ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FullFileView, { oldContent: both.old, newContent: both.new, hunks: file.hunks, truncated: both.truncated }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u8BFB\u5230\u6587\u4EF6\u5185\u5BB9\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SideBySideDiff, { file })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-modal-body", children: [
+        file.__truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\uFF1B\u8BF7\u8C28\u614E\u786E\u8BA4\u63D0\u4EA4\u5185\u5BB9\u3002" }) : null,
+        mode === "full" ? fullLoading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u6587\u4EF6\u2026" }) : fullError ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: fullError }) : both ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(FullFileView, { oldContent: both.old, newContent: both.new, hunks: file.hunks, truncated: both.truncated }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u8BFB\u5230\u6587\u4EF6\u5185\u5BB9\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SideBySideDiff, { file })
       ] }),
-      max || docked ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_react23.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz n", onMouseDown: (e) => startResize(e, "n") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz s", onMouseDown: (e) => startResize(e, "s") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz e", onMouseDown: (e) => startResize(e, "e") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz w", onMouseDown: (e) => startResize(e, "w") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz ne", onMouseDown: (e) => startResize(e, "ne") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz nw", onMouseDown: (e) => startResize(e, "nw") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz se", onMouseDown: (e) => startResize(e, "se") }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-rz sw", onMouseDown: (e) => startResize(e, "sw") })
+      max || docked ? null : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_react22.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz n", onMouseDown: (e) => startResize(e, "n") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz s", onMouseDown: (e) => startResize(e, "s") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz e", onMouseDown: (e) => startResize(e, "e") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz w", onMouseDown: (e) => startResize(e, "w") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz ne", onMouseDown: (e) => startResize(e, "ne") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz nw", onMouseDown: (e) => startResize(e, "nw") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz se", onMouseDown: (e) => startResize(e, "se") }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-rz sw", onMouseDown: (e) => startResize(e, "sw") })
       ] })
     ] }) })
   );
@@ -16884,9 +16644,9 @@ function toggleRepoSelection(prev, path, current) {
 }
 function CommitSkeleton({ rows = 6 }) {
   const count = Math.max(1, Math.min(Number(rows) || 6, 20));
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-skeleton", "aria-hidden": "true", children: Array.from({ length: count }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-skeleton-row", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-skeleton-dot" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-skeleton-bar", style: { width: 72 - i % 4 * 12 + "%" } })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-skeleton", "aria-hidden": "true", children: Array.from({ length: count }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-skeleton-row", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-skeleton-dot" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-skeleton-bar", style: { width: 72 - i % 4 * 12 + "%" } })
   ] }, i)) });
 }
 function shortRepoLabel(repoPath, rootPath) {
@@ -16906,7 +16666,7 @@ function CommitRow(props) {
   const refs = shortRefs(c.refs);
   const visible = Array.isArray(props.visibleCols) ? props.visibleCols : null;
   const show = (id) => visible ? visible.includes(id) : true;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
     "div",
     {
       className: "dkg-tr" + (props.active ? " on" : ""),
@@ -16921,19 +16681,19 @@ function CommitRow(props) {
       },
       title: c.subject,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-td graph", "aria-hidden": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-graph-line" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-graph-dot" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-td graph", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-graph-line" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-graph-dot" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-td subject", children: [
-          c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, rootDir) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-subject", children: c.subject }),
-          refs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-commit-refs", children: refs.map((r) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ref" + (/^(origin|upstream)\//.test(r) ? " remote" : ""), children: r }, r)) }) : null
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-td subject", children: [
+          c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, rootDir) }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-commit-subject", children: c.subject }),
+          refs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-commit-refs", children: refs.map((r) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ref" + (/^(origin|upstream)\//.test(r) ? " remote" : ""), children: r }, r)) }) : null
         ] }),
-        show("refs") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td refs", children: refs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-muted", children: "\u2014" }) : null }) : null,
-        show("author") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td author", title: c.authorEmail, children: c.author }) : null,
-        show("date") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td date", title: fmtTime4(c.authorDate), children: fmtAgo(c.authorDate) }) : null,
-        show("datetime") ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-td datetime", title: fmtTime4(c.authorDate), children: fmtDateTime(c.authorDate) }) : null
+        show("refs") ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-td refs", children: refs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-muted", children: "\u2014" }) : null }) : null,
+        show("author") ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-td author", title: c.authorEmail, children: c.author }) : null,
+        show("date") ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-td date", title: fmtTime3(c.authorDate), children: fmtAgo(c.authorDate) }) : null,
+        show("datetime") ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-td datetime", title: fmtTime3(c.authorDate), children: fmtDateTime(c.authorDate) }) : null
       ]
     }
   );
@@ -16943,35 +16703,35 @@ function HistoryPane(props) {
   const repoOptions = Array.isArray(props.repos) ? props.repos : [];
   const pickedRepos = Array.isArray(props.selectedRepos) && props.selectedRepos.length > 0 ? props.selectedRepos : [repo];
   const repoKey = pickedRepos.join("\0");
-  const [commits, setCommits] = (0, import_react23.useState)([]);
-  const [loading, setLoading] = (0, import_react23.useState)(false);
-  const [error, setError] = (0, import_react23.useState)("");
-  const [search, setSearch] = (0, import_react23.useState)("");
-  const [author, setAuthor] = (0, import_react23.useState)("");
-  const [path, setPath] = (0, import_react23.useState)(props.initialPath || "");
-  const [branch, setBranch] = (0, import_react23.useState)("");
-  const [limit, setLimit] = (0, import_react23.useState)(100);
-  const [since, setSince] = (0, import_react23.useState)("");
-  const [until, setUntil] = (0, import_react23.useState)("");
-  const [authors, setAuthors] = (0, import_react23.useState)([]);
-  const [authorPick, setAuthorPick] = (0, import_react23.useState)("");
-  const [groups, setGroups] = (0, import_react23.useState)([]);
-  const [visibleCols, setVisibleCols] = (0, import_react23.useState)(DEFAULT_VISIBLE_COLUMNS);
-  const [colMenu, setColMenu] = (0, import_react23.useState)(false);
+  const [commits, setCommits] = (0, import_react22.useState)([]);
+  const [loading, setLoading] = (0, import_react22.useState)(false);
+  const [error, setError] = (0, import_react22.useState)("");
+  const [search, setSearch] = (0, import_react22.useState)("");
+  const [author, setAuthor] = (0, import_react22.useState)("");
+  const [path, setPath] = (0, import_react22.useState)(props.initialPath || "");
+  const [branch, setBranch] = (0, import_react22.useState)("");
+  const [limit, setLimit] = (0, import_react22.useState)(100);
+  const [since, setSince] = (0, import_react22.useState)("");
+  const [until, setUntil] = (0, import_react22.useState)("");
+  const [authors, setAuthors] = (0, import_react22.useState)([]);
+  const [authorPick, setAuthorPick] = (0, import_react22.useState)("");
+  const [groups, setGroups] = (0, import_react22.useState)([]);
+  const [visibleCols, setVisibleCols] = (0, import_react22.useState)(DEFAULT_VISIBLE_COLUMNS);
+  const [colMenu, setColMenu] = (0, import_react22.useState)(false);
   const showCol = (id) => visibleCols.includes(id);
   const toggleCol = (id) => {
     const col = COMMIT_COLUMNS.find((c) => c.id === id);
     if (!col || col.fixed) return;
     setVisibleCols((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.concat(id));
   };
-  const [selected, setSelected] = (0, import_react23.useState)(null);
-  const [detail, setDetail] = (0, import_react23.useState)(null);
-  const [detailLoading, setDetailLoading] = (0, import_react23.useState)(false);
-  const [treeSel, setTreeSel] = (0, import_react23.useState)("");
-  const [openFile, setOpenFile] = (0, import_react23.useState)(null);
-  const [activeFile, setActiveFile] = (0, import_react23.useState)("");
-  const loadSeqRef = (0, import_react23.useRef)(0);
-  const load = (0, import_react23.useCallback)(async (silent) => {
+  const [selected, setSelected] = (0, import_react22.useState)(null);
+  const [detail, setDetail] = (0, import_react22.useState)(null);
+  const [detailLoading, setDetailLoading] = (0, import_react22.useState)(false);
+  const [treeSel, setTreeSel] = (0, import_react22.useState)("");
+  const [openFile, setOpenFile] = (0, import_react22.useState)(null);
+  const [activeFile, setActiveFile] = (0, import_react22.useState)("");
+  const loadSeqRef = (0, import_react22.useRef)(0);
+  const load = (0, import_react22.useCallback)(async (silent) => {
     if (!repo) return;
     const seq = loadSeqRef.current + 1;
     loadSeqRef.current = seq;
@@ -17036,14 +16796,14 @@ function HistoryPane(props) {
       setDetailLoading(false);
     }
   };
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!repo) return;
     const timer = setTimeout(() => {
       load();
     }, 200);
     return () => clearTimeout(timer);
   }, [load]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!repo) return;
     const tick = () => {
       if (detailLoading || loading) return;
@@ -17059,7 +16819,7 @@ function HistoryPane(props) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [repo, load, detailLoading, loading]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!repo) return;
     let stopped = false;
     rpc2("authors", { repo }).then((data) => {
@@ -17101,62 +16861,62 @@ function HistoryPane(props) {
     const hit = diffFiles.find((f) => f.path === path2);
     if (hit) setOpenFile(hit);
   };
-  const openFileList = (0, import_react23.useMemo)(() => {
+  const openFileList = (0, import_react22.useMemo)(() => {
     const list = diffFiles.slice();
     if (openFile && !list.some((f) => f.path === openFile.path)) list.unshift(openFile);
     return list;
   }, [diffFiles, openFile]);
-  const [filtersOpen, setFiltersOpen] = (0, import_react23.useState)(false);
-  const [mobileDetail, setMobileDetail] = (0, import_react23.useState)(false);
-  const [mainPct, setMainPct] = (0, import_react23.useState)(50);
-  const [detailPct, setDetailPct] = (0, import_react23.useState)(50);
-  const bodyRef = (0, import_react23.useRef)(null);
-  const detailRef = (0, import_react23.useRef)(null);
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-body" + (mobileDetail ? " dkg-mobile-detail" : " dkg-mobile-list"), ref: bodyRef, style: { "--dkg-main-pct": mainPct + "%", "--dkg-detail-pct": detailPct + "%", "--dkg-cols": columnsTemplate(visibleCols) }, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === "" ? " on" : ""), onClick: () => setBranch(""), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon", children: "\u25C8" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: "HEAD\uFF08\u5F53\u524D\u5206\u652F\uFF09" })
+  const [filtersOpen, setFiltersOpen] = (0, import_react22.useState)(false);
+  const [mobileDetail, setMobileDetail] = (0, import_react22.useState)(false);
+  const [mainPct, setMainPct] = (0, import_react22.useState)(50);
+  const [detailPct, setDetailPct] = (0, import_react22.useState)(50);
+  const bodyRef = (0, import_react22.useRef)(null);
+  const detailRef = (0, import_react22.useRef)(null);
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-body" + (mobileDetail ? " dkg-mobile-detail" : " dkg-mobile-list"), ref: bodyRef, style: { "--dkg-main-pct": mainPct + "%", "--dkg-detail-pct": detailPct + "%", "--dkg-cols": columnsTemplate(visibleCols) }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-side", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === "" ? " on" : ""), onClick: () => setBranch(""), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-side-icon", children: "\u25C8" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: "HEAD\uFF08\u5F53\u524D\u5206\u652F\uFF09" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u672C\u5730" }),
-        localBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon", children: "\u2387" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: b.name })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-side-title", children: "\u672C\u5730" }),
+        localBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-side-icon", children: "\u2387" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: b.name })
         ] }, b.full))
       ] }),
-      remoteBranches.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u8FDC\u7AEF" }),
-        remoteBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon remote", children: "\u2601" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: b.name })
+      remoteBranches.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-side-title", children: "\u8FDC\u7AEF" }),
+        remoteBranches.map((b) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === b.name ? " on" : ""), onClick: () => setBranch(b.name), title: b.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-side-icon remote", children: "\u2601" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: b.name })
         ] }, b.full))
       ] }) : null,
-      tags.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-side-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-side-title", children: "\u6807\u7B7E" }),
-        tags.slice().reverse().map((t) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === t.name ? " on" : ""), onClick: () => setBranch(t.name), title: t.subject, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-side-icon tag", children: "\u25C6" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: t.name })
+      tags.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-side-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-side-title", children: "\u6807\u7B7E" }),
+        tags.slice().reverse().map((t) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-side-item" + (branch === t.name ? " on" : ""), onClick: () => setBranch(t.name), title: t.subject, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-side-icon tag", children: "\u25C6" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: t.name })
         ] }, t.full))
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-mid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-toolbar-toggle", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setFiltersOpen(!filtersOpen), children: filtersOpen ? "\u6536\u8D77\u7B5B\u9009" : "\u7B5B\u9009" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-toolbar" + (filtersOpen ? " open" : ""), children: [
-        authors.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("select", { className: "dkg-select", value: authorPick, onChange: (e) => setAuthorPick(e.target.value), title: "\u6309\u63D0\u4EA4\u4EBA\u7B5B\u9009", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: "", children: "\u5168\u90E8\u63D0\u4EA4\u4EBA" }),
-          authors.map((a) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: a.name, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-mid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-toolbar-toggle", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setFiltersOpen(!filtersOpen), children: filtersOpen ? "\u6536\u8D77\u7B5B\u9009" : "\u7B5B\u9009" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-toolbar" + (filtersOpen ? " open" : ""), children: [
+        authors.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("select", { className: "dkg-select", value: authorPick, onChange: (e) => setAuthorPick(e.target.value), title: "\u6309\u63D0\u4EA4\u4EBA\u7B5B\u9009", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "", children: "\u5168\u90E8\u63D0\u4EA4\u4EBA" }),
+          authors.map((a) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("option", { value: a.name, children: [
             a.name,
             "\uFF08",
             a.count,
             "\uFF09"
           ] }, a.name))
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", value: author, placeholder: "\u63D0\u4EA4\u4EBA", onChange: (e) => setAuthor(e.target.value) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", value: path, placeholder: "\u8DEF\u5F84", onChange: (e) => setPath(e.target.value) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", type: "date", value: since, onChange: (e) => setSince(e.target.value), title: "\u8D77\u59CB\u65E5\u671F\uFF08\u542B\uFF09" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: "\u2192" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input sm", type: "date", value: until, onChange: (e) => setUntil(e.target.value), title: "\u7ED3\u675F\u65E5\u671F\uFF08\u542B\uFF09" }),
-        repoOptions.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { className: "dkg-input sm", value: author, placeholder: "\u63D0\u4EA4\u4EBA", onChange: (e) => setAuthor(e.target.value) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { className: "dkg-input sm", value: path, placeholder: "\u8DEF\u5F84", onChange: (e) => setPath(e.target.value) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { className: "dkg-input sm", type: "date", value: since, onChange: (e) => setSince(e.target.value), title: "\u8D77\u59CB\u65E5\u671F\uFF08\u542B\uFF09" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-hint", children: "\u2192" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { className: "dkg-input sm", type: "date", value: until, onChange: (e) => setUntil(e.target.value), title: "\u7ED3\u675F\u65E5\u671F\uFF08\u542B\uFF09" }),
+        repoOptions.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           RepoPicker,
           {
             repos: repoOptions,
@@ -17167,14 +16927,14 @@ function HistoryPane(props) {
             onSelectAll: props.onSelectAll
           }
         ) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("select", { className: "dkg-select", value: limit, onChange: (e) => setLimit(Number(e.target.value)), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 50, children: "50" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 100, children: "100" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 200, children: "200" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: 500, children: "500" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("select", { className: "dkg-select", value: limit, onChange: (e) => setLimit(Number(e.target.value)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: 50, children: "50" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: 100, children: "100" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: 200, children: "200" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: 500, children: "500" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-colpick", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-colpick", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
             "button",
             {
               type: "button",
@@ -17184,7 +16944,7 @@ function HistoryPane(props) {
               children: "\u25A4"
             }
           ),
-          colMenu ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-colpick-menu", role: "listbox", "aria-multiselectable": "true", children: COMMIT_COLUMNS.map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+          colMenu ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-colpick-menu", role: "listbox", "aria-multiselectable": "true", children: COMMIT_COLUMNS.map((c) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
             "button",
             {
               type: "button",
@@ -17195,43 +16955,43 @@ function HistoryPane(props) {
               title: c.fixed ? "\u8BE5\u5217\u4E0D\u53EF\u9690\u85CF" : "\u70B9\u51FB\u5207\u6362\u663E\u793A",
               onClick: () => toggleCol(c.id),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: c.fixed || showCol(c.id) ? "\u2611" : "\u2610" }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: c.title || "\uFF08\u5206\u652F\u56FE\uFF09" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: c.fixed || showCol(c.id) ? "\u2611" : "\u2610" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: c.title || "\uFF08\u5206\u652F\u56FE\uFF09" })
               ]
             },
             c.id
           )) }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-icon-btn", onClick: load, disabled: loading, title: "\u5237\u65B0", children: loading ? "\u2026" : "\u27F3" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-icon-btn", onClick: load, disabled: loading, title: "\u5237\u65B0", children: loading ? "\u2026" : "\u27F3" })
       ] }),
-      branch ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-filter-tag", children: [
+      branch ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-filter-tag", children: [
         "\u5206\u652F\uFF1A",
         branch,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setBranch(""), children: "\u6E05\u9664" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setBranch(""), children: "\u6E05\u9664" })
       ] }) : null,
-      error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-thead", children: COMMIT_COLUMNS.filter((c) => c.fixed || showCol(c.id)).map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-th " + c.id, children: c.title }, c.id)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-commits", tabIndex: 0, onKeyDown: onListKeyDown, role: "grid", "aria-label": "\u63D0\u4EA4\u5217\u8868", children: [
-        loading && commits.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitSkeleton, { rows: 6 }) : null,
-        commits.length === 0 && !loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u5339\u914D\u7684\u63D0\u4EA4\u3002" }) : null,
-        commits.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(CommitRow, { commit: c, index: i, rootDir, visibleCols, active: selected && selected.sha === c.sha, onSelect: selectCommit }, c.sha))
+      error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-thead", children: COMMIT_COLUMNS.filter((c) => c.fixed || showCol(c.id)).map((c) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-th " + c.id, children: c.title }, c.id)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-commits", tabIndex: 0, onKeyDown: onListKeyDown, role: "grid", "aria-label": "\u63D0\u4EA4\u5217\u8868", children: [
+        loading && commits.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(CommitSkeleton, { rows: 6 }) : null,
+        commits.length === 0 && !loading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u5339\u914D\u7684\u63D0\u4EA4\u3002" }) : null,
+        commits.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(CommitRow, { commit: c, index: i, rootDir, visibleCols, active: selected && selected.sha === c.sha, onSelect: selectCommit }, c.sha))
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-splitter-slot dkg-splitter-main", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DragSplitter, { value: mainPct, onChange: setMainPct, min: 20, max: 85, containerRef: bodyRef }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail", ref: detailRef, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-mobile-back", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setMobileDetail(false), children: "\u2190 \u8FD4\u56DE\u5217\u8868" }) }),
-      !selected ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u9009\u62E9\u5DE6\u4FA7\u4E00\u6761\u63D0\u4EA4\u67E5\u770B\u8BE6\u60C5\u3002" }) : null,
-      selected && detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
-      detail && detail.error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: detail.error }) : null,
-      detail && !detail.error && !detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-diff", children: [
-          diffFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tree-only", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tree-hint", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-splitter-slot dkg-splitter-main", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DragSplitter, { value: mainPct, onChange: setMainPct, min: 20, max: 85, containerRef: bodyRef }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-detail", ref: detailRef, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-mobile-back", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => setMobileDetail(false), children: "\u2190 \u8FD4\u56DE\u5217\u8868" }) }),
+      !selected ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u9009\u62E9\u5DE6\u4FA7\u4E00\u6761\u63D0\u4EA4\u67E5\u770B\u8BE6\u60C5\u3002" }) : null,
+      selected && detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
+      detail && detail.error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: detail.error }) : null,
+      detail && !detail.error && !detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-detail-diff", children: [
+          diffFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-tree-only", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-tree-hint", children: [
               "\u5171 ",
               diffFiles.length,
               " \u4E2A\u6587\u4EF6\uFF0C\u53CC\u51FB\u6587\u4EF6\u540D\u6216\u70B9\u300C\u67E5\u770B\u300D\u6253\u5F00\u53D8\u66F4"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
               FileTree,
               {
                 files: diffFiles,
@@ -17240,35 +17000,35 @@ function HistoryPane(props) {
                 onOpen: (p) => openFileAt(p)
               }
             )
-          ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8FD9\u6761\u63D0\u4EA4\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }),
-          detail.diff && detail.diff.truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\u663E\u793A\u3002" }) : null
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8FD9\u6761\u63D0\u4EA4\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5DEE\u5F02\u3002" }),
+          detail.diff && detail.diff.truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u5DEE\u5F02\u8FC7\u5927\uFF0C\u5DF2\u622A\u65AD\u663E\u793A\u3002" }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-splitter-slot", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DragSplitter, { value: detailPct, onChange: setDetailPct, min: 15, max: 85, containerRef: detailRef }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-msgbox", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-detail-subject", children: detail.subject }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-meta", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sha", children: detail.sha }),
-            detail.parents && detail.parents.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-tag", children: "\u5408\u5E76\u63D0\u4EA4" }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-splitter-slot", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DragSplitter, { value: detailPct, onChange: setDetailPct, min: 15, max: 85, containerRef: detailRef }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-detail-msgbox", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-detail-subject", children: detail.subject }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-detail-meta", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-sha", children: detail.sha }),
+            detail.parents && detail.parents.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-tag", children: "\u5408\u5E76\u63D0\u4EA4" }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
               detail.author,
               " <",
               detail.authorEmail,
               ">"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: fmtTime4(detail.authorDate) }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: fmtTime3(detail.authorDate) }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
               "+",
               detail.additions
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
               "\u2212",
               detail.deletions
             ] })
           ] }),
-          detail.body ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("pre", { className: "dkg-detail-msg", children: detail.body }) : null
+          detail.body ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("pre", { className: "dkg-detail-msg", children: detail.body }) : null
         ] })
       ] }) : null,
-      openFile ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      openFile ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         DiffModal,
         {
           file: openFile,
@@ -17288,32 +17048,32 @@ function HistoryPane(props) {
 }
 function WorktreePane(props) {
   const { repo, status, onRefresh, groups, repos, selectedRepos, onToggleRepo, onOnlyCurrent, onSelectAll, rootDir } = props;
-  const [checked, setChecked] = (0, import_react23.useState)({});
-  const [message, setMessage] = (0, import_react23.useState)("");
-  const [busy, setBusy] = (0, import_react23.useState)("");
-  const [error, setError] = (0, import_react23.useState)("");
-  const [preview, setPreview] = (0, import_react23.useState)(null);
-  const [hunkPreview, setHunkPreview] = (0, import_react23.useState)(null);
-  const [previewLoading, setPreviewLoading] = (0, import_react23.useState)(false);
-  const previewSeqRef = (0, import_react23.useRef)(0);
-  const compareSeqRef = (0, import_react23.useRef)(0);
-  const [contentVersion, setContentVersion] = (0, import_react23.useState)(0);
-  const [restoreConfirm, setRestoreConfirm] = (0, import_react23.useState)(false);
-  const [hunkPick, setHunkPick] = (0, import_react23.useState)({});
-  const [result, setResult] = (0, import_react23.useState)(null);
-  const [activeFile, setActiveFile] = (0, import_react23.useState)("");
-  const [compare, setCompare] = (0, import_react23.useState)(null);
-  const [fileFilter, setFileFilter] = (0, import_react23.useState)("");
-  const [hideTests, setHideTests] = (0, import_react23.useState)(false);
-  const [splitDiff, setSplitDiff] = (0, import_react23.useState)(false);
-  const [wrapDiff, setWrapDiff] = (0, import_react23.useState)(false);
-  const [treeOpen, setTreeOpen] = (0, import_react23.useState)(true);
-  const [openKeys, setOpenKeys] = (0, import_react23.useState)(() => /* @__PURE__ */ new Set());
-  const [viewedKeys, setViewedKeys] = (0, import_react23.useState)(() => /* @__PURE__ */ new Set());
-  const [selectedKey, setSelectedKey] = (0, import_react23.useState)("");
-  const [commitOpen, setCommitOpen] = (0, import_react23.useState)(false);
+  const [checked, setChecked] = (0, import_react22.useState)({});
+  const [message, setMessage] = (0, import_react22.useState)("");
+  const [busy, setBusy] = (0, import_react22.useState)("");
+  const [error, setError] = (0, import_react22.useState)("");
+  const [preview, setPreview] = (0, import_react22.useState)(null);
+  const [hunkPreview, setHunkPreview] = (0, import_react22.useState)(null);
+  const [previewLoading, setPreviewLoading] = (0, import_react22.useState)(false);
+  const previewSeqRef = (0, import_react22.useRef)(0);
+  const compareSeqRef = (0, import_react22.useRef)(0);
+  const [contentVersion, setContentVersion] = (0, import_react22.useState)(0);
+  const [restoreConfirm, setRestoreConfirm] = (0, import_react22.useState)(false);
+  const [hunkPick, setHunkPick] = (0, import_react22.useState)({});
+  const [result, setResult] = (0, import_react22.useState)(null);
+  const [activeFile, setActiveFile] = (0, import_react22.useState)("");
+  const [compare, setCompare] = (0, import_react22.useState)(null);
+  const [fileFilter, setFileFilter] = (0, import_react22.useState)("");
+  const [hideTests, setHideTests] = (0, import_react22.useState)(false);
+  const [splitDiff, setSplitDiff] = (0, import_react22.useState)(false);
+  const [wrapDiff, setWrapDiff] = (0, import_react22.useState)(false);
+  const [treeOpen, setTreeOpen] = (0, import_react22.useState)(true);
+  const [openKeys, setOpenKeys] = (0, import_react22.useState)(() => /* @__PURE__ */ new Set());
+  const [viewedKeys, setViewedKeys] = (0, import_react22.useState)(() => /* @__PURE__ */ new Set());
+  const [selectedKey, setSelectedKey] = (0, import_react22.useState)("");
+  const [commitOpen, setCommitOpen] = (0, import_react22.useState)(false);
   const repoSelectionKey = (Array.isArray(selectedRepos) ? selectedRepos : []).join("\0");
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     previewSeqRef.current += 1;
     compareSeqRef.current += 1;
     setPreview(null);
@@ -17326,7 +17086,7 @@ function WorktreePane(props) {
     setSelectedKey("");
     setRestoreConfirm(false);
   }, [repo, repoSelectionKey]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     setContentVersion((value) => value + 1);
     setHunkPick({});
     setViewedKeys(/* @__PURE__ */ new Set());
@@ -17396,7 +17156,7 @@ function WorktreePane(props) {
       return next;
     });
   };
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     const live = new Set(entries.map(keyOf));
     setOpenKeys((prev) => {
       const next = new Set(Array.from(prev).filter((key) => live.has(key)));
@@ -17409,7 +17169,7 @@ function WorktreePane(props) {
     });
     setSelectedKey((prev) => live.has(prev) ? prev : "");
   }, [entries]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (firstVisibleKey && openKeys.size === 0) setOpenKeys(/* @__PURE__ */ new Set([firstVisibleKey]));
   }, [firstVisibleKey]);
   const pickedUnstaged = entries.filter((e) => !e.staged && checked[keyOf(e)]);
@@ -17546,13 +17306,13 @@ function WorktreePane(props) {
       setBusy("");
     }
   };
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!props.autoPreview) return;
     if (typeof props.onAutoPreviewDone === "function") props.onAutoPreviewDone();
     setCommitOpen(true);
     loadPreview();
   }, [props.autoPreview]);
-  const loadOne = (0, import_react23.useCallback)(async (entry) => {
+  const loadOne = (0, import_react22.useCallback)(async (entry) => {
     if (!entry || !entry.path) return null;
     const body = { repo: entry.__repo || repo, path: entry.path };
     if (entry.untracked) body.untracked = true;
@@ -17574,7 +17334,7 @@ function WorktreePane(props) {
       setError(e && e.message || String(e));
     }
   };
-  const compareList = (0, import_react23.useMemo)(() => {
+  const compareList = (0, import_react22.useMemo)(() => {
     const seen = /* @__PURE__ */ new Set();
     const list = [];
     for (const e of entries) {
@@ -17691,86 +17451,86 @@ function WorktreePane(props) {
   const hunkPreviewFiles = hunkPreview && hunkPreview.files || [];
   const previewKeyOf = (f) => (f.__repo || repo) + "\0" + f.path;
   const shownPreview = activeFile ? previewFiles.filter((f) => previewKeyOf(f) === activeFile) : previewFiles;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt dkg-changes", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-repo", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-icon", "aria-hidden": "true", children: "\u2442" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-repo-name", title: repo, children: multi ? String(rootDir || repo).split("/").filter(Boolean).pop() : String(repo).split("/").filter(Boolean).pop() }),
-        Array.isArray(repos) && repos.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RepoPicker, { repos, selected: selectedRepos, current: repo, onToggle: onToggleRepo, onOnlyCurrent, onSelectAll }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-wt dkg-changes", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-repo", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-repo-icon", "aria-hidden": "true", children: "\u2442" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-repo-name", title: repo, children: multi ? String(rootDir || repo).split("/").filter(Boolean).pop() : String(repo).split("/").filter(Boolean).pop() }),
+        Array.isArray(repos) && repos.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RepoPicker, { repos, selected: selectedRepos, current: repo, onToggle: onToggleRepo, onOnlyCurrent, onSelectAll }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-branch", title: currentStatus.upstream || "", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: currentStatus.branch || "(\u5206\u79BB HEAD)" }),
-        currentStatus.upstream ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-arrow", children: "\u2192" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: currentStatus.upstream })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-branch", title: currentStatus.upstream || "", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: currentStatus.branch || "(\u5206\u79BB HEAD)" }),
+        currentStatus.upstream ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-arrow", children: "\u2192" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: currentStatus.upstream })
         ] }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-dirty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-changes-dirty", children: [
         entries.length,
         " \u5904\u672A\u63D0\u4EA4"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-header-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-commit-button", onClick: () => setCommitOpen((v) => !v), children: commitOpen ? "\u6536\u8D77\u63D0\u4EA4" : "\u63D0\u4EA4" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-header-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-commit-button", onClick: () => setCommitOpen((v) => !v), children: commitOpen ? "\u6536\u8D77\u63D0\u4EA4" : "\u63D0\u4EA4" })
       ] })
     ] }),
-    failedRepos.map((g) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-error", children: [
+    failedRepos.map((g) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-error", children: [
       shortRepoLabel(g.repo, rootDir),
       "\uFF1A",
       g.error || "\u8BFB\u53D6\u5931\u8D25"
     ] }, g.repo)),
-    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-notice error", role: "alert", children: error }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-toolbar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-changes-files-toggle", "aria-pressed": treeOpen, onClick: () => setTreeOpen((v) => !v), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { "aria-hidden": "true", children: "\u2630" }),
+    error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-notice error", role: "alert", children: error }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-changes-files-toggle", "aria-pressed": treeOpen, onClick: () => setTreeOpen((v) => !v), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { "aria-hidden": "true", children: "\u2630" }),
         " \u5168\u90E8\u6587\u4EF6 ",
         visibleEntries.length
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-switch", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: allChecked, disabled: visibleEntries.length === 0, onChange: toggleAllChecked }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u5168\u9009" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-changes-switch", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: allChecked, disabled: visibleEntries.length === 0, onChange: toggleAllChecked }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u5168\u9009" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-changes-switch", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: hideTests, onChange: (e) => setHideTests(e.target.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u9690\u85CF\u6D4B\u8BD5\u6587\u4EF6" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-changes-switch", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: hideTests, onChange: (e) => setHideTests(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u9690\u85CF\u6D4B\u8BD5\u6587\u4EF6" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-changes-spacer" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-reviewed", role: "status", "aria-live": "polite", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-changes-spacer" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-changes-reviewed", role: "status", "aria-live": "polite", children: [
         "\u5DF2\u5BA1\u9605 ",
         viewedCount,
         "/",
         visibleEntries.length
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-totals", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-add", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-changes-totals", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-add", children: [
           "+",
           totalAdd
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-del", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-del", children: [
           "\u2212",
           totalDel
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-changes-tools", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-label": allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-pressed": allOpen, disabled: visibleEntries.length === 0, onClick: toggleAllFiles, children: "\u21C5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-label": splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-pressed": splitDiff, onClick: () => setSplitDiff((v) => !v), children: "\u25EB" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-changes-tool", title: wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-label": wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-pressed": wrapDiff, onClick: () => setWrapDiff((v) => !v), children: "\u21B5" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-changes-tools", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-tool", title: "\u5237\u65B0", "aria-label": "\u5237\u65B0", onClick: onRefresh, children: "\u27F3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-tool", title: allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-label": allOpen ? "\u6298\u53E0\u5168\u90E8" : "\u5C55\u5F00\u5168\u90E8", "aria-pressed": allOpen, disabled: visibleEntries.length === 0, onClick: toggleAllFiles, children: "\u21C5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-tool", title: splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-label": splitDiff ? "\u7EDF\u4E00\u89C6\u56FE" : "\u5206\u680F\u89C6\u56FE", "aria-pressed": splitDiff, onClick: () => setSplitDiff((v) => !v), children: "\u25EB" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-changes-tool", title: wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-label": wrapDiff ? "\u53D6\u6D88\u81EA\u52A8\u6362\u884C" : "\u81EA\u52A8\u6362\u884C", "aria-pressed": wrapDiff, onClick: () => setWrapDiff((v) => !v), children: "\u21B5" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-body" + (treeOpen ? "" : " tree-hidden"), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("aside", { className: "dkg-changes-tree", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-search", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { value: fileFilter, onChange: (e) => setFileFilter(e.target.value), placeholder: "\u7B5B\u9009\u6587\u4EF6\u2026", "aria-label": "\u7B5B\u9009\u53D8\u66F4\u6587\u4EF6" }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-rows", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-body" + (treeOpen ? "" : " tree-hidden"), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("aside", { className: "dkg-changes-tree", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-search", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { value: fileFilter, onChange: (e) => setFileFilter(e.target.value), placeholder: "\u7B5B\u9009\u6587\u4EF6\u2026", "aria-label": "\u7B5B\u9009\u53D8\u66F4\u6587\u4EF6" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-tree-rows", children: [
           repoGroups.map((g) => {
             const list = visibleEntries.filter((e) => e.__repo === g.repo);
             if (list.length === 0) return null;
-            return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-group", children: [
-              multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-tree-repo", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { title: g.repo, children: shortRepoLabel(g.repo, rootDir) }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: list.length })
+            return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-tree-group", children: [
+              multi ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-tree-repo", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { title: g.repo, children: shortRepoLabel(g.repo, rootDir) }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: list.length })
               ] }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                 FileTree,
                 {
                   files: list.map((e) => Object.assign({}, e, { __key: keyOf(e) })),
@@ -17793,11 +17553,11 @@ function WorktreePane(props) {
               )
             ] }, g.repo);
           }),
-          visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-empty", children: "\u6CA1\u6709\u5339\u914D\u7684\u53D8\u66F4\u6587\u4EF6" }) : null
+          visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-empty", children: "\u6CA1\u6709\u5339\u914D\u7684\u53D8\u66F4\u6587\u4EF6" }) : null
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("main", { className: "dkg-changes-files", children: [
-        visibleEntries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("main", { className: "dkg-changes-files", children: [
+        visibleEntries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           ChangeFileCard,
           {
             fileKey: keyOf(entry),
@@ -17817,96 +17577,96 @@ function WorktreePane(props) {
           },
           keyOf(entry)
         )),
-        visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-centered", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-changes-empty-icon", children: "\u2713" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { children: "\u5DE5\u4F5C\u533A\u5E72\u51C0\u6216\u6CA1\u6709\u5339\u914D\u7684\u6539\u52A8\u3002" })
+        visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-centered", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-changes-empty-icon", children: "\u2713" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { children: "\u5DE5\u4F5C\u533A\u5E72\u51C0\u6216\u6CA1\u6709\u5339\u914D\u7684\u6539\u52A8\u3002" })
         ] }) : null
       ] })
     ] }),
-    commitOpen ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-commit dkg-changes-commit", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-changes-commit-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u63D0\u4EA4\u66F4\u6539" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setCommitOpen(false), children: "\u6536\u8D77" })
+    commitOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-wt-commit dkg-changes-commit", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-changes-commit-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u63D0\u4EA4\u66F4\u6539" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-link", onClick: () => setCommitOpen(false), children: "\u6536\u8D77" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("textarea", { className: "dkg-textarea", rows: 3, value: message, placeholder: "\u63D0\u4EA4\u8BF4\u660E\uFF08\u7B2C\u4E00\u884C\u662F\u6807\u9898\uFF0C\u7A7A\u4E00\u884C\u540E\u53EF\u5199\u6B63\u6587\uFF09", onChange: (e) => setMessage(e.target.value) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-wt-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => !e.staged), false), disabled: !!busy || visibleEntries.every((e) => e.staged), children: "\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => e.staged), true), disabled: !!busy || visibleEntries.every((e) => !e.staged), children: "\u53D6\u6D88\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: loadPreview, disabled: !!busy || commitCount === 0, children: previewLoading ? "\u8BFB\u53D6\u4E2D\u2026" : "\u9884\u89C8\u53D8\u66F4" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn primary", onClick: doCommit, disabled: !!busy || commitCount === 0 || !message.trim(), children: "\u63D0\u4EA4" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: doPush, disabled: !!busy || status && status.ahead === 0, title: status && status.ahead === 0 ? "\u6CA1\u6709\u5F85\u63A8\u9001\u7684\u63D0\u4EA4" : "\u63A8\u9001\u5230\u8FDC\u7AEF", children: status && status.ahead > 0 ? "\u63A8\u9001 " + status.ahead + " \u4E2A\u63D0\u4EA4" : "\u63A8\u9001" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("textarea", { className: "dkg-textarea", rows: 3, value: message, placeholder: "\u63D0\u4EA4\u8BF4\u660E\uFF08\u7B2C\u4E00\u884C\u662F\u6807\u9898\uFF0C\u7A7A\u4E00\u884C\u540E\u53EF\u5199\u6B63\u6587\uFF09", onChange: (e) => setMessage(e.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-wt-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => !e.staged), false), disabled: !!busy || visibleEntries.every((e) => e.staged), children: "\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => doStage(visibleEntries.filter((e) => e.staged), true), disabled: !!busy || visibleEntries.every((e) => !e.staged), children: "\u53D6\u6D88\u6682\u5B58\u53EF\u89C1\u6587\u4EF6" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: loadPreview, disabled: !!busy || commitCount === 0, children: previewLoading ? "\u8BFB\u53D6\u4E2D\u2026" : "\u9884\u89C8\u53D8\u66F4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn primary", onClick: doCommit, disabled: !!busy || commitCount === 0 || !message.trim(), children: "\u63D0\u4EA4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: doPush, disabled: !!busy || status && status.ahead === 0, title: status && status.ahead === 0 ? "\u6CA1\u6709\u5F85\u63A8\u9001\u7684\u63D0\u4EA4" : "\u63A8\u9001\u5230\u8FDC\u7AEF", children: status && status.ahead > 0 ? "\u63A8\u9001 " + status.ahead + " \u4E2A\u63D0\u4EA4" : "\u63A8\u9001" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: "\u63D0\u4EA4\u5305\u542B\u5168\u90E8\u5DF2\u6682\u5B58\u6587\u4EF6\u3001\u52FE\u9009\u7684\u672A\u6682\u5B58\u6587\u4EF6\u4E0E\u5355\u72EC\u52FE\u9009\u7684\u7247\u6BB5\uFF1B\u540C\u4E00\u6587\u4EF6\u53EA\u52FE\u7247\u6BB5\u65F6\u4E0D\u4F1A\u6574\u6587\u4EF6\u6682\u5B58\u3002" }),
-      busy ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-hint", children: busy }) : null,
-      error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
-      result && result.pushed ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-hint", children: "\u63D0\u4EA4\u5305\u542B\u5168\u90E8\u5DF2\u6682\u5B58\u6587\u4EF6\u3001\u52FE\u9009\u7684\u672A\u6682\u5B58\u6587\u4EF6\u4E0E\u5355\u72EC\u52FE\u9009\u7684\u7247\u6BB5\uFF1B\u540C\u4E00\u6587\u4EF6\u53EA\u52FE\u7247\u6BB5\u65F6\u4E0D\u4F1A\u6574\u6587\u4EF6\u6682\u5B58\u3002" }),
+      busy ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-hint", children: busy }) : null,
+      error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: error }) : null,
+      result && result.pushed ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ok", children: [
         "\u63A8\u9001\u5B8C\u6210",
-        result.output ? "\uFF1A" + truncate4(result.output, 200) : ""
+        result.output ? "\uFF1A" + truncate3(result.output, 200) : ""
       ] }) : null,
-      result && result.partial ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-error", children: [
+      result && result.partial ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-error", children: [
         "\u5DF2\u63D0\u4EA4 ",
         result.count,
         " \u4E2A\u4ED3\u5E93\uFF1B\u5931\u8D25\uFF1A",
         result.failures.join("\uFF1B")
-      ] }) : result && result.multi ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+      ] }) : result && result.multi ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ok", children: [
         "\u5DF2\u5728 ",
         result.count,
         " \u4E2A\u4ED3\u5E93\u5206\u522B\u63D0\u4EA4\uFF1A",
         result.subjects.join("\uFF1B")
-      ] }) : result && result.subject ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-ok", children: [
+      ] }) : result && result.subject ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-ok", children: [
         "\u5DF2\u63D0\u4EA4 ",
         result.shortSha,
         "\uFF1A",
-        truncate4(result.subject, 80)
+        truncate3(result.subject, 80)
       ] }) : null,
-      preview ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-preview-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+      preview ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-preview", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-preview-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
             "\u63D0\u4EA4\u9884\u89C8\uFF1A",
             previewFiles.length,
             " \u4E2A\u6587\u4EF6"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: () => {
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-link", onClick: () => {
             setPreview(null);
             setHunkPreview(null);
             setHunkPick({});
             setActiveFile("");
           }, children: "\u6536\u8D77" })
         ] }),
-        hunkPreviewFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-pick", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u6309\u7247\u6BB5\u63D0\u4EA4\uFF08\u52FE\u9009\u7684\u624D\u63D0\u4EA4\uFF0C\u4E0D\u52FE\u9009\u7684\u4E0D\u63D0\u4EA4\uFF09" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn danger", disabled: !!busy, onClick: () => setRestoreConfirm(true), title: "\u4E22\u5F03\u9009\u4E2D\u7247\u6BB5\u91CC\u7684\u6539\u52A8\uFF08\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\uFF09", children: "\u8FD8\u539F\u9009\u4E2D" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: !!busy, onClick: stagePickedHunks, children: "\u6682\u5B58\u9009\u4E2D\u7247\u6BB5" })
+        hunkPreviewFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-hunk-pick", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-hunk-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u6309\u7247\u6BB5\u63D0\u4EA4\uFF08\u52FE\u9009\u7684\u624D\u63D0\u4EA4\uFF0C\u4E0D\u52FE\u9009\u7684\u4E0D\u63D0\u4EA4\uFF09" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn danger", disabled: !!busy, onClick: () => setRestoreConfirm(true), title: "\u4E22\u5F03\u9009\u4E2D\u7247\u6BB5\u91CC\u7684\u6539\u52A8\uFF08\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\uFF09", children: "\u8FD8\u539F\u9009\u4E2D" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", disabled: !!busy, onClick: stagePickedHunks, children: "\u6682\u5B58\u9009\u4E2D\u7247\u6BB5" })
           ] }),
-          hunkPreviewFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-file", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-hunk-filehead", children: [
+          hunkPreviewFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-hunk-file", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-hunk-filehead", children: [
               multi ? shortRepoLabel(f.__repo, rootDir) + " \xB7 " : "",
               f.path
             ] }),
             (f.hunks || []).map((h, hi) => {
               const key = hunkKeyOf(f, hi);
-              return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-hunk-item", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: !!hunkPick[key], onChange: (ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hunk-header", title: h.header, children: h.header })
+              return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-hunk-item", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: !!hunkPick[key], onChange: (ev) => setHunkPick({ ...hunkPick, [key]: ev.target.checked }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-hunk-header", title: h.header, children: h.header })
               ] }, key);
             })
           ] }, previewKeyOf(f)))
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-detail-split", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(FileTree, { files: previewFiles.map((f) => Object.assign({}, f, { __key: previewKeyOf(f) })), selected: activeFile, onSelect: (key) => setActiveFile(activeFile === key ? "" : key) }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diffs", children: shownPreview.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || previewFiles.length <= 3 }, previewKeyOf(f))) })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-detail-split", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(FileTree, { files: previewFiles.map((f) => Object.assign({}, f, { __key: previewKeyOf(f) })), selected: activeFile, onSelect: (key) => setActiveFile(activeFile === key ? "" : key) }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diffs", children: shownPreview.map((f) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DiffFile, { file: f, defaultOpen: !!activeFile || previewFiles.length <= 3 }, previewKeyOf(f))) })
         ] })
       ] }) : null
     ] }) : null,
-    compare && compare.file ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DiffModal, { file: compare.file, files: compareList, repo: compare.repo, rootDir, onPick: (key) => {
+    compare && compare.file ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DiffModal, { file: compare.file, files: compareList, repo: compare.repo, rootDir, onPick: (key) => {
       const hit = entries.find((e) => keyOf(e) === key);
       if (hit) compareFile(hit);
     }, onClose: () => setCompare(null) }, compare.key) : null,
-    restoreConfirm ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(DockDialog, { title: "\u8FD8\u539F\u9009\u4E2D\u7247\u6BB5", confirmText: "\u786E\u8BA4\u8FD8\u539F", onCancel: () => setRestoreConfirm(false), onConfirm: async () => {
+    restoreConfirm ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DockDialog, { title: "\u8FD8\u539F\u9009\u4E2D\u7247\u6BB5", confirmText: "\u786E\u8BA4\u8FD8\u539F", onCancel: () => setRestoreConfirm(false), onConfirm: async () => {
       setRestoreConfirm(false);
       await restorePickedHunks();
-    }, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u5C06\u4E22\u5F03\u52FE\u9009\u7684\u672A\u6682\u5B58\u7247\u6BB5\uFF0C\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\u3002\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002" }) }) : null
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u5C06\u4E22\u5F03\u52FE\u9009\u7684\u672A\u6682\u5B58\u7247\u6BB5\uFF0C\u5176\u4F59\u6539\u52A8\u4E0D\u53D7\u5F71\u54CD\u3002\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002" }) }) : null
   ] });
 }
 function clampPercent(value, min, max) {
@@ -17934,10 +17694,10 @@ function dragToPercent(startValue, deltaY, containerHeight, min, max) {
 }
 function RepoPicker(props) {
   const { repos, selected, current, onToggle, onOnlyCurrent, onSelectAll } = props;
-  const [open, setOpen] = (0, import_react23.useState)(false);
-  const [flip, setFlip] = (0, import_react23.useState)(false);
-  const rootRef = (0, import_react23.useRef)(null);
-  (0, import_react23.useEffect)(() => {
+  const [open, setOpen] = (0, import_react22.useState)(false);
+  const [flip, setFlip] = (0, import_react22.useState)(false);
+  const rootRef = (0, import_react22.useRef)(null);
+  (0, import_react22.useEffect)(() => {
     if (!open) return;
     const onDown = (ev) => {
       const root = rootRef.current;
@@ -17953,7 +17713,7 @@ function RepoPicker(props) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!open) return;
     const root = rootRef.current;
     if (!root) return;
@@ -17966,8 +17726,8 @@ function RepoPicker(props) {
   const picked = selected.length > 0 ? selected : [current];
   const onlyCurrent = picked.length === 1 && picked[0] === current;
   const label = onlyCurrent ? "\u5F53\u524D\u4ED3\u5E93" : picked.length + " \u4E2A\u4ED3\u5E93";
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick", ref: rootRef, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-repopick", ref: rootRef, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
       "button",
       {
         type: "button",
@@ -17975,17 +17735,17 @@ function RepoPicker(props) {
         onClick: () => setOpen(!open),
         title: picked.join("\n"),
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
             "\u4ED3\u5E93\uFF1A",
             label
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-caret", "aria-hidden": "true", children: open ? "\u25B4" : "\u25BE" })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-caret", "aria-hidden": "true", children: open ? "\u25B4" : "\u25BE" })
         ]
       }
     ),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-menu" + (flip ? " flip" : ""), role: "listbox", "aria-multiselectable": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-repopick-all", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    open ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-repopick-menu" + (flip ? " flip" : ""), role: "listbox", "aria-multiselectable": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-repopick-all", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           "button",
           {
             type: "button",
@@ -17995,7 +17755,7 @@ function RepoPicker(props) {
             children: "\u2611 \u5168\u9009"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           "button",
           {
             type: "button",
@@ -18008,7 +17768,7 @@ function RepoPicker(props) {
       ] }),
       repos.map((r) => {
         const checked = picked.includes(r.path);
-        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
           "button",
           {
             type: "button",
@@ -18018,9 +17778,9 @@ function RepoPicker(props) {
             title: r.path,
             onClick: () => onToggle(r.path),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: checked ? "\u2611" : "\u2610" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: r.isRoot ? r.name + "\uFF08\u5F53\u524D\u76EE\u5F55\uFF09" : r.relPath }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-hint", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-chip-check", "aria-hidden": "true", children: checked ? "\u2611" : "\u2610" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: r.isRoot ? r.name + "\uFF08\u5F53\u524D\u76EE\u5F55\uFF09" : r.relPath }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-hint", children: [
                 r.branch,
                 r.dirty > 0 ? " \xB7 " + r.dirty : ""
               ] })
@@ -18029,7 +17789,7 @@ function RepoPicker(props) {
           r.path
         );
       }),
-      picked.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-repopick-foot", onClick: onOnlyCurrent, children: "\u53EA\u770B\u5F53\u524D\u4ED3\u5E93" }) : null
+      picked.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-repopick-foot", onClick: onOnlyCurrent, children: "\u53EA\u770B\u5F53\u524D\u4ED3\u5E93" }) : null
     ] }) : null
   ] });
 }
@@ -18037,12 +17797,12 @@ function DragSplitter(props) {
   const { value, onChange } = props;
   const min = typeof props.min === "number" ? props.min : 15;
   const max = typeof props.max === "number" ? props.max : 85;
-  const [dragging, setDragging] = (0, import_react23.useState)(false);
-  const boxRef = (0, import_react23.useRef)(null);
-  const session = (0, import_react23.useRef)(null);
-  const frame = (0, import_react23.useRef)(0);
-  const pendingY = (0, import_react23.useRef)(0);
-  const latestValue = (0, import_react23.useRef)(value);
+  const [dragging, setDragging] = (0, import_react22.useState)(false);
+  const boxRef = (0, import_react22.useRef)(null);
+  const session = (0, import_react22.useRef)(null);
+  const frame = (0, import_react22.useRef)(0);
+  const pendingY = (0, import_react22.useRef)(0);
+  const latestValue = (0, import_react22.useRef)(value);
   latestValue.current = value;
   const resolveContainer = () => {
     const given = props.containerRef && props.containerRef.current;
@@ -18090,7 +17850,7 @@ function DragSplitter(props) {
     }
     setDragging(false);
   };
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!dragging) return;
     const onMouseMove = (ev) => moveTo(ev.clientY);
     const onTouchMove = (ev) => {
@@ -18127,7 +17887,7 @@ function DragSplitter(props) {
     ev.preventDefault();
     onChange(next);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
     "div",
     {
       ref: boxRef,
@@ -18149,18 +17909,18 @@ function DragSplitter(props) {
       },
       onKeyDown,
       onDoubleClick: () => onChange(50),
-      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-splitter-grip", "aria-hidden": "true" })
+      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-splitter-grip", "aria-hidden": "true" })
     }
   );
 }
 function DirBrowser(props) {
   const ctx = props.ctx;
-  const [listing, setListing] = (0, import_react23.useState)(null);
-  const [loading, setLoading] = (0, import_react23.useState)(false);
-  const [error, setError] = (0, import_react23.useState)("");
-  const [showHidden, setShowHidden] = (0, import_react23.useState)(false);
-  const [input, setInput] = (0, import_react23.useState)(props.startPath || "");
-  const load = (0, import_react23.useCallback)(async (path) => {
+  const [listing, setListing] = (0, import_react22.useState)(null);
+  const [loading, setLoading] = (0, import_react22.useState)(false);
+  const [error, setError] = (0, import_react22.useState)("");
+  const [showHidden, setShowHidden] = (0, import_react22.useState)(false);
+  const [input, setInput] = (0, import_react22.useState)(props.startPath || "");
+  const load = (0, import_react22.useCallback)(async (path) => {
     setLoading(true);
     setError("");
     try {
@@ -18177,17 +17937,17 @@ function DirBrowser(props) {
       setLoading(false);
     }
   }, [ctx]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     load(props.startPath || "");
   }, [load, props.startPath]);
   const entries = (listing && listing.entries || []).filter((e) => showHidden || !e.hidden);
   const crumbs = listing && listing.crumbs || [];
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-picker-title", children: "\u9009\u62E9\u76EE\u5F55" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-link", onClick: props.onClose, children: "\u5173\u95ED" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-picker", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-picker-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-picker-title", children: "\u9009\u62E9\u76EE\u5F55" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-link", onClick: props.onClose, children: "\u5173\u95ED" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-crumbs", children: crumbs.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-crumbs", children: crumbs.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
       "button",
       {
         type: "button",
@@ -18198,8 +17958,8 @@ function DirBrowser(props) {
       },
       c.path
     )) }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-picker-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         "input",
         {
           className: "dkg-input",
@@ -18212,17 +17972,17 @@ function DirBrowser(props) {
           }
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => load(input.trim()), disabled: loading, children: "\u524D\u5F80" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: showHidden, onChange: (e) => setShowHidden(e.target.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u9690\u85CF\u9879" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => load(input.trim()), disabled: loading, children: "\u524D\u5F80" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: showHidden, onChange: (e) => setShowHidden(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u9690\u85CF\u9879" })
       ] })
     ] }),
-    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-list", children: [
-      loading ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
-      !loading && entries.length === 0 && !error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8FD9\u4E2A\u76EE\u5F55\u4E0B\u6CA1\u6709\u5B50\u76EE\u5F55\u3002" }) : null,
-      entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+    error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: error }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-picker-list", children: [
+      loading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8BFB\u53D6\u4E2D\u2026" }) : null,
+      !loading && entries.length === 0 && !error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8FD9\u4E2A\u76EE\u5F55\u4E0B\u6CA1\u6709\u5B50\u76EE\u5F55\u3002" }) : null,
+      entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
         "button",
         {
           type: "button",
@@ -18230,17 +17990,17 @@ function DirBrowser(props) {
           title: entry.path,
           onClick: () => load(entry.path),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-folder", children: "\u25B8" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-ellipsis", children: entry.name })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-folder", children: "\u25B8" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-ellipsis", children: entry.name })
           ]
         },
         entry.path
       )),
-      listing && listing.truncated ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u76EE\u5F55\u8FC7\u591A\uFF0C\u53EA\u663E\u793A\u4E86\u524D\u9762\u4E00\u90E8\u5206\u3002" }) : null
+      listing && listing.truncated ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u76EE\u5F55\u8FC7\u591A\uFF0C\u53EA\u663E\u793A\u4E86\u524D\u9762\u4E00\u90E8\u5206\u3002" }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-picker-foot", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", title: listing && listing.path, children: listing && listing.path ? truncate4(listing.path, 60) : "" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-picker-foot", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-hint", title: listing && listing.path, children: listing && listing.path ? truncate3(listing.path, 60) : "" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         "button",
         {
           type: "button",
@@ -18257,15 +18017,15 @@ function DirBrowser(props) {
 }
 function GitView(props) {
   const ctx = props && props.ctx;
-  const [dir, setDir] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
-  const [includeSubdirs, setIncludeSubdirs] = (0, import_react23.useState)(true);
-  const [repos, setRepos] = (0, import_react23.useState)([]);
-  const [selectedRepos, setSelectedRepos] = (0, import_react23.useState)(() => {
+  const [dir, setDir] = (0, import_react22.useState)(props && props.repo ? props.repo : "");
+  const [includeSubdirs, setIncludeSubdirs] = (0, import_react22.useState)(true);
+  const [repos, setRepos] = (0, import_react22.useState)([]);
+  const [selectedRepos, setSelectedRepos] = (0, import_react22.useState)(() => {
     const saved = readPickedRepos();
     return saved ? saved.paths : [];
   });
-  const userPickedRef = (0, import_react23.useRef)(false);
-  const savedRootRef = (0, import_react23.useRef)(readPickedRepos() || null);
+  const userPickedRef = (0, import_react22.useRef)(false);
+  const savedRootRef = (0, import_react22.useRef)(readPickedRepos() || null);
   const setAllRepos = (paths) => {
     userPickedRef.current = true;
     const list = Array.isArray(paths) ? paths.filter(Boolean) : [];
@@ -18275,27 +18035,27 @@ function GitView(props) {
     userPickedRef.current = true;
     setSelectedRepos((prev) => toggleRepoSelection(prev, path, repo));
   };
-  const [repo, setRepo] = (0, import_react23.useState)(props && props.repo ? props.repo : "");
-  const [refs, setRefs] = (0, import_react23.useState)(null);
-  const [status, setStatus] = (0, import_react23.useState)(null);
-  const [statusGroups, setStatusGroups] = (0, import_react23.useState)([]);
-  const [opBusy, setOpBusy] = (0, import_react23.useState)("");
-  const [opMsg, setOpMsg] = (0, import_react23.useState)("");
-  const [opError, setOpError] = (0, import_react23.useState)("");
-  const [pushDlg, setPushDlg] = (0, import_react23.useState)(null);
-  const [pullDlg, setPullDlg] = (0, import_react23.useState)(null);
-  const [dlgBusy, setDlgBusy] = (0, import_react23.useState)(false);
-  const [diag, setDiag] = (0, import_react23.useState)(null);
-  const [diagBusy, setDiagBusy] = (0, import_react23.useState)(false);
-  const [autoPreview, setAutoPreview] = (0, import_react23.useState)(false);
+  const [repo, setRepo] = (0, import_react22.useState)(props && props.repo ? props.repo : "");
+  const [refs, setRefs] = (0, import_react22.useState)(null);
+  const [status, setStatus] = (0, import_react22.useState)(null);
+  const [statusGroups, setStatusGroups] = (0, import_react22.useState)([]);
+  const [opBusy, setOpBusy] = (0, import_react22.useState)("");
+  const [opMsg, setOpMsg] = (0, import_react22.useState)("");
+  const [opError, setOpError] = (0, import_react22.useState)("");
+  const [pushDlg, setPushDlg] = (0, import_react22.useState)(null);
+  const [pullDlg, setPullDlg] = (0, import_react22.useState)(null);
+  const [dlgBusy, setDlgBusy] = (0, import_react22.useState)(false);
+  const [diag, setDiag] = (0, import_react22.useState)(null);
+  const [diagBusy, setDiagBusy] = (0, import_react22.useState)(false);
+  const [autoPreview, setAutoPreview] = (0, import_react22.useState)(false);
   const activeRepoKey = (selectedRepos.length > 0 ? selectedRepos : repo ? [repo] : []).join("\0");
-  const [tab, setTab] = (0, import_react23.useState)("history");
-  const [loading, setLoading] = (0, import_react23.useState)(false);
-  const [error, setError] = (0, import_react23.useState)("");
-  const [note, setError2] = (0, import_react23.useState)("");
-  const booted = (0, import_react23.useRef)(false);
-  const refreshSeqRef = (0, import_react23.useRef)(0);
-  (0, import_react23.useEffect)(() => {
+  const [tab, setTab] = (0, import_react22.useState)("history");
+  const [loading, setLoading] = (0, import_react22.useState)(false);
+  const [error, setError] = (0, import_react22.useState)("");
+  const [note, setError2] = (0, import_react22.useState)("");
+  const booted = (0, import_react22.useRef)(false);
+  const refreshSeqRef = (0, import_react22.useRef)(0);
+  (0, import_react22.useEffect)(() => {
     if (booted.current) return;
     booted.current = true;
     let stopped = false;
@@ -18319,7 +18079,7 @@ function GitView(props) {
       stopped = true;
     };
   }, []);
-  const resolveAndSet = (0, import_react23.useCallback)(async (target) => {
+  const resolveAndSet = (0, import_react22.useCallback)(async (target) => {
     if (!target) return;
     setLoading(true);
     setError("");
@@ -18347,7 +18107,7 @@ function GitView(props) {
       setLoading(false);
     }
   }, []);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!dir) return;
     let stopped = false;
     const timer = setTimeout(() => {
@@ -18358,7 +18118,7 @@ function GitView(props) {
       clearTimeout(timer);
     };
   }, [dir, resolveAndSet]);
-  const scanRepos = (0, import_react23.useCallback)(async (target) => {
+  const scanRepos = (0, import_react22.useCallback)(async (target) => {
     if (!target || !includeSubdirs) {
       setRepos([]);
       return;
@@ -18370,10 +18130,10 @@ function GitView(props) {
       setRepos([]);
     }
   }, [includeSubdirs]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     scanRepos(dir);
   }, [dir, scanRepos]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (userPickedRef.current) return;
     if (!repos || repos.length === 0) return;
     const all = repos.map((r) => r.path).filter(Boolean);
@@ -18391,12 +18151,12 @@ function GitView(props) {
     if (all.length <= 1) return;
     setSelectedRepos(all);
   }, [repos]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     if (!userPickedRef.current) return;
     if (!repo) return;
     writePickedRepos(repo, selectedRepos);
   }, [selectedRepos, repo]);
-  const refreshRepo = (0, import_react23.useCallback)(async () => {
+  const refreshRepo = (0, import_react22.useCallback)(async () => {
     const seq = ++refreshSeqRef.current;
     if (!repo) {
       setRefs(null);
@@ -18444,7 +18204,7 @@ function GitView(props) {
       setStatusGroups([]);
     }
   }, [repo, activeRepoKey]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react22.useEffect)(() => {
     refreshRepo();
   }, [refreshRepo]);
   const runOp = async (label, fn) => {
@@ -18575,7 +18335,7 @@ function GitView(props) {
       setDlgBusy(false);
     }
   };
-  const [picking, setPicking] = (0, import_react23.useState)(false);
+  const [picking, setPicking] = (0, import_react22.useState)(false);
   const canBrowse = (() => {
     try {
       const uiw = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
@@ -18597,13 +18357,13 @@ function GitView(props) {
   const behind = status && status.behind || 0;
   const dirty = status ? typeof status.dirtyCount === "number" ? status.dirtyCount : status.stagedCount + status.unstagedCount + status.untrackedCount : 0;
   const compact = props && props.compact === true;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg" + (compact ? " dkg-compact" : ""), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { className: "dkg-input", value: dir, placeholder: "\u4ED3\u5E93\u6216\u7236\u76EE\u5F55\u7684\u7EDD\u5BF9\u8DEF\u5F84", spellCheck: false, onChange: (e) => setDir(e.target.value) }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => resolveAndSet(dir), disabled: !dir || loading, children: loading ? "\u2026" : "\u6253\u5F00" }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: pick, title: canBrowse ? "\u6D4F\u89C8\u76EE\u5F55\uFF08\u670D\u52A1\u5668\u53EF\u7528\uFF09" : "\u6253\u5F00\u7CFB\u7EDF\u76EE\u5F55\u5BF9\u8BDD\u6846", children: picking ? "\u6D4F\u89C8\u4E2D\u2026" : "\u9009\u62E9\u76EE\u5F55\u2026" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg" + (compact ? " dkg-compact" : ""), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { className: "dkg-input", value: dir, placeholder: "\u4ED3\u5E93\u6216\u7236\u76EE\u5F55\u7684\u7EDD\u5BF9\u8DEF\u5F84", spellCheck: false, onChange: (e) => setDir(e.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: () => resolveAndSet(dir), disabled: !dir || loading, children: loading ? "\u2026" : "\u6253\u5F00" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: pick, title: canBrowse ? "\u6D4F\u89C8\u76EE\u5F55\uFF08\u670D\u52A1\u5668\u53EF\u7528\uFF09" : "\u6253\u5F00\u7CFB\u7EDF\u76EE\u5F55\u5BF9\u8BDD\u6846", children: picking ? "\u6D4F\u89C8\u4E2D\u2026" : "\u9009\u62E9\u76EE\u5F55\u2026" })
     ] }),
-    picking ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    picking ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
       DirBrowser,
       {
         ctx,
@@ -18616,48 +18376,48 @@ function GitView(props) {
         }
       }
     ) : null,
-    !compact ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("input", { type: "checkbox", checked: includeSubdirs, onChange: (e) => setIncludeSubdirs(e.target.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u5305\u542B\u5B50\u76EE\u5F55\u4ED3\u5E93" })
+    !compact ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: includeSubdirs, onChange: (e) => setIncludeSubdirs(e.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "\u5305\u542B\u5B50\u76EE\u5F55\u4ED3\u5E93" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-hint", children: loading ? "\u6B63\u5728\u89E3\u6790\u2026" : repos.length > 0 ? repos.length + " \u4E2A\u4ED3\u5E93" : "" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-hint", children: loading ? "\u6B63\u5728\u89E3\u6790\u2026" : repos.length > 0 ? repos.length + " \u4E2A\u4ED3\u5E93" : "" })
     ] }) : null,
-    error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: error }) : null,
-    repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tabbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-name", title: repo, children: repo }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-badge", children: branch || "(\u5206\u79BB HEAD)" }),
-        behind > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge warn", children: [
+    error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: error }) : null,
+    repo ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-tabbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-repo-name", title: repo, children: repo }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-badge", children: branch || "(\u5206\u79BB HEAD)" }),
+        behind > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-badge warn", children: [
           "\u843D\u540E ",
           behind
         ] }) : null,
-        ahead > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge ok", children: [
+        ahead > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-badge ok", children: [
           "\u5F85\u63A8\u9001 ",
           ahead
         ] }) : null,
-        dirty > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "dkg-badge", children: [
+        dirty > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "dkg-badge", children: [
           dirty,
           " \u5904\u6539\u52A8"
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-tabs", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-tab" + (tab === "history" ? " on" : ""), onClick: () => setTab("history"), children: "\u5386\u53F2" }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("button", { type: "button", className: "dkg-tab" + (tab === "worktree" ? " on" : ""), onClick: () => setTab("worktree"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-tabs", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-tab" + (tab === "history" ? " on" : ""), onClick: () => setTab("history"), children: "\u5386\u53F2" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "dkg-tab" + (tab === "worktree" ? " on" : ""), onClick: () => setTab("worktree"), children: [
             "\u5DE5\u4F5C\u533A",
             dirty > 0 ? " (" + dirty + ")" : ""
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", onClick: refreshRepo, children: "\u5237\u65B0" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u66F4\u65B0" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u66F4\u65B0" ? "1" : void 0, onClick: () => doPull(), title: "\u62C9\u53D6\u8FDC\u7AEF\u66F4\u65B0\uFF08\u5FEB\u8FDB\u5408\u5E76\uFF09", children: opBusy === "\u66F4\u65B0" ? "\u66F4\u65B0\u4E2D\u2026" : "\u66F4\u65B0" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63D0\u4EA4" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63D0\u4EA4" ? "1" : void 0, onClick: doCommitAll, title: "\u63D0\u4EA4\u6682\u5B58\u533A\u7684\u6539\u52A8", children: opBusy === "\u63D0\u4EA4" ? "\u63D0\u4EA4\u4E2D\u2026" : "\u63D0\u4EA4" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63A8\u9001" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63A8\u9001" ? "1" : void 0, onClick: doPushAll, title: "\u63A8\u9001\u5230\u8FDC\u7AEF", children: opBusy === "\u63A8\u9001" ? "\u63A8\u9001\u4E2D\u2026" : "\u63A8\u9001" }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: !repo || diagBusy, onClick: runDiagnose, title: "\u68C0\u67E5\u63A8\u9001\u73AF\u5883\uFF08SSH \u5BC6\u94A5\u3001known_hosts\u3001\u8FDE\u901A\u6027\uFF09", children: diagBusy ? "\u68C0\u67E5\u4E2D\u2026" : "\u8BCA\u65AD" })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", onClick: refreshRepo, children: "\u5237\u65B0" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u66F4\u65B0" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u66F4\u65B0" ? "1" : void 0, onClick: () => doPull(), title: "\u62C9\u53D6\u8FDC\u7AEF\u66F4\u65B0\uFF08\u5FEB\u8FDB\u5408\u5E76\uFF09", children: opBusy === "\u66F4\u65B0" ? "\u66F4\u65B0\u4E2D\u2026" : "\u66F4\u65B0" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63D0\u4EA4" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63D0\u4EA4" ? "1" : void 0, onClick: doCommitAll, title: "\u63D0\u4EA4\u6682\u5B58\u533A\u7684\u6539\u52A8", children: opBusy === "\u63D0\u4EA4" ? "\u63D0\u4EA4\u4E2D\u2026" : "\u63D0\u4EA4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn write" + (opBusy === "\u63A8\u9001" ? " busy" : ""), disabled: !repo || !!opBusy, "data-busy": opBusy === "\u63A8\u9001" ? "1" : void 0, onClick: doPushAll, title: "\u63A8\u9001\u5230\u8FDC\u7AEF", children: opBusy === "\u63A8\u9001" ? "\u63A8\u9001\u4E2D\u2026" : "\u63A8\u9001" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", disabled: !repo || diagBusy, onClick: runDiagnose, title: "\u68C0\u67E5\u63A8\u9001\u73AF\u5883\uFF08SSH \u5BC6\u94A5\u3001known_hosts\u3001\u8FDE\u901A\u6027\uFF09", children: diagBusy ? "\u68C0\u67E5\u4E2D\u2026" : "\u8BCA\u65AD" })
       ] }),
-      opMsg || opError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: opError ? "dkg-error" : "dkg-ok", onClick: () => {
+      opMsg || opError ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: opError ? "dkg-error" : "dkg-ok", onClick: () => {
         setOpMsg("");
         setOpError("");
       }, style: { cursor: "pointer" }, children: opError || opMsg }) : null,
-      pushDlg ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+      pushDlg ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
         DockDialog,
         {
           title: "\u63A8\u9001\u5230 " + (pushDlg.upstream || "\u8FDC\u7AEF"),
@@ -18668,11 +18428,11 @@ function GitView(props) {
             if (!dlgBusy) setPushDlg(null);
           },
           children: [
-            opError ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-error", children: opError }) : null,
-            pushDlg.reason ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: pushDlg.reason }) : null,
-            pushDlg.commits.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u672A\u63A8\u9001\u7684\u63D0\u4EA4\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-row", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-check", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            opError ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-error", children: opError }) : null,
+            pushDlg.reason ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: pushDlg.reason }) : null,
+            pushDlg.commits.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6CA1\u6709\u672A\u63A8\u9001\u7684\u63D0\u4EA4\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-row", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-check", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                   "input",
                   {
                     type: "checkbox",
@@ -18680,14 +18440,14 @@ function GitView(props) {
                     onChange: (ev) => setPushDlg({ ...pushDlg, picked: ev.target.checked ? pushDlg.commits.map((c) => c.sha) : [] })
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
                   "\u5168\u9009\uFF08",
                   pushDlg.commits.length,
                   " \u6761\uFF09"
                 ] })
               ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-list", children: pushDlg.commits.map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "dkg-dlg-item", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-list", children: pushDlg.commits.map((c) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "dkg-dlg-item", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                   "input",
                   {
                     type: "checkbox",
@@ -18698,17 +18458,17 @@ function GitView(props) {
                     }
                   }
                 ),
-                c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, dir) }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-sha", children: c.shortSha }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-subject", title: c.subject, children: c.subject }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-meta", children: c.author })
+                c.__repo ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-repo-tag", title: c.__repo, children: shortRepoLabel(c.__repo, dir) }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-sha", children: c.shortSha }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-dlg-subject", title: c.subject, children: c.subject }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-dlg-meta", children: c.author })
               ] }, c.sha)) }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u8BF4\u660E\uFF1AGit \u53EA\u80FD\u63A8\u5230\u67D0\u4E00\u6761\u4E3A\u6B62\uFF0C\u4E0D\u80FD\u8DF3\u8FC7\u4E2D\u95F4\u63D0\u4EA4\u3002\u52FE\u9009\u7684\u8BB0\u5F55\u4F1A\u4E0E\u5B83\u4E4B\u524D\u7684\u6240\u6709\u63D0\u4EA4\u4E00\u8D77\u63A8\u9001\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u8BF4\u660E\uFF1AGit \u53EA\u80FD\u63A8\u5230\u67D0\u4E00\u6761\u4E3A\u6B62\uFF0C\u4E0D\u80FD\u8DF3\u8FC7\u4E2D\u95F4\u63D0\u4EA4\u3002\u52FE\u9009\u7684\u8BB0\u5F55\u4F1A\u4E0E\u5B83\u4E4B\u524D\u7684\u6240\u6709\u63D0\u4EA4\u4E00\u8D77\u63A8\u9001\u3002" })
             ] })
           ]
         }
       ) : null,
-      diag ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      diag ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         DockDialog,
         {
           title: "\u63A8\u9001\u73AF\u5883\u8BCA\u65AD",
@@ -18716,46 +18476,46 @@ function GitView(props) {
           cancelText: "\u91CD\u65B0\u68C0\u67E5",
           onConfirm: () => setDiag(null),
           onCancel: runDiagnose,
-          children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diag-sec", children: "\u68C0\u67E5\u9879" }),
-            (diag.checks || []).map((c) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: c.ok ? "dkg-diag-ok" : "dkg-diag-bad", children: c.ok ? "\u2713" : "\u2717" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: c.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: c.detail })
+          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diag-sec", children: "\u68C0\u67E5\u9879" }),
+            (diag.checks || []).map((c) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: c.ok ? "dkg-diag-ok" : "dkg-diag-bad", children: c.ok ? "\u2713" : "\u2717" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: c.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: c.detail })
             ] }, c.name)),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diag-sec", children: "\u5BBF\u4E3B\u8FDB\u7A0B\u73AF\u5883" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: "\u751F\u6548 HOME" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.HOME })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diag-sec", children: "\u5BBF\u4E3B\u8FDB\u7A0B\u73AF\u5883" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: "\u751F\u6548 HOME" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.HOME })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: "\u539F\u59CB HOME" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.HOME_\u539F\u59CB })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: "\u539F\u59CB HOME" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.HOME_\u539F\u59CB })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: "USERPROFILE" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.USERPROFILE })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: "USERPROFILE" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.USERPROFILE })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: "SSH_AUTH_SOCK" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.SSH_AUTH_SOCK })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: "SSH_AUTH_SOCK" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: diag.env && diag.env.SSH_AUTH_SOCK })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: "\u8FDC\u7AEF\u5730\u5740" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: diag.remote })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: "\u8FDC\u7AEF\u5730\u5740" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: diag.remote })
             ] }),
-            Object.keys(diag.files || {}).length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-diag-sec", children: "\u627E\u5230\u7684 .ssh \u76EE\u5F55" }),
-              Object.entries(diag.files).map(([dir2, files]) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-diag-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-name", children: dir2 }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-diag-detail", children: (files || []).join(", ") || "(\u7A7A)" })
+            Object.keys(diag.files || {}).length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-diag-sec", children: "\u627E\u5230\u7684 .ssh \u76EE\u5F55" }),
+              Object.entries(diag.files).map(([dir2, files]) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-diag-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-name", children: dir2 }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-diag-detail", children: (files || []).join(", ") || "(\u7A7A)" })
               ] }, dir2))
             ] }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u300Cgit \u8BFB\u53D6\u8FDC\u7AEF\u300D\u7528\u7684\u662F\u548C\u63A8\u9001\u5B8C\u5168\u76F8\u540C\u7684 git / ssh / known_hosts \u8DEF\u5F84\uFF1A\u5B83\u901A\u8FC7\u800C\u63A8\u9001\u4ECD\u5931\u8D25\u65F6\uFF0C\u95EE\u9898\u5728\u8FDC\u7AEF\u6743\u9650\u6216\u5206\u652F\u4FDD\u62A4\uFF0C\u4E0D\u5728 SSH \u73AF\u5883\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u300Cgit \u8BFB\u53D6\u8FDC\u7AEF\u300D\u7528\u7684\u662F\u548C\u63A8\u9001\u5B8C\u5168\u76F8\u540C\u7684 git / ssh / known_hosts \u8DEF\u5F84\uFF1A\u5B83\u901A\u8FC7\u800C\u63A8\u9001\u4ECD\u5931\u8D25\u65F6\uFF0C\u95EE\u9898\u5728\u8FDC\u7AEF\u6743\u9650\u6216\u5206\u652F\u4FDD\u62A4\uFF0C\u4E0D\u5728 SSH \u73AF\u5883\u3002" })
           ] })
         }
       ) : null,
-      pullDlg ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+      pullDlg ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
         DockDialog,
         {
           title: "\u66F4\u65B0\u9047\u5230\u51B2\u7A81",
@@ -18773,21 +18533,21 @@ function GitView(props) {
             setDlgBusy(false);
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-note", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-note", children: [
               "\u8FDC\u7AEF\u6709 ",
               pullDlg.behind,
               " \u4E2A\u63D0\u4EA4\uFF0C\u4E0E\u672C\u5730\u6539\u52A8\u51B2\u7A81\u3002\u8BF7\u9009\u62E9\u5904\u7406\u65B9\u5F0F\uFF1A"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dkg-dlg-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict(""), children: "\u5408\u5E76\uFF08\u4FDD\u7559\u51B2\u7A81\u6807\u8BB0\uFF0C\u624B\u52A8\u89E3\u51B3\uFF09" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict("ours"), children: "\u63A5\u53D7\u672C\u5730\uFF08\u4FDD\u7559\u6211\u7684\u6539\u52A8\uFF09" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict("theirs"), children: "\u63A5\u53D7\u8FDC\u7AEF\uFF08\u91C7\u7528\u8FDC\u7AEF\u7248\u672C\uFF09" })
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dkg-dlg-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict(""), children: "\u5408\u5E76\uFF08\u4FDD\u7559\u51B2\u7A81\u6807\u8BB0\uFF0C\u624B\u52A8\u89E3\u51B3\uFF09" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict("ours"), children: "\u63A5\u53D7\u672C\u5730\uFF08\u4FDD\u7559\u6211\u7684\u6539\u52A8\uFF09" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "dkg-btn", disabled: dlgBusy, onClick: () => resolveConflict("theirs"), children: "\u63A5\u53D7\u8FDC\u7AEF\uFF08\u91C7\u7528\u8FDC\u7AEF\u7248\u672C\uFF09" })
             ] }),
-            pullDlg.conflictFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-list", children: pullDlg.conflictFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-dlg-item", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dkg-dlg-subject", children: f }) }, f)) }) : null
+            pullDlg.conflictFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-list", children: pullDlg.conflictFiles.map((f) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-dlg-item", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "dkg-dlg-subject", children: f }) }, f)) }) : null
           ]
         }
       ) : null,
-      tab === "history" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      tab === "history" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         HistoryPane,
         {
           repo,
@@ -18801,7 +18561,7 @@ function GitView(props) {
           refs,
           initialPath: props && props.initialPath
         }
-      ) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      ) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         WorktreePane,
         {
           repo,
@@ -18818,7 +18578,7 @@ function GitView(props) {
           onAutoPreviewDone: () => setAutoPreview(false)
         }
       )
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dkg-note", children: "\u6B63\u5728\u89E3\u6790\u76EE\u5F55\u6240\u5728\u7684\u4ED3\u5E93\u2026\uFF08\u4E5F\u53EF\u4EE5\u5728\u4E0A\u9762\u586B\u4E00\u4E2A\u7EDD\u5BF9\u8DEF\u5F84\u540E\u70B9\u300C\u6253\u5F00\u300D\uFF09" })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dkg-note", children: "\u6B63\u5728\u89E3\u6790\u76EE\u5F55\u6240\u5728\u7684\u4ED3\u5E93\u2026\uFF08\u4E5F\u53EF\u4EE5\u5728\u4E0A\u9762\u586B\u4E00\u4E2A\u7EDD\u5BF9\u8DEF\u5F84\u540E\u70B9\u300C\u6253\u5F00\u300D\uFF09" })
   ] });
 }
 var GIT_TAB_ID = "dsh-dock.git";
@@ -18831,21 +18591,21 @@ function GitTabBody(props) {
   const params = tab && tab.tab && tab.tab.navigation && tab.tab.navigation.params || {};
   const repo = typeof params.repo === "string" ? params.repo : "";
   const path = typeof params.path === "string" ? params.path : "";
-  const [target, setTarget] = (0, import_react23.useState)({ repo, path });
-  (0, import_react23.useEffect)(() => {
+  const [target, setTarget] = (0, import_react22.useState)({ repo, path });
+  (0, import_react22.useEffect)(() => {
     setTarget({ repo, path });
   }, [repo, path]);
   const ctx = props.ctx || dockCtx;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(GitView, { ctx, repo: target.repo, initialPath: target.path, sessionId: props.sessionId, compact: true });
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(GitView, { ctx, repo: target.repo, initialPath: target.path, sessionId: props.sessionId, compact: true });
 }
 function GitTabTitle(props) {
   const tab = props.useTabInfo();
   const params = tab && tab.tab && tab.tab.navigation && tab.tab.navigation.params || {};
   const repo = typeof params.repo === "string" ? params.repo : "";
   const name = repo ? repo.split("/").filter(Boolean).pop() : "";
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { title: repo, children: name || GIT_PANEL_NAME });
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { title: repo, children: name || GIT_PANEL_NAME });
 }
-var css6 = [
+var css5 = [
   ".dkg{display:flex;flex-direction:column;gap:8px;min-height:0;height:100%;}",
   ".dkg.dkg-compact{gap:6px;padding:0;}",
   ".dkg-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}",
@@ -19606,26 +19366,26 @@ function installClient2(ctx) {
   });
 }
 function GitGuideArtwork({ size = 36, className } = {}) {
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("svg", { width: size, height: size, className, "aria-hidden": "true", viewBox: "0 0 36 36", fill: "none", xmlns: "http://www.w3.org/2000/svg", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "11", cy: "8", r: "3", stroke: "#F97316", strokeWidth: "2" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "11", cy: "28", r: "3", stroke: "#F97316", strokeWidth: "2" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "25", cy: "18", r: "3", stroke: "#F97316", strokeWidth: "2" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M11 11v14", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M14 8h4a4 4 0 0 1 4 4v2M14 28h4a4 4 0 0 0 4-4v-2", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { width: size, height: size, className, "aria-hidden": "true", viewBox: "0 0 36 36", fill: "none", xmlns: "http://www.w3.org/2000/svg", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "11", cy: "8", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "11", cy: "28", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "25", cy: "18", r: "3", stroke: "#F97316", strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M11 11v14", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M14 8h4a4 4 0 0 1 4 4v2M14 28h4a4 4 0 0 0 4-4v-2", stroke: "#F97316", strokeWidth: "2", strokeLinecap: "square" })
   ] });
 }
 function GitHistoryIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("svg", { width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "4", cy: "3.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "4", cy: "12.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "12", cy: "8", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { d: "M4 5.1v5.8M5.6 3.5h2.6a2.2 2.2 0 0 1 2.2 2.2v.7M5.6 12.5h2.6a2.2 2.2 0 0 0 2.2-2.2v-.7", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "4", cy: "3.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "4", cy: "12.5", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "12", cy: "8", r: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M4 5.1v5.8M5.6 3.5h2.6a2.2 2.2 0 0 1 2.2 2.2v.7M5.6 12.5h2.6a2.2 2.2 0 0 0 2.2-2.2v-.7", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
   ] });
 }
 
 // src/client.jsx
-var DOCK_VERSION = "0.27.0";
-var BUILTIN_FEATURES = [feature, feature2, feature3, feature11, feature4, feature5, feature6, feature7, feature8, feature9, feature10, feature12];
+var DOCK_VERSION = "0.28.0";
+var BUILTIN_FEATURES = [feature, feature2, feature3, feature10, feature4, feature5, feature6, feature7, feature8, feature9, feature11];
 var PLANNED_FEATURES = [];
 var PLANNED_NOTES = {};
 var externalDefs = [];
@@ -19842,7 +19602,7 @@ function cancelInitialCssSchedule() {
 function fullDockCss() {
   const parts = [SHELL_CSS];
   for (const f of BUILTIN_FEATURES) if (f.css) parts.push(f.css);
-  if (css6) parts.push(css6);
+  if (css5) parts.push(css5);
   for (const f of externalDefs) if (f.css) parts.push(f.css);
   return parts.join("\n");
 }
@@ -19866,8 +19626,8 @@ function ensureCss() {
   }
 }
 function useExternalVersion() {
-  const [, bump] = import_react24.default.useReducer((n) => n + 1, 0);
-  import_react24.default.useEffect(() => {
+  const [, bump] = import_react23.default.useReducer((n) => n + 1, 0);
+  import_react23.default.useEffect(() => {
     externalListeners.add(bump);
     return () => {
       externalListeners.delete(bump);
@@ -19877,25 +19637,25 @@ function useExternalVersion() {
 var lastGeom = { x: null, y: null, w: null, h: null };
 function DockIcon(props) {
   const size = props && props.size || 16;
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "svg",
     { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.3, "aria-hidden": true },
-    import_react24.default.createElement("rect", { x: 2.5, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react24.default.createElement("rect", { x: 9, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react24.default.createElement("rect", { x: 2.5, y: 9, width: 4.4, height: 4.4, rx: 1.2 }),
-    import_react24.default.createElement("rect", { x: 9, y: 9, width: 4.4, height: 4.4, rx: 1.2 })
+    import_react23.default.createElement("rect", { x: 2.5, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react23.default.createElement("rect", { x: 9, y: 2.5, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react23.default.createElement("rect", { x: 2.5, y: 9, width: 4.4, height: 4.4, rx: 1.2 }),
+    import_react23.default.createElement("rect", { x: 9, y: 9, width: 4.4, height: 4.4, rx: 1.2 })
   );
 }
 function DockWorkspace() {
-  const [nav, setNav] = import_react24.default.useState({ open: panelNav.open, active: panelNav.active, params: panelNav.params });
-  import_react24.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open, active: panelNav.active, params: panelNav.params })), []);
+  const [nav, setNav] = import_react23.default.useState({ open: panelNav.open, active: panelNav.active, params: panelNav.params });
+  import_react23.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open, active: panelNav.active, params: panelNav.params })), []);
   const active = nav.active;
   const navParams = nav.params;
   const setActive = navigatePanel;
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
-  const contentRef = import_react24.default.useRef(null);
-  import_react24.default.useEffect(() => {
+  const contentRef = import_react23.default.useRef(null);
+  import_react23.default.useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [active]);
   const MODULES = allModules();
@@ -19903,26 +19663,26 @@ function DockWorkspace() {
   const mod = isHome ? null : MODULES.find((m) => m.id === active) || MODULES[0];
   const st = mod ? stateOf(mod.id) : null;
   const View = mod ? mod.View : null;
-  const viewNode = mod && View ? import_react24.default.createElement(
+  const viewNode = mod && View ? import_react23.default.createElement(
     "div",
     { className: "dockm-view" },
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       FeatureBoundary,
       { key: mod.id, label: mod.name },
-      import_react24.default.createElement(View, { ctx: ctxRef.current, feature: mod, params: navParams })
+      import_react23.default.createElement(View, { ctx: ctxRef.current, feature: mod, params: navParams })
     )
   ) : null;
   const enabledCount = MODULES.filter((m) => {
     const s = stateOf(m.id);
     return !!(s && s.enabled);
   }).length;
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dockm-body" },
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "nav",
       { className: "dockm-nav", "aria-label": "\u529F\u80FD\u6A21\u5757" },
-      import_react24.default.createElement(
+      import_react23.default.createElement(
         "button",
         {
           type: "button",
@@ -19930,10 +19690,10 @@ function DockWorkspace() {
           className: "dockm-nav-item" + (isHome ? " on" : ""),
           onClick: () => setActive("home")
         },
-        import_react24.default.createElement("span", { className: "dockm-navhome" }, import_react24.default.createElement(DockIcon, null)),
-        import_react24.default.createElement("span", null, "\u9996\u9875")
+        import_react23.default.createElement("span", { className: "dockm-navhome" }, import_react23.default.createElement(DockIcon, null)),
+        import_react23.default.createElement("span", null, "\u9996\u9875")
       ),
-      MODULES.map((m) => import_react24.default.createElement(
+      MODULES.map((m) => import_react23.default.createElement(
         "button",
         {
           type: "button",
@@ -19941,42 +19701,42 @@ function DockWorkspace() {
           className: "dockm-nav-item" + (m.id === active ? " on" : ""),
           onClick: () => setActive(m.id)
         },
-        import_react24.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
-        import_react24.default.createElement("span", null, m.name),
-        m.planned ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
-        m.external ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8") : null
+        import_react23.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
+        import_react23.default.createElement("span", null, m.name),
+        m.planned ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
+        m.external ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8") : null
       ))
     ),
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "div",
       { className: "dockm-content", ref: contentRef },
-      import_react24.default.createElement(
+      import_react23.default.createElement(
         "div",
         { className: "dockm-content-head" },
-        import_react24.default.createElement(
+        import_react23.default.createElement(
           "div",
           { className: "dockm-name" },
-          isHome ? import_react24.default.createElement("span", { className: "dockm-navhome" }, import_react24.default.createElement(DockIcon, null)) : import_react24.default.createElement("span", { className: "dockm-dot", style: { background: mod.accent } }),
+          isHome ? import_react23.default.createElement("span", { className: "dockm-navhome" }, import_react23.default.createElement(DockIcon, null)) : import_react23.default.createElement("span", { className: "dockm-dot", style: { background: mod.accent } }),
           isHome ? "\u9996\u9875" : mod.name,
-          !isHome && mod.planned ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
-          !isHome && mod.external ? import_react24.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8\u5305" + (mod.package ? " \xB7 " + mod.package : "")) : null
+          !isHome && mod.planned ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u89C4\u5212\u4E2D") : null,
+          !isHome && mod.external ? import_react23.default.createElement("span", { className: "dockm-badge" }, "\u5916\u90E8\u5305" + (mod.package ? " \xB7 " + mod.package : "")) : null
         ),
-        import_react24.default.createElement(
+        import_react23.default.createElement(
           "div",
           { className: "dockm-desc" },
-          isHome ? "\u6240\u6709\u5B50\u529F\u80FD\u603B\u63FD\uFF1A\u8FD0\u884C\u72B6\u6001\u3001\u6982\u8981\u4E0E\u5FEB\u6377\u5F00\u5173\uFF0C\u70B9\u51FB\u5361\u7247\u8FDB\u5165\u5BF9\u5E94\u529F\u80FD\u9875\u3002" : mod.description
+          isHome ? "\u6240\u6709\u5B50\u529F\u80FD\u603B\u63FD\uFF1A\u5404\u6A21\u5757\u6982\u8981\u4E0E\u5FEB\u6377\u5F00\u5173\uFF0C\u70B9\u51FB\u5361\u7247\u8FDB\u5165\u5BF9\u5E94\u529F\u80FD\u9875\u3002" : mod.description
         )
       ),
-      isHome ? import_react24.default.createElement("div", { className: "dockm-view" }, import_react24.default.createElement(HomeView, { ctx: ctxRef.current, onOpen: setActive, onToggle: force })) : mod.planned ? import_react24.default.createElement("div", { className: "dockm-note" }, PLANNED_NOTES[mod.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st && st.enabled && viewNode ? viewNode : st && st.error ? import_react24.default.createElement("div", { className: "dockm-note dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : import_react24.default.createElement("div", { className: "dockm-note" }, "\u8BE5\u529F\u80FD\u5F53\u524D\u4E3A\u505C\u7528\u72B6\u6001\uFF08\u5F00\u5173\u5DF2\u6301\u4E45\u5316\uFF0C\u91CD\u542F\u540E\u4FDD\u6301\uFF09"),
-      import_react24.default.createElement(
+      isHome ? import_react23.default.createElement("div", { className: "dockm-view" }, import_react23.default.createElement(HomeView, { ctx: ctxRef.current, onOpen: setActive, onToggle: force })) : mod.planned ? import_react23.default.createElement("div", { className: "dockm-note" }, PLANNED_NOTES[mod.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st && st.enabled && viewNode ? viewNode : st && st.error ? import_react23.default.createElement("div", { className: "dockm-note dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : import_react23.default.createElement("div", { className: "dockm-note" }, "\u8BE5\u529F\u80FD\u5F53\u524D\u4E3A\u505C\u7528\u72B6\u6001\uFF08\u5F00\u5173\u5DF2\u6301\u4E45\u5316\uFF0C\u91CD\u542F\u540E\u4FDD\u6301\uFF09"),
+      import_react23.default.createElement(
         "div",
         { className: "dockm-foot" },
-        import_react24.default.createElement("span", null, isHome ? "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u5171 " + MODULES.length + " \u4E2A\u529F\u80FD\u6A21\u5757\uFF0C" + enabledCount + " \u4E2A\u5DF2\u542F\u7528" : "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u65B0\u529F\u80FD\u6309\u8DEF\u7EBF\u56FE\u8FFD\u52A0"),
-        !isHome && mod && !mod.planned && st ? import_react24.default.createElement(
+        import_react23.default.createElement("span", null, isHome ? "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u5171 " + MODULES.length + " \u4E2A\u529F\u80FD\u6A21\u5757\uFF0C" + enabledCount + " \u4E2A\u5DF2\u542F\u7528" : "\u529F\u80FD\u575E v" + DOCK_VERSION + " \xB7 \u65B0\u529F\u80FD\u6309\u8DEF\u7EBF\u56FE\u8FFD\u52A0"),
+        !isHome && mod && !mod.planned && st ? import_react23.default.createElement(
           "span",
           { className: "dockm-foot-sw" },
-          import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (st.enabled ? " on" : "") }, st.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u505C\u7528"),
-          import_react24.default.createElement("button", {
+          import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (st.enabled ? " on" : "") }, st.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u505C\u7528"),
+          import_react23.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (st.enabled ? " on" : ""),
             role: "switch",
@@ -19989,11 +19749,11 @@ function DockWorkspace() {
             }
           })
         ) : null,
-        !isHome && mod && typeof mod.Chip === "function" ? import_react24.default.createElement(
+        !isHome && mod && typeof mod.Chip === "function" ? import_react23.default.createElement(
           "span",
           { className: "dockm-foot-sw" },
-          import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(mod.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
-          import_react24.default.createElement("button", {
+          import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(mod.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
+          import_react23.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (chipShown(mod.id) ? " on" : ""),
             role: "switch",
@@ -20011,12 +19771,12 @@ function DockWorkspace() {
   );
 }
 function DockModal() {
-  const [nav, setNav] = import_react24.default.useState({ open: panelNav.open });
-  import_react24.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open })), []);
+  const [nav, setNav] = import_react23.default.useState({ open: panelNav.open });
+  import_react23.default.useEffect(() => subscribePanel(() => setNav({ open: panelNav.open })), []);
   const open = nav.open || typeof document === "undefined";
-  const [win, setWin] = import_react24.default.useState(() => ({ mode: "normal", x: null, y: null, w: null, h: null }));
-  const dlgRef = import_react24.default.useRef(null);
-  import_react24.default.useEffect(() => {
+  const [win, setWin] = import_react23.default.useState(() => ({ mode: "normal", x: null, y: null, w: null, h: null }));
+  const dlgRef = import_react23.default.useRef(null);
+  import_react23.default.useEffect(() => {
     if (lastGeom.w) setWin({ mode: "normal", x: lastGeom.x, y: lastGeom.y, w: lastGeom.w, h: lastGeom.h });
   }, []);
   function beginDrag(e, type) {
@@ -20056,10 +19816,10 @@ function DockModal() {
     width: win.w != null ? win.w : void 0,
     height: win.mode === "min" ? "auto" : win.h != null ? win.h : void 0
   } : null;
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dockm-backdrop", onClick: () => setPanelOpen(false) },
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "div",
       {
         className: "dockm-dialog" + (win.mode === "max" ? " dockm-max" : "") + (win.mode === "min" ? " dockm-min" : ""),
@@ -20067,59 +19827,59 @@ function DockModal() {
         ref: dlgRef,
         onClick: (e) => e.stopPropagation()
       },
-      import_react24.default.createElement(
+      import_react23.default.createElement(
         "div",
         {
           className: "dockm-head",
           onPointerDown: (e) => beginDrag(e, "move"),
           onDoubleClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" }))
         },
-        import_react24.default.createElement(DockIcon, null),
-        import_react24.default.createElement("span", { className: "dockm-title" }, "\u529F\u80FD\u575E"),
-        import_react24.default.createElement("span", { className: "dockm-sub" }, "dsh-dock \xB7 \u4E5F\u53EF\u5728 \u8BBE\u7F6E \u2192 \u529F\u80FD\u575E \u6253\u5F00\u7BA1\u7406\u9875"),
-        import_react24.default.createElement(
+        import_react23.default.createElement(DockIcon, null),
+        import_react23.default.createElement("span", { className: "dockm-title" }, "\u529F\u80FD\u575E"),
+        import_react23.default.createElement("span", { className: "dockm-sub" }, "dsh-dock \xB7 \u4E5F\u53EF\u5728 \u8BBE\u7F6E \u2192 \u529F\u80FD\u575E \u6253\u5F00\u7BA1\u7406\u9875"),
+        import_react23.default.createElement(
           "span",
           { className: "dockm-ctrls" },
-          import_react24.default.createElement("button", {
+          import_react23.default.createElement("button", {
             type: "button",
             className: "dockm-win",
             title: win.mode === "min" ? "\u8FD8\u539F" : "\u6700\u5C0F\u5316",
             onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "min" ? "normal" : "min" }))
           }, "\u2581"),
-          import_react24.default.createElement("button", {
+          import_react23.default.createElement("button", {
             type: "button",
             className: "dockm-win",
             title: win.mode === "max" ? "\u8FD8\u539F" : "\u6700\u5927\u5316",
             onClick: () => setWin((s) => Object.assign({}, s, { mode: s.mode === "max" ? "normal" : "max" }))
           }, win.mode === "max" ? "\u2750" : "\u25A2"),
-          import_react24.default.createElement("button", { type: "button", className: "dockm-close", "aria-label": "\u5173\u95ED", title: "\u5173\u95ED", onClick: () => setPanelOpen(false) }, "\u2715")
+          import_react23.default.createElement("button", { type: "button", className: "dockm-close", "aria-label": "\u5173\u95ED", title: "\u5173\u95ED", onClick: () => setPanelOpen(false) }, "\u2715")
         )
       ),
-      import_react24.default.createElement(DockWorkspace, null),
-      win.mode === "normal" ? import_react24.default.createElement("div", { className: "dockm-resize", onPointerDown: (e) => beginDrag(e, "size") }) : null
+      import_react23.default.createElement(DockWorkspace, null),
+      win.mode === "normal" ? import_react23.default.createElement("div", { className: "dockm-resize", onPointerDown: (e) => beginDrag(e, "size") }) : null
     )
   );
 }
 function HomeView(props) {
   const ctx = props && props.ctx;
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
   const open = (id) => {
     if (props && typeof props.onOpen === "function") props.onOpen(id);
   };
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dockh-grid" },
     allModules().map((m) => {
       const st = stateOf(m.id);
       const enabled = !!(st && st.enabled);
       const Stat = m.HomeStat;
-      const statNode = m.planned ? import_react24.default.createElement("span", null, PLANNED_NOTES[m.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : enabled && Stat ? import_react24.default.createElement(
+      const statNode = m.planned ? import_react23.default.createElement("span", null, PLANNED_NOTES[m.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : enabled && Stat ? import_react23.default.createElement(
         FeatureBoundary,
         { key: m.id, label: m.name },
-        import_react24.default.createElement(Stat, { ctx })
-      ) : import_react24.default.createElement("span", null, "\u5DF2\u505C\u7528\uFF0C\u542F\u7528\u540E\u5728\u6B64\u5C55\u793A\u8FD0\u884C\u6982\u8981");
-      return import_react24.default.createElement(
+        import_react23.default.createElement(Stat, { ctx })
+      ) : import_react23.default.createElement("span", null, "\u5DF2\u505C\u7528\uFF0C\u542F\u7528\u540E\u5728\u6B64\u5C55\u793A\u8FD0\u884C\u6982\u8981");
+      return import_react23.default.createElement(
         "div",
         {
           key: m.id,
@@ -20134,21 +19894,21 @@ function HomeView(props) {
             }
           }
         },
-        import_react24.default.createElement(
+        import_react23.default.createElement(
           "div",
           { className: "dockh-head" },
-          import_react24.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
-          import_react24.default.createElement("span", { className: "dockh-name" }, m.name),
-          m.external ? import_react24.default.createElement("span", { className: "dockh-badge", title: m.package || void 0 }, "\u5916\u90E8") : null,
+          import_react23.default.createElement("span", { className: "dockm-dot", style: { background: m.accent } }),
+          import_react23.default.createElement("span", { className: "dockh-name" }, m.name),
+          m.external ? import_react23.default.createElement("span", { className: "dockh-badge", title: m.package || void 0 }, "\u5916\u90E8") : null,
           // 状态标识：圆点 + 文字（纯展示，与开关视觉区分）
-          import_react24.default.createElement(
+          import_react23.default.createElement(
             "span",
             { className: "dockh-status" + (m.planned ? " plan" : enabled ? "" : " off") },
-            import_react24.default.createElement("span", { className: "dockh-sdot" }),
-            import_react24.default.createElement("span", null, m.planned ? "\u89C4\u5212\u4E2D" : enabled ? "\u8FD0\u884C\u4E2D" : "\u5DF2\u505C\u7528")
+            import_react23.default.createElement("span", { className: "dockh-sdot" }),
+            import_react23.default.createElement("span", null, m.planned ? "\u89C4\u5212\u4E2D" : enabled ? "\u8FD0\u884C\u4E2D" : "\u5DF2\u505C\u7528")
           ),
           // 启停开关（规划中的功能不显示）
-          m.planned ? null : import_react24.default.createElement("button", {
+          m.planned ? null : import_react23.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (enabled ? " on" : ""),
             role: "switch",
@@ -20163,12 +19923,12 @@ function HomeView(props) {
             }
           })
         ),
-        import_react24.default.createElement("div", { className: "dockh-desc" }, m.description),
-        import_react24.default.createElement("div", { className: "dockh-stat" }, statNode),
-        import_react24.default.createElement(
+        import_react23.default.createElement("div", { className: "dockh-desc" }, m.description),
+        import_react23.default.createElement("div", { className: "dockh-stat" }, statNode),
+        import_react23.default.createElement(
           "div",
           { className: "dockh-foot" },
-          import_react24.default.createElement("span", { className: "dockh-go" }, "\u67E5\u770B\u8BE6\u60C5 \u2192")
+          import_react23.default.createElement("span", { className: "dockh-go" }, "\u67E5\u770B\u8BE6\u60C5 \u2192")
         )
       );
     })
@@ -20176,16 +19936,16 @@ function HomeView(props) {
 }
 function DockPanel(props) {
   const ctx = ctxRef.current;
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
   const toggle = (id) => {
     toggleFeature(id);
     force();
   };
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dock-root" },
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "div",
       { className: "dock-intro" },
       "\u529F\u80FD\u575E\uFF08dsh-dock\uFF09\xB7 \u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u4E00\u4E2A\u9762\u677F\u91CC\u7BA1\u7406\u3002v0.4.0 \u8D77\u6BCF\u4E2A\u529F\u80FD\u662F\u72EC\u7ACB\u6A21\u5757\uFF08features/<id>/\uFF09\uFF0C",
@@ -20194,25 +19954,25 @@ function DockPanel(props) {
     allModules().map((f) => {
       const st = stateOf(f.id);
       const View = f.View;
-      const viewNode = !f.planned && st.enabled && View ? import_react24.default.createElement(
+      const viewNode = !f.planned && st.enabled && View ? import_react23.default.createElement(
         "div",
         { className: "dock-body" },
-        import_react24.default.createElement(
+        import_react23.default.createElement(
           FeatureBoundary,
           { key: f.id, label: f.name },
-          import_react24.default.createElement(View, { ctx, feature: f, params: props && props.params })
+          import_react23.default.createElement(View, { ctx, feature: f, params: props && props.params })
         )
       ) : null;
-      return import_react24.default.createElement(
+      return import_react23.default.createElement(
         "div",
         { className: "dock-card", key: f.id },
-        import_react24.default.createElement(
+        import_react23.default.createElement(
           "div",
           { className: "dock-card-head" },
-          import_react24.default.createElement("span", { className: "dock-dot" + (st.error ? " err" : st.enabled ? " on" : "") }),
-          import_react24.default.createElement("span", { className: "dock-name" }, f.name),
-          import_react24.default.createElement("span", { className: "dock-desc" }, f.description + (f.external ? "\uFF08\u6765\u81EA\u5916\u90E8\u5305" + (f.package ? " " + f.package : "") + "\uFF09" : "")),
-          f.planned ? import_react24.default.createElement("span", { className: "dock-badge" }, "\u89C4\u5212\u4E2D") : import_react24.default.createElement("button", {
+          import_react23.default.createElement("span", { className: "dock-dot" + (st.error ? " err" : st.enabled ? " on" : "") }),
+          import_react23.default.createElement("span", { className: "dock-name" }, f.name),
+          import_react23.default.createElement("span", { className: "dock-desc" }, f.description + (f.external ? "\uFF08\u6765\u81EA\u5916\u90E8\u5305" + (f.package ? " " + f.package : "") + "\uFF09" : "")),
+          f.planned ? import_react23.default.createElement("span", { className: "dock-badge" }, "\u89C4\u5212\u4E2D") : import_react23.default.createElement("button", {
             type: "button",
             className: "dock-sw" + (st.enabled ? " on" : ""),
             role: "switch",
@@ -20221,11 +19981,11 @@ function DockPanel(props) {
             title: st.enabled ? "\u505C\u7528\u300C" + f.name + "\u300D" : "\u542F\u7528\u300C" + f.name + "\u300D",
             onClick: () => toggle(f.id)
           }),
-          !f.planned && typeof f.Chip === "function" ? import_react24.default.createElement(
+          !f.planned && typeof f.Chip === "function" ? import_react23.default.createElement(
             "span",
             { className: "dockm-foot-sw" },
-            import_react24.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(f.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
-            import_react24.default.createElement("button", {
+            import_react23.default.createElement("span", { className: "dockm-foot-swlabel" + (chipShown(f.id) ? " on" : "") }, "\u4F1A\u8BDD\u9875\u5C0F\u63A7\u4EF6"),
+            import_react23.default.createElement("button", {
               type: "button",
               className: "dock-sw" + (chipShown(f.id) ? " on" : ""),
               role: "switch",
@@ -20239,7 +19999,7 @@ function DockPanel(props) {
             })
           ) : null
         ),
-        f.planned ? import_react24.default.createElement("div", { className: "dock-body" }, PLANNED_NOTES[f.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st.error ? import_react24.default.createElement("div", { className: "dock-body dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : null,
+        f.planned ? import_react23.default.createElement("div", { className: "dock-body" }, PLANNED_NOTES[f.id] || "\u5F85\u63A5\u5165\uFF1A\u89C1 README \u8DEF\u7EBF\u56FE") : st.error ? import_react23.default.createElement("div", { className: "dock-body dockm-err" }, "\u529F\u80FD\u51FA\u9519\uFF1A" + st.error) : null,
         viewNode
       );
     })
@@ -20247,7 +20007,7 @@ function DockPanel(props) {
 }
 function DockPage() {
   const ctx = ctxRef.current;
-  const [wide, setWide] = import_react24.default.useState(false);
+  const [wide, setWide] = import_react23.default.useState(false);
   const toggleWide = () => {
     try {
       const layout = ctx && typeof ctx.get === "function" ? ctx.get("layout") : null;
@@ -20258,20 +20018,20 @@ function DockPage() {
     } catch (e) {
     }
   };
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dockm-page" + (wide ? " dockm-page-wide" : "") },
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "div",
       { className: "dockm-page-head" },
-      import_react24.default.createElement("span", { className: "dockm-page-icon" }, import_react24.default.createElement(DockIcon, { size: 20 })),
-      import_react24.default.createElement(
+      import_react23.default.createElement("span", { className: "dockm-page-icon" }, import_react23.default.createElement(DockIcon, { size: 20 })),
+      import_react23.default.createElement(
         "div",
         { className: "dockm-page-titles" },
-        import_react24.default.createElement("div", { className: "dockm-page-title" }, "\u529F\u80FD\u575E"),
-        import_react24.default.createElement("div", { className: "dockm-page-sub" }, "\u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u91CC\u7BA1\u7406\u3002\u4FA7\u680F\u56FE\u6807\u53EF\u5728\u300C\u66F4\u591A\u300D\u83DC\u5355\u91CC Pin \u5230\u9876\u90E8\uFF0C\u6216\u53D6\u6D88\u56FA\u5B9A\u6536\u8FDB\u66F4\u591A\u3002")
+        import_react23.default.createElement("div", { className: "dockm-page-title" }, "\u529F\u80FD\u575E"),
+        import_react23.default.createElement("div", { className: "dockm-page-sub" }, "\u6240\u6709\u5C0F\u529F\u80FD\u96C6\u4E2D\u5728\u8FD9\u91CC\u7BA1\u7406\u3002\u4FA7\u680F\u56FE\u6807\u53EF\u5728\u300C\u66F4\u591A\u300D\u83DC\u5355\u91CC Pin \u5230\u9876\u90E8\uFF0C\u6216\u53D6\u6D88\u56FA\u5B9A\u6536\u8FDB\u66F4\u591A\u3002")
       ),
-      import_react24.default.createElement("button", {
+      import_react23.default.createElement("button", {
         type: "button",
         className: "dockm-page-wide-btn",
         title: wide ? "\u8FD8\u539F\u4FA7\u680F\u5BBD\u5EA6" : "\u6536\u8D77\u5DE6\u4FA7\u680F\uFF0C\u5168\u5C4F\u663E\u793A\u529F\u80FD\u575E",
@@ -20279,20 +20039,20 @@ function DockPage() {
         onClick: toggleWide
       }, wide ? "\u2750 \u8FD8\u539F" : "\u25A2 \u5168\u5C4F")
     ),
-    import_react24.default.createElement("div", { className: "dockm-page-body" }, import_react24.default.createElement(DockWorkspace, null))
+    import_react23.default.createElement("div", { className: "dockm-page-body" }, import_react23.default.createElement(DockWorkspace, null))
   );
 }
 function DockChips(props) {
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
-  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
   if (!chipBarShown()) return null;
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || !chipShown(f.id) || typeof f.Chip !== "function") continue;
-    items.push(import_react24.default.createElement(
+    items.push(import_react23.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react24.default.createElement(f.Chip, {
+      import_react23.default.createElement(f.Chip, {
         ctx: props.ctx,
         feature: f,
         session: props.session,
@@ -20302,20 +20062,20 @@ function DockChips(props) {
     ));
   }
   if (items.length === 0) return null;
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "div",
     { className: "dockchip-row" },
-    import_react24.default.createElement("div", { className: "dockchip-bar" }, items)
+    import_react23.default.createElement("div", { className: "dockchip-bar" }, items)
   );
 }
 function DockChipToggle() {
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
-  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const hasItems = allModules().some((f) => !f.planned && stateOf(f.id).enabled && chipShown(f.id) && typeof f.Chip === "function");
   if (!hasItems) return null;
   const visible = chipBarShown();
   const label = visible ? "\u9690\u85CF\u7528\u91CF\u4E0E\u4F59\u989D\u4FE1\u606F\u6761" : "\u663E\u793A\u7528\u91CF\u4E0E\u4F59\u989D\u4FE1\u606F\u6761";
-  return import_react24.default.createElement(
+  return import_react23.default.createElement(
     "button",
     {
       type: "button",
@@ -20326,52 +20086,52 @@ function DockChipToggle() {
       onClick: () => toggleChipBar()
     },
     // 用量：柱状图（与【用量记录】会话小控件同一枚图标）
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "svg",
       { className: "dockchip-toggle-usage", width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", "aria-hidden": true },
-      import_react24.default.createElement("path", { key: "bar1", d: "M3.5 12.5V9" }),
-      import_react24.default.createElement("path", { key: "bar2", d: "M8 12.5V4.5" }),
-      import_react24.default.createElement("path", { key: "bar3", d: "M12.5 12.5V7" })
+      import_react23.default.createElement("path", { key: "bar1", d: "M3.5 12.5V9" }),
+      import_react23.default.createElement("path", { key: "bar2", d: "M8 12.5V4.5" }),
+      import_react23.default.createElement("path", { key: "bar3", d: "M12.5 12.5V7" })
     ),
     // 余额：钱包（与【模型余额】会话小控件同一枚图标）
-    import_react24.default.createElement(
+    import_react23.default.createElement(
       "svg",
       { className: "dockchip-toggle-balance", width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
-      import_react24.default.createElement("path", { key: "wallet", d: "M2.8 6.2h10.4v6.3a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z" }),
-      import_react24.default.createElement("path", { key: "handle", d: "M5.4 6.2V4.6a2.6 2.6 0 0 1 5.2 0v1.6" })
+      import_react23.default.createElement("path", { key: "wallet", d: "M2.8 6.2h10.4v6.3a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z" }),
+      import_react23.default.createElement("path", { key: "handle", d: "M5.4 6.2V4.6a2.6 2.6 0 0 1 5.2 0v1.6" })
     )
   );
 }
 function FeatureOverlays() {
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
   useExternalVersion();
-  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || typeof f.Overlay !== "function") continue;
-    items.push(import_react24.default.createElement(
+    items.push(import_react23.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react24.default.createElement(f.Overlay, { ctx: ctxRef.current, feature: f })
+      import_react23.default.createElement(f.Overlay, { ctx: ctxRef.current, feature: f })
     ));
   }
   if (items.length === 0) return null;
-  return import_react24.default.createElement(import_react24.default.Fragment, null, items);
+  return import_react23.default.createElement(import_react23.default.Fragment, null, items);
 }
 function FeatureTurnTail(props) {
-  const [, force] = import_react24.default.useReducer((n) => n + 1, 0);
-  import_react24.default.useEffect(() => subscribeFeatureState(() => force()), []);
+  const [, force] = import_react23.default.useReducer((n) => n + 1, 0);
+  import_react23.default.useEffect(() => subscribeFeatureState(() => force()), []);
   const items = [];
   for (const f of allModules()) {
     if (f.planned || !stateOf(f.id).enabled || typeof f.TurnTail !== "function") continue;
-    items.push(import_react24.default.createElement(
+    items.push(import_react23.default.createElement(
       FeatureBoundary,
       { key: f.id, label: f.name },
-      import_react24.default.createElement(f.TurnTail, Object.assign({}, props, { ctx: ctxRef.current, feature: f }))
+      import_react23.default.createElement(f.TurnTail, Object.assign({}, props, { ctx: ctxRef.current, feature: f }))
     ));
   }
   if (items.length === 0) return null;
-  return import_react24.default.createElement(import_react24.default.Fragment, null, items);
+  return import_react23.default.createElement(import_react23.default.Fragment, null, items);
 }
 var ctxRef = { current: null };
 function apply(ctx) {
@@ -20382,35 +20142,35 @@ function apply(ctx) {
   if (slots === void 0) return;
   slots.inject("sidebar.panellist", () => slots.register(
     { name: "sidebar.panellist", id: "dsh-dock", order: 30, label: "\u529F\u80FD\u575E" },
-    (props) => import_react24.default.createElement(DockIcon, { size: props && props.size || 18 })
+    (props) => import_react23.default.createElement(DockIcon, { size: props && props.size || 18 })
   ));
   slots.inject("main", () => slots.register(
     { name: "main", key: "dsh-dock", label: "\u529F\u80FD\u575E" },
-    () => import_react24.default.createElement(DockPage, null)
+    () => import_react23.default.createElement(DockPage, null)
   ));
   slots.inject("shell.overlay", () => slots.register(
     { name: "shell.overlay", id: "dsh-dock-panel", order: 21, label: "\u529F\u80FD\u575E\u9762\u677F" },
-    () => import_react24.default.createElement(DockModal, null)
+    () => import_react23.default.createElement(DockModal, null)
   ));
   slots.inject("shell.overlay", () => slots.register(
     { name: "shell.overlay", id: "dsh-dock-feature-overlays", order: 22, label: "\u529F\u80FD\u575E\u5168\u5C40\u6D6E\u5C42" },
-    () => import_react24.default.createElement(FeatureOverlays, null)
+    () => import_react23.default.createElement(FeatureOverlays, null)
   ));
   slots.inject("settings.section", () => slots.register(
     { name: "settings.section", id: "dsh-dock", order: 90, label: "\u529F\u80FD\u575E" },
-    (props) => import_react24.default.createElement(DockPanel, props)
+    (props) => import_react23.default.createElement(DockPanel, props)
   ));
   slots.inject("conversation.input.dock", () => slots.register(
     { name: "conversation.input.dock", id: "dsh-dock-chips", order: 1e3, label: "\u529F\u80FD\u575E" },
-    (zone) => import_react24.default.createElement(DockChips, Object.assign({}, zone, { ctx: ctxRef.current }))
+    (zone) => import_react23.default.createElement(DockChips, Object.assign({}, zone, { ctx: ctxRef.current }))
   ));
   slots.inject("conversation.input.left", () => slots.register(
     { name: "conversation.input.left", id: "dsh-dock-chips-toggle", order: 10, label: "\u7528\u91CF\u4F59\u989D\u4FE1\u606F\u6761\u5F00\u5173" },
-    () => import_react24.default.createElement(DockChipToggle, null)
+    () => import_react23.default.createElement(DockChipToggle, null)
   ));
   slots.inject("conversation.chat.turnTail", () => slots.register(
     { name: "conversation.chat.turnTail", id: "dsh-dock-turn-tail", order: 40, label: "\u529F\u80FD\u575E" },
-    (owner) => import_react24.default.createElement(FeatureTurnTail, owner)
+    (owner) => import_react23.default.createElement(FeatureTurnTail, owner)
   ));
   installClient(ctx);
   installClient2(ctx);

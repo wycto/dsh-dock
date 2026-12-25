@@ -49,7 +49,6 @@ dsh plugin --profile web add dsh-dock
 | **模型余额** | 所有 Provider 账户余额一览，5 分钟自动刷新 |
 | **任务动画** | 19 种任务运行动画（星际远征、星云潮汐、曲速航道、量子雷达……），速度随任务活动联动；含一个桌面伙伴 3D 场景 |
 | **任务通知** | 任务完成 / 异常 / 需确认：页内卡片、6 种提示音、浏览器系统通知、钉钉 & 飞书群机器人推送（宿主直发，浏览器关着也能推） |
-| **运行状态** | 进行中任务的阶段 / 耗时 / 回合 / 步骤 / 工具 / Token，等待确认提醒，最近完成记录 |
 | **图片理解代理** | 用视觉模型识图（默认关闭，需手动开启） |
 | **远程访问** | 账号密码登录的网关：手机/平板/局域网设备访问同一个 DSH 实例，会话与任务进度实时一致（主实例仍只监听 127.0.0.1，不裸奔） |
 | **趣味游戏** | 10 款小游戏（五子棋、中国象棋、俄罗斯方块、推箱子、贪吃蛇、打砖块、极速赛车、坦克大战、星际躲避、反应堆解谜），浮动窗口不遮挡会话 |
@@ -67,7 +66,7 @@ dsh plugin --profile web add dsh-dock
 
 ![任务动画与桌面伙伴](https://raw.githubusercontent.com/wycto/dsh-dock/main/screenshots/dock-animation.png)
 
-（仓库 `screenshots/` 里还有通知、运行状态、模型能力、余额、游戏等 9 张图。）
+（仓库 `screenshots/` 里还有通知、模型能力、余额、游戏等 8 张图。）
 
 ### 一点实现说明
 
@@ -82,7 +81,7 @@ https://github.com/wycto/dsh-dock/issues
 
 ---
 
-**English tl;dr** — `dsh-dock` is a panel-style plugin for DeepSeek Harness that registers, toggles and error-isolates all the small features around your agent sessions: LLM usage accounting with custom per-model pricing, model config editor, account balances, 19 task-running animations, task notifications (system + DingTalk/Feishu), run-state inspector, image-understanding proxy, password-protected remote access, and 10 mini-games. Install with `dsh plugin --profile web add dsh-dock`; repo: https://github.com/wycto/dsh-dock (MIT).
+**English tl;dr** — `dsh-dock` is a panel-style plugin for DeepSeek Harness that registers, toggles and error-isolates all the small features around your agent sessions: LLM usage accounting with custom per-model pricing, model config editor, account balances, 19 task-running animations, task notifications (system + DingTalk/Feishu), image-understanding proxy, password-protected remote access, and 10 mini-games. Install with `dsh plugin --profile web add dsh-dock`; repo: https://github.com/wycto/dsh-dock (MIT).
 
 ---
 
@@ -93,7 +92,7 @@ https://github.com/wycto/dsh-dock/issues
 **Description（About 框里那个简介）：**
 
 ```
-dsh-dock · DeepSeek Harness 功能坞插件：一张面板统一注册/开关所有小功能——用量记账（自定义单价·分时价）、模型能力与余额、19 种任务动画、任务通知（钉钉/飞书）、运行状态、图片理解代理、账号密码远程访问、10 款小游戏。每个功能独立模块，可开关、错误隔离、即插即用。
+dsh-dock · DeepSeek Harness 功能坞插件：一张面板统一注册/开关所有小功能——用量记账（自定义单价·分时价）、模型能力与余额、19 种任务动画、任务通知（钉钉/飞书）、图片理解代理、账号密码远程访问、10 款小游戏。每个功能独立模块，可开关、错误隔离、即插即用。
 ```
 
 **Website（About 右侧那个链接）：**

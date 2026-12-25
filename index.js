@@ -14,7 +14,6 @@
 //   - tokenlog    用量记录（v0.4.0）：LLM 调用记账与统计（移植自 @wycto/dsh-token-usage）
 //   - animation   任务动画（v0.5.0）：会话任务追踪 + 动效配置持久化（参照 @wycto/dsh-task-pulse）
 //   - notify      任务通知：完成/异常/需确认通知 + 提示音/系统通知/钉钉飞书推送（从任务动画拆出）
-//   - runstate    运行状态：进行中任务与最近完成一览（从任务动画拆出；只读，无配置段）
 //   - tts         语音朗读：把会话回复读出来（浏览器 TTS；宿主半部只管配置 + 共享任务追踪）
 //   - modelconfig 模型能力：模型目录的输入模态与思考强度（写回官方配置）
 //   - providerconfig 模型管理：Provider 增删改 + API Key + 拉取上游模型列表
@@ -29,7 +28,6 @@ import { feature as fBalance } from './features/balance/host.js'
 import { feature as fTokenlog } from './features/tokenlog/host.js'
 import { feature as fAnimation } from './features/animation/host.js'
 import { feature as fNotify } from './features/notify/host.js'
-import { feature as fRunState } from './features/runstate/host.js'
 import { feature as fTts } from './features/tts/host.js'
 import { feature as fMobileRelay } from './features/mobile-relay/host.js'
 import { feature as fMcpConfig } from './features/mcpconfig/host.js'
@@ -75,7 +73,6 @@ export function apply(ctx, config) {
     fTokenlog,
     fAnimation,
     fNotify,
-    fRunState,
     fTts,
     fMobileRelay,
     fMcpConfig,

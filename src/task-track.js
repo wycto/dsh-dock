@@ -1,8 +1,8 @@
-// dsh-dock · 宿主共享内核：会话级任务追踪（【任务动画】【任务通知】【运行状态】共用一份数据）
+// dsh-dock · 宿主共享内核：会话级任务追踪（【任务动画】【任务通知】共用一份数据）
 //
-// 为什么单独成模块：动画、通知与运行状态都需要「任务什么时候开始/结束、现在在干什么」，
-// 但三者是各自独立开关的功能模块（可只开其一，也可各自提取成独立包发布）。
-// 追踪逻辑放这里、用引用计数共享一份实例：三个功能都开也只有一份追踪（会话事件只订阅一次），
+// 为什么单独成模块：动画与通知都需要「任务什么时候开始/结束、现在在干什么」，
+// 但两者是各自独立开关的功能模块（可只开其一，也可各自提取成独立包发布）。
+// 追踪逻辑放这里、用引用计数共享一份实例：两个功能都开也只有一份追踪（会话事件只订阅一次），
 // 全都关则立刻退订，不留下常驻开销。
 //
 // 用法（features/<id>/host.js）：
@@ -12,7 +12,7 @@
 //   const off = lease.tracker.onFinish((rec) => { ... })  // 任务结束回调（群机器人推送用）
 //
 // 数据形状（active/recent）由客户端各模块消费，字段改动要同时看：
-//   features/runstate/view.jsx、features/animation/view.jsx、features/notify/view.jsx
+//   features/animation/view.jsx、features/notify/view.jsx
 
 /** 最近完成记录保留条数（新→旧）。 */
 const MAX_COMPLETED = 30
@@ -139,7 +139,7 @@ function createTracker(ctx) {
 
 	function addActiveSession(sid, sessionQuery, extra = {}) {
 		if (activeSessions.has(sid)) return activeSessions.get(sid)
-		// 不在终端打「任务开始」日志：开始/结束状态界面（运行状态页）已实时可见
+		// 不在终端打「任务开始」日志：面板里的动画与通知状态已实时可见
 		const record = {
 			startTime: Date.now(),
 			title: '',

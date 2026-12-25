@@ -110,7 +110,7 @@ export const feature = {
       }
     }
 
-    // 会话级任务追踪（与【任务动画】【任务通知】【运行状态】共享一份）：
+    // 会话级任务追踪（与【任务动画】【任务通知】共享一份）：
     // 自动朗读的触发源——浏览器侧轮询 /status，看到新出现的结束记录（带 lastText）就读。
     const lease = acquireTaskTracker(ctx)
     disposers.push(() => lease.release())

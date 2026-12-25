@@ -12,8 +12,8 @@
 //                  结束卡常驻到「看过」（点卡直达会话 / 点进会话 / 手动 ✕），≥3 张叠放收纳；
 //                  卡片顶部支持多选删除与全部清除，含待确认/卡住卡时二次确认。
 //
-// 与【任务动画】【运行状态】完全独立：动效在 features/animation/、任务状态一览在
-// features/runstate/，本模块只管通知（页内卡片 / 提示音 / 系统通知 / 钉钉飞书群机器人推送）。
+// 与【任务动画】完全独立：动效在 features/animation/，本模块只管通知
+// （页内卡片 / 提示音 / 系统通知 / 钉钉飞书群机器人推送）。
 // 模块启停 = 功能坞里的开关（独立菜单项），本页不再有第二个总开关。
 // 语音播报是双层开关：服务端 voiceNotify（settings，跨浏览器）+ 本机开关（localStorage，
 // 当前浏览器），两者都开才播报——团队共用一个 dsh 实例时可按浏览器各自静音。
@@ -1901,18 +1901,11 @@ function NotifyView(props) {
 		}
 	}
 	if (saveErr) rows.push(<div key="err" className="dknt-note dknt-err">{saveErr}</div>);
-	// 任务运行状态（进行中 / 最近完成 / 等人介入）已独立成左侧「运行状态」菜单项，这里只留一句指路
-	rows.push(
-		<div key="hint" className="dknt-note">
-			任务运行状态（进行中任务、等人介入（等批准 / 等回答）与最近完成）已独立成左侧「运行状态」菜单；本页只负责结束与需确认 / 需回答时的提醒。
-		</div>
-	);
 	return <div className="dknt-root">{rows}</div>;
 }
 
 // ---------- 首页总揽概要 ----------
-// 任务进行中 / 空闲这类任务信息归【运行状态】模块，这里只报通知自身的状态：
-// 通知事件 + 提醒方式 + 已开启的推送通道，与面板页开关一一对应。
+// 这里只报通知自身的状态：通知事件 + 提醒方式 + 已开启的推送通道，与面板页开关一一对应。
 function NotifyStat(props) {
 	const snap = useNotify(props && props.ctx);
 	const cfg = snap.status ? effectiveNotifyConfig(snap.status.config) : null;
